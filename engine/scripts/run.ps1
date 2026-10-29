@@ -1,20 +1,30 @@
-﻿# Ejecuta el pipeline completo sin n8n: procesa tareas hasta vaciar la cola (o -Max tareas).
+﻿# Ejecuta el pipeline sin n8n: procesa tareas de la cola hasta -Max. Si hay una tarea a medias (state.json), la REANUDA donde se quedó.
+# Códigos de salida: 0 = terminó; 2 = tarea PAUSADA o INTERRUMPIDA (cuota, sesión caducada o tiempo máximo): vuelve a lanzarlo cuando esté resuelto.
 param([Parameter(Mandatory)][string]$Project, [int]$Max = 1)
 $ErrorActionPreference = 'Stop'
 $f = Join-Path $PSScriptRoot 'factory.ps1'
-function St($s) { (& powershell -NoProfile -File $f -Project $Project -Stage $s) | ConvertFrom-Json }
+function St($s) { (& $f -Project $Project -Stage $s) | ConvertFrom-Json }   # en proceso: arrancar un powershell nuevo por etapa cuesta segundos
 
 for ($i = 0; $i -lt $Max; $i++) {
-    $t = St 'next'
-    if ($t.empty) { Write-Host 'Cola vacía.'; break }
-    Write-Host "== $($t.id) (riesgo declarado: $($t.risk))"
-    if ((St 'spec').blocked) { St 'block' | Out-Null; Write-Host 'Spec bloqueada → revisar/'; continue }
+    $st = St 'status'
+    if ($st.none) {
+        $t = St 'next'
+        if ($t.empty) { Write-Host 'Cola vacía.'; break }
+        Write-Host "== $($t.id) (riesgo declarado: $($t.risk))"
+    } else {
+        Write-Host "== Reanudando $($st.id) en la etapa '$($st.nextStage)' (estado: $($st.status))"
+    }
     while ($true) {
-        $b = St 'build';  Write-Host "build vuelta $($b.round)"
-        $r = St 'review'; Write-Host "review ok=$($r.ok) riesgo=$($r.risk)"
-        if (-not $r.ok) { if ($r.exhausted) { St 'block' | Out-Null; Write-Host 'Vueltas agotadas → revisar/'; break }; continue }
-        $g = St 'gate';   Write-Host "tests verdes=$($g.passed)"
-        if ($g.passed) { $e = St 'finish'; Write-Host "cerrada: riesgo=$($e.risk) → $($e.result)"; break }
-        if ($g.exhausted) { St 'block' | Out-Null; Write-Host 'Tests en rojo, vueltas agotadas → revisar/'; break }
+        $st = St 'status'
+        $stage = $st.nextStage
+        $r = St $stage
+        if ($r.paused) {
+            Write-Host "PAUSADA en '$stage' por $($r.reason) ($($r.status)). Resuelve el motivo y vuelve a ejecutar run.ps1 para reanudar."
+            exit 2
+        }
+        Write-Host ("{0,-7} {1}" -f $stage, ($r | ConvertTo-Json -Compress))
+        if ($stage -eq 'finish') { Write-Host "cerrada: riesgo=$($r.risk) → $($r.result)"; break }
+        if ($stage -eq 'block') { Write-Host 'BLOQUEADA → ver vault/revisar/ y vault/.../tasks/blocked/'; break }
     }
 }
+exit 0

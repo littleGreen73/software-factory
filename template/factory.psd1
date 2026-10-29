@@ -5,4 +5,6 @@
     ProtectedPaths = @('.github/*', '.env*', 'package-lock.json', 'factory.psd1')   # tocarlas fuerza riesgo alto (PR humano)
     Models          = @{ spec_writer = 'claude-sonnet-5-5'; builder = 'claude-sonnet-5-5'; reviewer = 'claude-sonnet-5-5' }   # modelo fijado por agente
     MaxContextChars = 12000   # tope del paquete de contexto (convenciones, principios, glosario, DEC)
+    AgentTimeoutSec = 900     # tiempo máximo por agente; al pasarse se mata y la tarea queda interrumpida
+    GateTimeoutSec  = 300     # tiempo máximo del comando de tests
 }

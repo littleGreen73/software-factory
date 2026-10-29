@@ -26,7 +26,11 @@ function New-Case($name, $file, $content) {
     New-Item -ItemType Directory -Force (Split-Path $full) | Out-Null
     Set-Content $full $content
     & $g add -A; & $g commit -q -m cambio
-    [pscustomobject]@{ task = $task; id = 'T-9'; declaredRisk = 'bajo'; round = 1; spec = '02_Requisitos_y_Consultoria/specs/S.md'; worktree = $t } |
+    & $g checkout -q main
+    $wt = Join-Path $d 'work\T-9'
+    New-Item -ItemType Directory -Force (Split-Path $wt) | Out-Null
+    & $g worktree add -q $wt factory/T-9
+    [pscustomobject]@{ task = $task; id = 'T-9'; declaredRisk = 'bajo'; round = 1; spec = '02_Requisitos_y_Consultoria/specs/S.md'; worktree = $wt } |
         ConvertTo-Json | Set-Content (Join-Path $d '.factory\state.json')
     return $d
 }
@@ -34,7 +38,7 @@ function Run-Stage($dir, $stage, $stub = "VEREDICTO: OK`nRIESGO: bajo", $stub2 =
     $env:FACTORY_AGENT_STUB = $stub
     if ($stub2) { $env:FACTORY_AGENT_STUB2 = $stub2 }
     try {
-        $o = & powershell -NoProfile -File $factory -Project $dir -Stage $stage
+        $o = & $factory -Project $dir -Stage $stage   # en proceso: mucho más rápido que lanzar un powershell por etapa
         if ($Raw) { ($o -join "`n") } else { $o | ConvertFrom-Json }
     } finally { Remove-Item Env:\FACTORY_AGENT_STUB -ErrorAction SilentlyContinue; Remove-Item Env:\FACTORY_AGENT_STUB2 -ErrorAction SilentlyContinue }
 }
