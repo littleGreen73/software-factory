@@ -1,0 +1,24 @@
+# Saltos de línea iguales en Windows y Mac (evita cambios fantasma)
+* text=auto eol=lf
+
+# Binarios: Git no los toca
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.pdf binary
+*.xlsx binary
+*.docx binary
+*.pptx binary
+*.mp3 binary
+*.m4a binary
+*.mp4 binary
+*.zip binary
+
+# Scripts de Windows con CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Registro solo-añadir: al fusionar ramas se juntan las líneas en vez de dar conflicto
+log.md merge=union

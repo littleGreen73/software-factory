@@ -1,0 +1,403 @@
+{
+  "name": "Software Factory",
+  "nodes": [
+    {
+      "parameters": {},
+      "name": "Inicio",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "powershell -NoProfile -File \"C:\\Users\\luism.torres\\Desktop\\DESARROLLO_IA\\PROYECTOS\\factory-piloto\\engine\\scripts\\factory.ps1\" -Stage next"
+      },
+      "name": "1 Siguiente tarea",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ JSON.parse($json.stdout).empty }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "¿Sin tareas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "name": "Fin: cola vacía",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "command": "powershell -NoProfile -File \"C:\\Users\\luism.torres\\Desktop\\DESARROLLO_IA\\PROYECTOS\\factory-piloto\\engine\\scripts\\factory.ps1\" -Stage spec"
+      },
+      "name": "2 Spec Writer",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ JSON.parse($json.stdout).blocked }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "¿Spec bloqueada?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "powershell -NoProfile -File \"C:\\Users\\luism.torres\\Desktop\\DESARROLLO_IA\\PROYECTOS\\factory-piloto\\engine\\scripts\\factory.ps1\" -Stage build"
+      },
+      "name": "3 Builder",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "command": "powershell -NoProfile -File \"C:\\Users\\luism.torres\\Desktop\\DESARROLLO_IA\\PROYECTOS\\factory-piloto\\engine\\scripts\\factory.ps1\" -Stage review"
+      },
+      "name": "4 Reviewer",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ JSON.parse($json.stdout).ok }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "¿Review OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ JSON.parse($json.stdout).exhausted }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "¿Vueltas agotadas (review)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2160,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "command": "powershell -NoProfile -File \"C:\\Users\\luism.torres\\Desktop\\DESARROLLO_IA\\PROYECTOS\\factory-piloto\\engine\\scripts\\factory.ps1\" -Stage gate"
+      },
+      "name": "5 Gate de tests",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ JSON.parse($json.stdout).passed }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "¿Tests en verde?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ JSON.parse($json.stdout).exhausted }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "¿Vueltas agotadas (tests)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2880,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "command": "powershell -NoProfile -File \"C:\\Users\\luism.torres\\Desktop\\DESARROLLO_IA\\PROYECTOS\\factory-piloto\\engine\\scripts\\factory.ps1\" -Stage block"
+      },
+      "name": "Bloquear tarea",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        3120,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "command": "powershell -NoProfile -File \"C:\\Users\\luism.torres\\Desktop\\DESARROLLO_IA\\PROYECTOS\\factory-piloto\\engine\\scripts\\factory.ps1\" -Stage finish"
+      },
+      "name": "6 Cerrar (merge o PR)",
+      "type": "n8n-nodes-base.executeCommand",
+      "typeVersion": 1,
+      "position": [
+        3360,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Inicio": {
+      "main": [
+        [
+          {
+            "node": "1 Siguiente tarea",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "1 Siguiente tarea": {
+      "main": [
+        [
+          {
+            "node": "¿Sin tareas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Sin tareas?": {
+      "main": [
+        [
+          {
+            "node": "Fin: cola vacía",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "2 Spec Writer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2 Spec Writer": {
+      "main": [
+        [
+          {
+            "node": "¿Spec bloqueada?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Spec bloqueada?": {
+      "main": [
+        [
+          {
+            "node": "Bloquear tarea",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3 Builder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3 Builder": {
+      "main": [
+        [
+          {
+            "node": "4 Reviewer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4 Reviewer": {
+      "main": [
+        [
+          {
+            "node": "¿Review OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Review OK?": {
+      "main": [
+        [
+          {
+            "node": "5 Gate de tests",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Vueltas agotadas (review)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Vueltas agotadas (review)?": {
+      "main": [
+        [
+          {
+            "node": "Bloquear tarea",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3 Builder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5 Gate de tests": {
+      "main": [
+        [
+          {
+            "node": "¿Tests en verde?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Tests en verde?": {
+      "main": [
+        [
+          {
+            "node": "6 Cerrar (merge o PR)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "¿Vueltas agotadas (tests)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Vueltas agotadas (tests)?": {
+      "main": [
+        [
+          {
+            "node": "Bloquear tarea",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "3 Builder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

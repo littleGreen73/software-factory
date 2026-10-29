@@ -1,0 +1,3 @@
+# Prompt Maestro: Inicialización de Nuevo Cliente (Kickoff Multi-Fase / IA Local)
+
+Actúa como Director de Proyectos y Arquitecto de Software. A partir de las notas de la primera reunión y los materiales aportados en `02_Requisitos_y_Consultoria/inputs_cliente/`, tu misión es generar por primera vez el archivo `00_STATUS_CLIENTE.md` estructurado por **Fases** con su desglose de tareas, horas y objetivos ODD.

@@ -1,0 +1,17 @@
+// Syncthing: qué NO sincronizar entre equipos.
+// Ojo: Syncthing no sincroniza este fichero; debe existir en la carpeta de cada equipo.
+
+// El repo Git se queda en cada equipo; los commits se hacen desde uno solo
+.git
+
+// Estado local de Obsidian y papelera
+.obsidian/workspace*
+.obsidian/cache
+.trash
+
+// Basura del sistema
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+__pycache__

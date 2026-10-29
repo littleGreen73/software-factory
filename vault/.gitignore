@@ -1,0 +1,9 @@
+.DS_Store
+Thumbs.db
+.obsidian/workspace*
+.obsidian/cache
+.trash/
+.stfolder/
+.stversions/
+*.tmp
+__pycache__/
