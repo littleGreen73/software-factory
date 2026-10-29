@@ -2,10 +2,7 @@
   "name": "factory-engine",
   "private": true,
   "scripts": {
-    "n8n": "n8n start",
+    "run": "powershell -NoProfile -File scripts/run.ps1",
     "factory": "powershell -NoProfile -File scripts/factory.ps1"
-  },
-  "dependencies": {
-    "n8n": "^1.0.0"
   }
 }

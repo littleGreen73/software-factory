@@ -4,3 +4,4 @@ target/
 engine/state.json
 engine/logs/
 engine/.n8n/
+install.log
