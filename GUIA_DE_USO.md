@@ -163,6 +163,8 @@ La tarjeta **Trazabilidad por fase** muestra el árbol (fase → requisito → s
 
 **Huecos de trazabilidad** (de más a menos grave): spec o FR citados por una tarea que **no existen** (error); requisito sin spec, spec sin requisito, spec aprobada sin tareas, tarea en una fase distinta de la de su spec, tarea sin requisito ni spec (avisos); FR sin tarea o spec sin fase (notas).
 
+**Consumo de los agentes** (pestaña Estado). Cada llamada a un agente real deja una línea en `.factory/usage.jsonl` y el panel la suma por agente y modelo y por tarea: llamadas, tokens de entrada (con caché) y salida, tiempo y coste. El coste es el **precio de lista de la API**: con suscripción no es lo que pagas, pero sirve para comparar modelos y ver qué tarea o agente gasta más. Avisa de reintentos por contrato, timeouts y llamadas sin medir. La regresión (`regress.ps1`) incluye la misma tabla en su informe, para comparar combinaciones de modelos antes de cambiarlos.
+
 **Registrar un parte** (pestaña Estado → **+ Registrar parte**): escribes tus notas, las horas (opcional) y la fase (opcional). El panel crea un fichero **nuevo** en `vault/03_Arquitectura_y_Codigo/partes/` con tus notas, la foto técnica de ese momento y una tabla de cambios propuestos al STATUS. **El panel no edita el STATUS** (la bóveda lo reserva a `status_update.md`): para aplicarlo ejecuta en Claude Code `ejecuta prompts/status_update.md`; el prompt usa los partes sin aplicar, verifica los commits, actualiza el STATUS y marca cada parte con `**Aplicado**: fecha`. Mientras falte esa marca, el panel avisa de que hay partes sin aplicar.
 
 ## 7. Costes y límites que conviene saber

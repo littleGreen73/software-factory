@@ -7,7 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability } from './status-lib.js';
+import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FACTORY_PORT) || 5680;
@@ -278,7 +278,8 @@ export function createServer(opts = {}) {
     };
     const traza = traceability(home, status);
     resumen.huecos = traza.resumen.huecos;
-    const v = { status, auditoria, comparativa, partes, resumen, traza };
+    const consumo = usageSummary(home);
+    const v = { status, auditoria, comparativa, partes, resumen, traza, consumo };
     estadoCache.set(home, { t: Date.now(), v });
     return v;
   }

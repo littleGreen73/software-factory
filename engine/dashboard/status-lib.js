@@ -341,3 +341,32 @@ export function traceability(home, status = null) {
     resumen: { rf: rfs.size, specs: out.filter(s => !s.factory).length, specsAprobadas: out.filter(s => !s.factory && s.aprobada).length, tareas: tareas.length, tareasHechas: tareas.filter(t => t.hecha).length, huecos: huecos.length },
   };
 }
+
+// ---------- consumo (fase G): lee .factory/usage.jsonl, una línea por llamada a claude ----------
+const sumar = (acc, r) => {
+  acc.llamadas++; acc.input += r.input || 0; acc.output += r.output || 0; acc.cacheRead += r.cacheRead || 0; acc.cacheWrite += r.cacheWrite || 0;
+  acc.costUSD += r.costUSD || 0; acc.wallMs += r.wallMs || 0; acc.turnos += r.turns || 0;
+  if (r.retry) acc.reintentos++;
+  if (r.measured === false) acc.sinMedir++;
+  if (r.timedOut) acc.timeouts++;
+  return acc;
+};
+const vacio = () => ({ llamadas: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, costUSD: 0, wallMs: 0, turnos: 0, reintentos: 0, sinMedir: 0, timeouts: 0 });
+const redondea = o => ({ ...o, costUSD: Math.round(o.costUSD * 10000) / 10000 });
+
+export function usageSummary(home) {
+  let txt = '';
+  try { txt = fs.readFileSync(path.join(home, '.factory', 'usage.jsonl'), 'utf8').replace(/^﻿/, ''); } catch { /* sin datos todavía */ }
+  const rows = [];
+  for (const l of txt.split(/\r?\n/)) { if (!l.trim()) continue; try { rows.push(JSON.parse(l)); } catch { /* línea cortada: se ignora */ } }
+  const agrupa = clave => {
+    const m = new Map();
+    for (const r of rows) { const k = clave(r); m.set(k, sumar(m.get(k) || vacio(), r)); }
+    return m;
+  };
+  const porTarea = [...agrupa(r => r.task || '(sin tarea)')].map(([task, v]) => ({ task, ...redondea(v) }));
+  const porAgente = [...agrupa(r => `${r.agent}\u0000${r.model}`)].map(([k, v]) => { const [agent, model] = k.split('\u0000'); return { agent, model, ...redondea(v) }; })
+    .sort((a, b) => b.costUSD - a.costUSD);
+  const porModelo = [...agrupa(r => r.model || '?')].map(([model, v]) => ({ model, ...redondea(v) })).sort((a, b) => b.costUSD - a.costUSD);
+  return { total: redondea(rows.reduce(sumar, vacio())), porTarea, porAgente, porModelo, hayDatos: rows.length > 0 };
+}

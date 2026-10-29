@@ -68,6 +68,21 @@ $lines = @("# Informe de regresión · $(Get-Date -Format 'yyyy-MM-dd HH:mm')", 
     "- Tests del proyecto resultante: $(if ($testsOk) { 'en verde' } else { 'EN ROJO' })", '',
     '| Caso | Resultado | Detalle |', '| --- | --- | --- |')
 foreach ($r in $results) { $lines += "| $($r.Id) $($r.Titulo) | $(if ($r.Ok) { 'OK' } else { 'FALLO' }) | $($r.Motivo) |" }
+# Consumo medido (fase G): sirve para comparar combinaciones de modelos entre informes
+$uf = Join-Path $dir '.factory\usage.jsonl'
+if (Test-Path $uf) {
+    $rows = @(Get-Content $uf -Encoding UTF8 | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+    if ($rows.Count) {
+        $tk = { param($n) if ($n -ge 1e6) { '{0:N1} M' -f ($n / 1e6) } elseif ($n -ge 1e3) { '{0:N1} k' -f ($n / 1e3) } else { "$n" } }
+        $lines += '', '## Consumo medido', '', '| Agente | Modelo | Llamadas | Entrada | Salida | Coste de lista | Tiempo |', '| --- | --- | ---: | ---: | ---: | ---: | ---: |'
+        foreach ($g in ($rows | Group-Object { "$($_.agent)|$($_.model)" })) {
+            $x = $g.Group
+            $in = ($x | Measure-Object input -Sum).Sum + ($x | Measure-Object cacheRead -Sum).Sum + ($x | Measure-Object cacheWrite -Sum).Sum
+            $lines += "| $($x[0].agent) | $($x[0].model) | $($x.Count)$(if (@($x | Where-Object retry).Count) { " ($(@($x | Where-Object retry).Count) reint.)" }) | $(& $tk $in) | $(& $tk ($x | Measure-Object output -Sum).Sum) | `$$('{0:N2}' -f ($x | Measure-Object costUSD -Sum).Sum) | $([int](($x | Measure-Object wallMs -Sum).Sum / 1000)) s |"
+        }
+        $lines += '', "Total: $($rows.Count) llamadas · coste de lista `$$('{0:N2}' -f ($rows | Measure-Object costUSD -Sum).Sum) (precio de la API; con suscripción es solo una medida relativa)."
+    }
+}
 $rep = Join-Path $here ("reports\regression-{0:yyyyMMdd-HHmmss}.md" -f (Get-Date))
 [IO.File]::WriteAllText($rep, ($lines -join "`n") + "`n", $utf8)
 Write-Host ($lines -join "`n")

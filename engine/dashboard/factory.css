@@ -210,3 +210,10 @@ dialog::backdrop{background:rgba(0,0,0,.4);backdrop-filter:blur(3px)}
 .tr-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tr-row .dot{margin-top:0}
 .tr-t{min-width:0;flex:1 1 150px}
 .tr-tasks{margin:4px 0 0 18px}.tr-tasks.chips{margin-top:4px}
+
+/* consumo */
+.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+.tbl th{text-align:right;font-weight:600;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line)}
+.tbl td{text-align:right;padding:5px 6px;border-top:1px solid var(--line)}
+.tbl th:first-child,.tbl td:first-child{text-align:left}
+.tbl .tn{min-width:0;overflow-wrap:anywhere}

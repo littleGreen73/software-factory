@@ -11,9 +11,16 @@
 | ✅ **D · Prompts versionados y regresión** (hecha 2026-10-29) | Prompts base en el motor con versión; registrar versión y modelo en logs/bitácora; `T-001`/`T-002` como tareas de referencia; más tests del motor | Cambiar prompts o modelo sin miedo |
 | ✅ **E · Guía de uso** (hecha 2026-10-29) | README + guía de usuario | Con el flujo ya estable |
 | **F · Memoria controlada** | Fase de lecciones → `wiki/lecciones/` como propuesta; las promueve la persona | Aprender sin que los agentes se desvíen |
-| **G · Coste y cuota** | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
+| ✅ **G · Coste y cuota** (medición hecha 2026-10-29; falta el tope de cuota por tarea) | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
+
+## Hecho: Fase G · Medición de consumo (2026-10-29)
+- Cada llamada a `claude -p` usa `--output-format json` (`agent-runner.ps1`): el texto sigue yendo al contrato del agente y el consumo (tokens de entrada, salida y caché, coste de lista, duración, vueltas internas) se anota en `.factory/usage.jsonl` (una línea por llamada, con tarea, agente, modelo y si fue reintento). Si algo falla al medir, queda en `usage.err` y la tarea no se rompe.
+- `usageSummary()` en `status-lib.js` y `consumo` en `/api/estado`; tarjeta «Consumo de los agentes» en la pestaña Estado (por agente+modelo y por tarea, reintentos, timeouts y llamadas sin medir). `regress.ps1` añade la sección «Consumo medido» al informe para comparar combinaciones de modelos.
+- Tests: `engine/tests/usage.tests.ps1` (4 casos) y `engine/tests/usage.test.js` (4). El coste es precio de lista de la API: con suscripción solo sirve como medida relativa.
+- Siguiente: acumular datos (regresión + tareas reales) y aplicar **rol + escalado** (decidido por el usuario): spec_writer y reviewer fuertes, builder en Sonnet, reintento en Haiku, subir de modelo por riesgo alto y vueltas agotadas.
+- Pendiente nuevo (pedido por el usuario): **conectar proyectos existentes** (Hodie: repo y bóveda ya hechos): modo *adoptar* en `new-project.ps1` (bóveda existente, clon dedicado del repo, completar solo lo que falte), `doctor` por proyecto (comprobación en seco), línea base de tests, y «Nuevo proyecto» en el dashboard (opción C: formulario con comprobación en seco y botón Crear), además del tope de cuota por tarea.
 
 ## Hecho: Trazabilidad por fase (2026-10-29)
 - `traceability()` en `status-lib.js` (determinista, de solo lectura): Fase → RF (REQ) → Spec (cabecera `Requisito` y `Fase`) → FR → Tarea (TEC, columna RF `SPEC-NNN/FR-xxx`, y tareas solo de la cola con `spec:`). Las specs autogeneradas por la factory se cuentan aparte.

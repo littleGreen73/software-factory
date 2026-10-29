@@ -82,6 +82,21 @@ function huecosHTML(z) {
   return `<ul class="list">${z.huecos.map(h => `<li><span class="dot ${h.nivel === 'bad' ? 'bad' : h.nivel === 'warn' ? 'warn' : ''}"></span><div class="main">${E(h.texto)}<div class="sub">${E(TIPOS[h.tipo] || h.tipo)}</div></div>${chip(NIV[h.nivel][0], NIV[h.nivel][1])}</li>`).join('')}</ul>`;
 }
 
+// ---------- consumo por tarea, agente y modelo (fase G) ----------
+const kt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? (n / 1e3).toFixed(1) + ' k' : String(n);
+const seg = ms => ms >= 60000 ? Math.round(ms / 60000) + ' min' : Math.round(ms / 1000) + ' s';
+function consumoHTML(u) {
+  if (!u || !u.hayDatos) return '<div class="muted small">Todavía no hay mediciones. Se anotan solas en <code>.factory/usage.jsonl</code> con cada llamada a un agente real.</div>';
+  const t = u.total;
+  const fila = (nombre, sub, v) => `<tr><td class="tn"><b>${E(nombre)}</b>${sub ? `<div class="sub">${E(sub)}</div>` : ''}</td><td>${v.llamadas}${v.reintentos ? ` <span class="sub">(${v.reintentos} reint.)</span>` : ''}</td><td>${kt(v.input + v.cacheRead + v.cacheWrite)}</td><td>${kt(v.output)}</td><td>$${v.costUSD.toFixed(2)}</td><td>${seg(v.wallMs)}</td></tr>`;
+  const tabla = filas => `<table class="tbl"><thead><tr><th>&nbsp;</th><th>Llamadas</th><th>Entrada</th><th>Salida</th><th>Coste*</th><th>Tiempo</th></tr></thead><tbody>${filas}</tbody></table>`;
+  const avisos = `${t.reintentos ? chip(`${t.reintentos} reintento(s) por contrato`, 'warn') : ''}${t.timeouts ? chip(`${t.timeouts} timeout(s)`, 'warn') : ''}${t.sinMedir ? chip(`${t.sinMedir} llamada(s) sin medir`) : ''}`;
+  return `<div class="chips">${chip(`${t.llamadas} llamadas`)}${chip(`entrada ${kt(t.input + t.cacheRead + t.cacheWrite)}`)}${chip(`salida ${kt(t.output)}`)}${chip(`coste* $${t.costUSD.toFixed(2)}`, 'wip')}${chip(seg(t.wallMs))}${avisos}</div>
+    <div class="group">Por agente y modelo</div>${tabla(u.porAgente.map(x => fila(x.agent, x.model, x)).join(''))}
+    <div class="group">Por tarea</div>${tabla(u.porTarea.map(x => fila(x.task, '', x)).join(''))}
+    <div class="sub">* Precio de lista de la API: con suscripción no es lo que pagas, sirve para comparar modelos y tareas. «Entrada» incluye la caché.</div>`;
+}
+
 export function estadoHTML(e) {
   const s = e.status, a = e.auditoria, c = e.comparativa, r = e.resumen, z = e.traza;
   const tzChips = codigo => {
@@ -126,6 +141,8 @@ export function estadoHTML(e) {
     ${z ? `<div class="label-out">Trazabilidad por fase</div>
     <div class="grid wide"><div class="card fit tall"><div class="label">Fase → requisito → spec → tareas · ${z.resumen.rf} RF · ${z.resumen.specsAprobadas}/${z.resumen.specs} specs aprobadas · ${z.resumen.tareasHechas}/${z.resumen.tareas} tareas hechas${z.autogeneradas ? ` · ${z.autogeneradas} spec(s) autogeneradas aparte` : ''}</div>${arbolHTML(z)}</div>
       <div class="card fit tall"><div class="label">Huecos de trazabilidad · ${z.huecos.length}</div>${huecosHTML(z)}</div></div>` : ''}
+    ${e.consumo ? `<div class="label-out">Consumo de los agentes</div>
+    <div class="grid wide"><div class="card fit tall"><div class="label">Tokens, coste y tiempo · por agente, modelo y tarea</div>${consumoHTML(e.consumo)}</div></div>` : ''}
     <div class="label-out">Auditoría dual</div>
     <div class="grid wide"><div class="card fit"><div class="label">Declarada en el STATUS${s.auditoria.fecha ? ` (${E(s.auditoria.fecha)})` : ''}</div>${decl}</div>
       <div class="card fit"><div class="label">Calculada ahora · técnica (Git y tareas)</div>${real}</div></div>

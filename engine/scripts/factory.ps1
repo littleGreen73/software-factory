@@ -101,14 +101,36 @@ function Stop-Tree([int]$RootPid) {
     function Get-Descendants($id) { foreach ($c in @($all | Where-Object { $_.ParentProcessId -eq $id })) { $c.ProcessId; Get-Descendants $c.ProcessId } }
     foreach ($id in (@(Get-Descendants $RootPid) + $RootPid)) { Stop-Process -Id $id -Force -ErrorAction SilentlyContinue }
 }
+# Fase G: una línea por llamada en .factory/usage.jsonl (tarea, agente, modelo, tokens, coste de lista y duración).
+# Con suscripción el coste en dólares es una medida relativa (precio de lista), lo útil es comparar modelos y tareas.
+function Add-Usage($UsageFile, $LogName, $Model, $T0, $TimedOut) {
+    try {
+        $u = if (Test-Path $UsageFile) { Get-Content $UsageFile -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
+        $tid = if ($s -and $s.PSObject.Properties['id']) { [string]$s.id } else { '' }
+        $agent = $LogName -replace '-reintento$', ''
+        $rec = [ordered]@{
+            ts = (Get-Date -Format 's'); task = $tid; agent = $agent; retry = ($LogName -like '*-reintento'); model = $Model
+            wallMs = [int]((Get-Date) - $T0).TotalMilliseconds; timedOut = [bool]$TimedOut
+            measured = [bool]$u
+        }
+        if ($u) {
+            $in = 0; $out = 0; $cr = 0; $cw = 0
+            foreach ($m in $u.models.PSObject.Properties) { $in += $m.Value.input; $out += $m.Value.output; $cr += $m.Value.cacheRead; $cw += $m.Value.cacheWrite }   # ojo: no llamar $p a la variable, PowerShell no distingue $P del proyecto
+            $rec.input = $in; $rec.output = $out; $rec.cacheRead = $cr; $rec.cacheWrite = $cw
+            $rec.costUSD = [math]::Round([double]$u.costUSD, 5); $rec.apiMs = $u.apiMs; $rec.turns = $u.turns; $rec.isError = $u.isError
+        }
+        Add-Content (Join-Path $P.FDir 'usage.jsonl') ($rec | ConvertTo-Json -Compress) -Encoding utf8
+    } catch { try { Add-Content (Join-Path $P.FDir 'usage.err') "$(Get-Date -Format s) $_" -Encoding utf8 } catch { } }   # medir nunca debe romper una tarea
+}
 # Llamada a claude en un proceso aparte (agent-runner.ps1) con tiempo máximo; si se pasa, se mata el árbol de procesos
 function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName) {
     $base = Join-Path $LogDir ("{0:yyyyMMdd-HHmmss}-{1}" -f (Get-Date), $LogName)
-    $pf = "$base.prompt.tmp"; $of = "$base.out.tmp"; $jf = "$base.job.json"
+    $pf = "$base.prompt.tmp"; $of = "$base.out.tmp"; $jf = "$base.job.json"; $uf = "$base.usage.tmp"
     $utf8 = [Text.UTF8Encoding]::new($false)
     [IO.File]::WriteAllText($pf, $Prompt, $utf8)
-    [pscustomobject]@{ PromptFile = $pf; OutFile = $of; Workdir = $Workdir; Model = $Model; Tools = $Tools; Deny = $DenyTools } |
+    [pscustomobject]@{ PromptFile = $pf; OutFile = $of; UsageFile = $uf; Workdir = $Workdir; Model = $Model; Tools = $Tools; Deny = $DenyTools } |
         ConvertTo-Json | Set-Content $jf -Encoding utf8
+    $t0 = Get-Date
     $timeout = [int](Get-Cfg 'AgentTimeoutSec' 900)
     $runner = Join-Path $PSScriptRoot 'agent-runner.ps1'
     try {
@@ -122,7 +144,8 @@ function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName) {
         } else {
             $out = if (Test-Path $of) { [IO.File]::ReadAllText($of, $utf8) } else { '' }
         }
-    } finally { Remove-Item $pf, $of, $jf, "$base.stdout.tmp", "$base.stderr.tmp" -ErrorAction SilentlyContinue }
+        Add-Usage $uf $LogName $Model $t0 ($script:AgentIssue -eq 'timeout')
+    } finally { Remove-Item $pf, $of, $jf, $uf, "$base.stdout.tmp", "$base.stderr.tmp" -ErrorAction SilentlyContinue }
     Set-Content "$base.log" ("[modelo: $Model · prompt: $script:CurrentMeta]`n" + $out) -Encoding utf8
     return $out
 }
