@@ -5,7 +5,7 @@
 ## Hoja de ruta: fases de implementación (orden propuesto, 2026-10-29)
 | Fase | Contenido | Por qué ahí |
 |---|---|---|
-| **A · Consistencia de agentes** | Fijar modelo por agente; aislar entorno; `CONVENCIONES.md` + paquete de contexto; contrato de salida con un reintento | Que la factory trabaje siempre igual; poco esfuerzo |
+| ✅ **A · Consistencia de agentes** (hecha 2026-10-29) | Fijar modelo por agente; aislar entorno; `CONVENCIONES.md` + paquete de contexto; contrato de salida con un reintento | Que la factory trabaje siempre igual; poco esfuerzo |
 | **B · Recuperación de fallos** | `-Resume`, tiempo máximo por agente, detección de cuota agotada, estado «pausada» en el dashboard | El ciclo ya funciona; el mayor riesgo es que se corte a medias |
 | **C · PR automático (riesgo alto)** | Remoto GitHub + `gh pr create` | Cierra el filtro de riesgo; depende de crear el remoto |
 | **D · Prompts versionados y regresión** | Prompts base en el motor con versión; registrar versión y modelo en logs/bitácora; `T-001`/`T-002` como tareas de referencia; más tests del motor | Cambiar prompts o modelo sin miedo |
@@ -14,6 +14,14 @@
 | **G · Coste y cuota** | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
+
+## Hecho: Fase A · Consistencia de agentes (2026-10-29)
+- Modelo fijado por agente en `factory.psd1` (`Models`, hoy `claude-sonnet-5-5`); cada log registra el modelo.
+- Aislamiento: `--setting-sources project`, `--no-session-persistence`, `--strict-mcp-config` (no entran ajustes de usuario; verificado con OAuth).
+- `CONVENCIONES.md` por proyecto y paquete de contexto determinista (`factory.ps1 -Stage context` lo muestra): convenciones, principios, glosario y DEC, con tope `MaxContextChars` y exclusiones.
+- Contrato de salida: un reintento pidiendo solo el formato, con valor seguro por defecto (spec bloqueada, builder bloqueado, reviewer FALLOS/alto); la spec debe existir en disco.
+- `engine/tests/`: `guard.tests.ps1` y `contract.tests.ps1` (29 comprobaciones en verde) con `helpers.ps1` compartido.
+- Verificado con un agente real: `T-003` (7 tests en verde, merge), sin necesitar reintentos.
 
 ## Hecho: «Entrada y seguridad» (2026-10-29)
 - `engine/scripts/import-issues.ps1`: issues abiertas con etiqueta `factory` → tareas (`riesgo:alto` → riesgo alto); solo lee de GitHub. Dry-run probado (`-WhatIf`); falta probarlo con issues reales.
