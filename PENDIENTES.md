@@ -8,7 +8,8 @@
 - Guardia determinista en `review`: secreto en el diff → bloquea; `ProtectedPaths` → riesgo alto (PR humano).
 - `engine/tests/guard.tests.ps1` (11 comprobaciones en verde) usa `FACTORY_AGENT_STUB` para no llamar a claude.
 - Arreglado: ruta del worktree en `build` (`$Root` inexistente).
-- Por verificar con un agente real: que `--disallowedTools` y el Bash acotado no impidan trabajar al builder (probar con una tarea nueva).
+- Verificado con un agente real (T-002 en demo): builder y reviewer trabajan con los permisos acotados; tests en verde y merge.
+- Corregida la codificación: lectura de ficheros como UTF-8 y entrada a claude en UTF-8 (antes `¡` llegaba como `??` al builder). Comprobado con puntos de código Unicode.
 
 ## Resto de huecos del MVP
 3. **PR automático en riesgo alto**: hoy solo deja la rama `factory/<id>`. Hace falta remoto de GitHub y `gh pr create` (el remoto se gestiona en la sesión «Conexión con GitHub»).

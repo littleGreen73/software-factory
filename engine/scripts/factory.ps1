@@ -13,13 +13,16 @@ $StateFile = Join-Path $P.FDir 'state.json'
 $LogDir = Join-Path $P.FDir 'logs'
 New-Item -ItemType Directory -Force $LogDir, $Work | Out-Null
 
-function Get-State { if (Test-Path $StateFile) { Get-Content $StateFile -Raw | ConvertFrom-Json } else { [pscustomobject]@{} } }
+function Get-State { if (Test-Path $StateFile) { Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json } else { [pscustomobject]@{} } }
 function Save-State($s) { $s | ConvertTo-Json -Depth 5 | Set-Content $StateFile -Encoding utf8 }
 function Set-Prop($s, $k, $v) { if ($s.PSObject.Properties[$k]) { $s.$k = $v } else { $s | Add-Member $k $v } }
 function Out-Json($o) { $o | ConvertTo-Json -Compress -Depth 5 }
 
 # Lanza un agente con claude -p (login OAuth ya hecho con `claude login`)
-$DenyTools = 'Bash(git push:*),Bash(git merge:*),Bash(git checkout:*),Bash(git switch:*),Bash(git reset:*),Bash(git branch:*),Bash(git worktree:*),Bash(curl:*),Bash(wget:*),Bash(powershell:*),Bash(cmd:*),WebFetch,WebSearch'
+# PowerShell 5.1 canaliza a procesos externos en la codepage OEM: sin esto las tildes y «¡» llegan a claude como «??»
+$OutputEncoding = [Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+$DenyTools ='Bash(git push:*),Bash(git merge:*),Bash(git checkout:*),Bash(git switch:*),Bash(git reset:*),Bash(git branch:*),Bash(git worktree:*),Bash(curl:*),Bash(wget:*),Bash(powershell:*),Bash(cmd:*),WebFetch,WebSearch'
 $DefaultProtected = @('.github/*', '.env*', 'package-lock.json', 'factory.psd1')
 $SecretRx = '(?i)AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|sk-[A-Za-z0-9]{20,}|(api[_-]?key|secret|token|passw(or)?d)\s*[:=]\s*["''][^"'']{8,}["'']'
 function Get-Guard {
@@ -34,7 +37,7 @@ function Get-Guard {
 }
 function Invoke-Agent($Name, $Workdir, $Extra, $Tools, $AddDirs) {
     if ($env:FACTORY_AGENT_STUB) { return $env:FACTORY_AGENT_STUB }   # solo para tests del motor: no llama a claude
-    $prompt = (Get-Content (Join-Path $Vault "prompts\$Name.md") -Raw) + "`n`n---`n" + $Extra
+    $prompt = (Get-Content (Join-Path $Vault "prompts\$Name.md") -Raw -Encoding UTF8) + "`n`n---`n" + $Extra
     $log = Join-Path $LogDir ("{0:yyyyMMdd-HHmmss}-{1}.log" -f (Get-Date), $Name)
     Push-Location $Workdir
     try {
@@ -52,7 +55,7 @@ switch ($Stage) {
     $task = Get-ChildItem (Join-Path $Vault '03_Arquitectura_y_Codigo\tasks\pending') -Filter *.md |
             Where-Object { $_.Name -notlike '_*' } | Sort-Object Name | Select-Object -First 1
     if (-not $task) { Out-Json @{ empty = $true }; exit 0 }
-    $txt = Get-Content $task.FullName -Raw
+    $txt = Get-Content $task.FullName -Raw -Encoding UTF8
     $id = if ($txt -match '(?m)^id:\s*(\S+)') { $Matches[1] } else { $task.BaseName }
     $risk = if ($txt -match '(?m)^riesgo:\s*(alto)') { 'alto' } else { 'bajo' }
     Save-State ([pscustomobject]@{ task = $task.FullName; id = $id; declaredRisk = $risk; round = 0 })
@@ -67,9 +70,9 @@ switch ($Stage) {
     $wt = Join-Path $Work $s.id
     if ($s.round -eq 0) { git -C $Target worktree add $wt -b "factory/$($s.id)" $Cfg.BaseBranch | Out-Null; Set-Prop $s worktree $wt }
     $fb = Join-Path $LogDir "$($s.id)-feedback.txt"
-    $extra = "Tarea: $($s.id)`nComando de tests: $($Cfg.TestCmd)`n`n=== SPEC (aprobada) ===`n" + (Get-Content (Join-Path $Vault $s.spec) -Raw) +
-             "`n=== PRINCIPIOS ===`n" + (Get-Content (Join-Path $Vault '02_Requisitos_y_Consultoria\PRINCIPIOS.md') -Raw)
-    if (Test-Path $fb) { $extra += "`n=== FALLOS A CORREGIR ===`n" + (Get-Content $fb -Raw) }
+    $extra = "Tarea: $($s.id)`nComando de tests: $($Cfg.TestCmd)`n`n=== SPEC (aprobada) ===`n" + (Get-Content (Join-Path $Vault $s.spec) -Raw -Encoding UTF8) +
+             "`n=== PRINCIPIOS ===`n" + (Get-Content (Join-Path $Vault '02_Requisitos_y_Consultoria\PRINCIPIOS.md') -Raw -Encoding UTF8)
+    if (Test-Path $fb) { $extra += "`n=== FALLOS A CORREGIR ===`n" + (Get-Content $fb -Raw -Encoding UTF8) }
     $tools = "Read,Write,Edit,Glob,Grep,Bash(git add:*),Bash(git commit:*),Bash(git status:*),Bash(git diff:*),Bash($($Cfg.TestCmd):*)"
     $out = Invoke-Agent 'builder' $s.worktree $extra $tools @()
     $s.round++; Save-State $s
@@ -82,8 +85,8 @@ switch ($Stage) {
       Out-Json @{ ok = $false; risk = 'alto'; round = $s.round; exhausted = $true; guard = 'secretos' }; exit 0
     }
     if ($g.Protected.Count) { Set-Prop $s guardRisk 'alto'; Set-Prop $s guardFiles ($g.Protected -join ', ') }
-    $extra = "Base: $($Cfg.BaseBranch)`n`n=== SPEC (aprobada) ===`n" + (Get-Content (Join-Path $Vault $s.spec) -Raw) +
-             "`n=== PRINCIPIOS ===`n" + (Get-Content (Join-Path $Vault '02_Requisitos_y_Consultoria\PRINCIPIOS.md') -Raw)
+    $extra = "Base: $($Cfg.BaseBranch)`n`n=== SPEC (aprobada) ===`n" + (Get-Content (Join-Path $Vault $s.spec) -Raw -Encoding UTF8) +
+             "`n=== PRINCIPIOS ===`n" + (Get-Content (Join-Path $Vault '02_Requisitos_y_Consultoria\PRINCIPIOS.md') -Raw -Encoding UTF8)
     $out = Invoke-Agent 'reviewer' $s.worktree $extra 'Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git status:*)' @()
     $ok = $out -match '(?m)^VEREDICTO:\s*OK'
     $risk = if ($out -match '(?m)^RIESGO:\s*alto' -or $g.Protected.Count) { 'alto' } else { 'bajo' }
