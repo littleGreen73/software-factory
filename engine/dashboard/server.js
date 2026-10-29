@@ -1,69 +1,315 @@
-// Dashboard local de la factory. Sin dependencias: node dashboard/server.js → http://localhost:5680
+// Dashboard local de la factory. Sin dependencias: node dashboard/server.js → http://127.0.0.1:5680
+// Lee el estado de los proyectos (Desarrollo y Diseño) y permite CARGAR datos de diseño. Las escrituras son solo-añadir:
+// nunca editan ni borran, solo crean ficheros nuevos dentro del proyecto (igual que manda la bóveda con inputs_cliente/).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const root = path.resolve(here, '..', '..');
-const registryFile = path.join(root, 'engine', 'projects.json');
-const registry = () => { try { return JSON.parse(readText(registryFile, 1e5)); } catch { return {}; } };
-const PORT = 5680;
-
-const readText = (p, max = 4000) => {
-  try {
-    const t = fs.readFileSync(p, 'utf8').replace(/^﻿/, '');
-    return t.length > max ? '…' + t.slice(-max) : t;
-  } catch { return ''; }
+const PORT = Number(process.env.FACTORY_PORT) || 5680;
+const MAX_UPLOAD = 10 * 1024 * 1024;
+const UPLOAD_EXT = new Set(['.md', '.txt', '.csv', '.json', '.pdf', '.docx', '.xlsx', '.pptx', '.png', '.jpg', '.jpeg']);
+const JS = 'text/javascript; charset=utf-8';
+const STATIC = {
+  '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
+  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS],
 };
-const listMd = d => { try { return fs.readdirSync(d).filter(f => f.endsWith('.md') && !f.startsWith('_')); } catch { return []; } };
-const git = (cwd, ...a) => { try { return execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8' }).trim(); } catch { return ''; } };
+const GUIDES = { uso: ['GUIA_DE_USO.md', 'Guía de uso'], configuracion: ['GUIA_CONFIGURACION.md', 'Guía de configuración'] };
 
-function status(name) {
-  const home = registry()[name];
-  if (!home) return { error: 'Proyecto no registrado' };
-  const logs = path.join(home, '.factory', 'logs');
-  const vault = path.join(home, 'vault');
-  const tasks = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
-  let state = null;
-  try { state = JSON.parse(readText(path.join(home, '.factory', 'state.json'), 1e5)); } catch {}
-  const files = fs.existsSync(logs)
-    ? fs.readdirSync(logs).filter(f => /^\d{8}-\d{6}-.+\.log$/.test(f)).sort()
-    : [];
-  const steps = files.map(f => {
-    const m = f.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(.+)\.log$/);
-    const out = readText(path.join(logs, f));
-    return {
-      file: f, agent: m[7], hora: `${m[4]}:${m[5]}:${m[6]}`, salida: out,
-      resultado: out.match(/^(SPEC|RESULTADO|VEREDICTO|RIESGO):.*$/gm) || [],
-    };
-  });
-  const target = path.join(home, 'target');
-  return {
-    state, steps,
-    tests: fs.existsSync(logs) ? fs.readdirSync(logs).filter(f => f.endsWith('-tests.log')) : [],
-    bloqueos: (() => { try { return fs.readdirSync(path.join(vault, 'revisar')).filter(f => f.endsWith('-bloqueada.md')); } catch { return []; } })(),
-    pendientes: listMd(path.join(tasks, 'pending')),
-    hechas: listMd(path.join(tasks, 'done')),
-    bloqueadas: listMd(path.join(tasks, 'blocked')),
-    ramas: git(target, 'branch', '--list', 'factory/*').split('\n').filter(Boolean),
-    commits: git(target, 'log', '--all', '--oneline', '-n', '8').split('\n').filter(Boolean),
-    bitacora: readText(path.join(vault, '03_Arquitectura_y_Codigo', 'BITACORA.md'), 1500),
-    log: readText(path.join(vault, 'log.md'), 800),
+const readAll = p => { try { return fs.readFileSync(p, 'utf8').replace(/^﻿/, ''); } catch { return ''; } };
+const readText = (p, max = 4000) => { const t = readAll(p); return t.length > max ? '…' + t.slice(-max) : t; };
+const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
+const listMd = d => ls(d).filter(f => f.endsWith('.md') && !f.startsWith('_'));
+const git = (cwd, ...a) => { try { return execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', timeout: 8000 }).trim(); } catch { return ''; } };
+const today = () => new Date().toISOString().slice(0, 10);
+const todayEs = () => today().split('-').reverse().join('/');
+const slug = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'sin-titulo';
+const oneLine = (s, n = 120) => String(s || '').replace(/[\r\n]+/g, ' ').trim().slice(0, n);
+const yamlStr = s => '"' + oneLine(s).replace(/\\/g, '\\\\').replace(/"/g, "'") + '"';
+
+class HttpError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+export function createServer(opts = {}) {
+  const root = opts.root ?? path.resolve(here, '..', '..');
+  const registryFile = opts.registryFile ?? process.env.FACTORY_REGISTRY ?? path.join(root, 'engine', 'projects.json');
+  const guideDir = opts.guideDir ?? root;
+  const token = opts.token ?? crypto.randomBytes(16).toString('hex');
+  let listenPort = PORT;
+
+  const registry = () => { try { return JSON.parse(readAll(registryFile)); } catch { return {}; } };
+  const homeOf = name => {
+    const h = registry()[name];
+    if (!h || !fs.existsSync(h)) throw new HttpError(404, 'Proyecto no registrado');
+    return h;
   };
+  const inside = (base, p) => path.resolve(p).startsWith(path.resolve(base) + path.sep);
+
+  // ---------- Desarrollo ----------
+  function status(name) {
+    const home = registry()[name];
+    if (!home) return { error: 'Proyecto no registrado' };
+    const logs = path.join(home, '.factory', 'logs');
+    const vault = path.join(home, 'vault');
+    const tasks = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
+    let state = null;
+    try { state = JSON.parse(readAll(path.join(home, '.factory', 'state.json'))); } catch {}
+    const files = ls(logs).filter(f => /^\d{8}-\d{6}-.+\.log$/.test(f)).sort();
+    const steps = files.map(f => {
+      const m = f.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(.+)\.log$/);
+      const out = readText(path.join(logs, f));
+      return { file: f, agent: m[7], hora: `${m[4]}:${m[5]}:${m[6]}`, salida: out, resultado: out.match(/^(SPEC|RESULTADO|VEREDICTO|RIESGO):.*$/gm) || [] };
+    });
+    const target = path.join(home, 'target');
+    return {
+      state, steps,
+      tests: ls(logs).filter(f => f.endsWith('-tests.log')),
+      bloqueos: ls(path.join(vault, 'revisar')).filter(f => f.endsWith('-bloqueada.md')),
+      pendientes: listMd(path.join(tasks, 'pending')),
+      hechas: listMd(path.join(tasks, 'done')),
+      bloqueadas: listMd(path.join(tasks, 'blocked')),
+      ramas: git(target, 'branch', '--list', 'factory/*').split('\n').filter(Boolean),
+      commits: git(target, 'log', '--all', '--oneline', '-n', '8').split('\n').filter(Boolean),
+      bitacora: readText(path.join(vault, '03_Arquitectura_y_Codigo', 'BITACORA.md'), 1500),
+      log: readText(path.join(vault, 'log.md'), 800),
+    };
+  }
+
+  // ---------- Diseño: estado leído de la bóveda ----------
+  const taskId = f => (f.match(/^(T-\d+)/) || [])[1] || null;
+  function parseTec(vault) {
+    const dir = path.join(vault, '03_Arquitectura_y_Codigo');
+    const out = [];
+    for (const f of ls(dir).filter(x => /^TEC-.*\.md$/.test(x))) {
+      let fase = '';
+      for (const line of readAll(path.join(dir, f)).split(/\r?\n/)) {
+        const h = line.match(/^###\s+(F\d+)\s*·\s*(.+?)\s*(\(|$)/);
+        if (h) { fase = `${h[1]} · ${h[2]}`; continue; }
+        if (!/^\|\s*T-\d+\s*\|/.test(line)) continue;
+        const c = line.split('|').slice(1, -1).map(s => s.trim());
+        if (c.length !== 8) continue;
+        out.push({ id: c[0], titulo: c[1], labels: c[2], horas: c[3], depende: c[4], rf: c[5], entorno: c[6], hecho: c[7], fase, tec: f, spec: (c[5].match(/SPEC-\d+/) || [])[0] || null });
+      }
+    }
+    return out;
+  }
+  function designStatus(home) {
+    const vault = path.join(home, 'vault');
+    const com = path.join(vault, '01_Comercial_y_Propuestas');
+    const reqDir = path.join(vault, '02_Requisitos_y_Consultoria');
+    const inDir = path.join(reqDir, 'inputs_cliente');
+    const specDir = path.join(reqDir, 'specs');
+    const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
+    const doc = (dir, f) => ({ nombre: f, ruta: path.join(dir, f) });
+
+    const propuestas = listMd(com).filter(f => !/PLANTILLA/i.test(f)).map(f => doc(com, f));
+    const inputs = ls(inDir).filter(f => !f.startsWith('.') && f !== 'README_ASSETS.md').map(f => {
+      let size = 0; try { size = fs.statSync(path.join(inDir, f)).size; } catch {}
+      return { ...doc(inDir, f), size };
+    });
+    const wiki = Object.fromEntries(['contexto', 'reuniones', 'temas', 'lecciones'].map(d => [d, listMd(path.join(vault, 'wiki', d)).length]));
+    const wikiTotal = Object.values(wiki).reduce((a, b) => a + b, 0);
+    const dudas = ls(path.join(vault, 'revisar')).filter(f => f.endsWith('.md') && !f.endsWith('-bloqueada.md')).length;
+    const reqs = ls(reqDir).filter(f => /^REQ-.*\.md$/.test(f) && !/PLANTILLA/i.test(f)).map(f => {
+      const txt = readAll(path.join(reqDir, f));
+      return { ...doc(reqDir, f), rf: new Set(txt.match(/RF-\d+/g) || []).size };
+    });
+    const specs = listMd(specDir).filter(f => /^SPEC-\d+/.test(f)).map(f => {
+      const txt = readAll(path.join(specDir, f));
+      const estado = (txt.match(/^\*\*Estado\*\*:\s*(\w+)/m) || [])[1] || 'Borrador';
+      const origen = (txt.match(/^\*\*Origen\*\*:\s*(.+)$/m) || [])[1] || '';
+      return {
+        ...doc(specDir, f), id: (f.match(/^(SPEC-\d+)/) || [])[1],
+        titulo: ((txt.match(/^#\s+SPEC-\d+\s*·\s*(.+)$/m) || [])[1] || f).trim(), estado,
+        aprobada: /^(Aprobada|Implementada)$/.test(estado), factory: /\[\[T-\d+/.test(origen),
+        fr: (txt.match(/^- \*\*FR-\d+\*\*/gm) || []).length, sc: (txt.match(/^- \*\*SC-\d+\*\*/gm) || []).length,
+        aclaraciones: (txt.match(/NECESITA ACLARACI/g) || []).length,
+      };
+    });
+    const tec = parseTec(vault);
+    const tecFiles = ls(path.join(vault, '03_Arquitectura_y_Codigo')).filter(f => /^TEC-.*\.md$/.test(f));
+    const cola = {};
+    for (const k of ['pending', 'done', 'blocked']) cola[k] = ls(path.join(tasksDir, k)).filter(f => f.endsWith('.md') && !f.startsWith('_')).map(taskId).filter(Boolean);
+    const enCola = new Set([...cola.pending, ...cola.done, ...cola.blocked]);
+    const sinCola = tec.filter(t => !enCola.has(t.id));
+    const statusPlaceholder = /<Proyecto>/.test(readAll(path.join(vault, '00_STATUS_CLIENTE.md')));
+
+    const manual = specs.filter(s => !s.factory);
+    const st = (ok, wip) => (ok ? 'ok' : wip ? 'wip' : 'empty');
+    const stages = {
+      propuesta: { estado: st(propuestas.length > 0 && !statusPlaceholder, propuestas.length > 0 || inputs.length > 0), resumen: `${propuestas.length} propuesta(s) · ${inputs.length} fichero(s) de material${statusPlaceholder ? ' · STATUS sin rellenar' : ''}` },
+      wiki: { estado: st(inputs.length > 0 && wikiTotal > 0, wikiTotal > 0 || inputs.length > 0), resumen: `${wikiTotal} nota(s) · ${dudas} duda(s) en revisar/` },
+      requisitos: { estado: st(reqs.some(r => r.rf > 0), reqs.length > 0), resumen: reqs.length ? `${reqs.length} documento(s) · ${reqs.reduce((a, r) => a + r.rf, 0)} RF` : 'sin documento de requisitos' },
+      specs: { estado: st(manual.length > 0 && manual.every(s => s.aprobada), manual.length > 0), resumen: `${manual.filter(s => s.aprobada).length}/${manual.length} aprobadas${specs.length > manual.length ? ` · ${specs.length - manual.length} autogeneradas por la factory` : ''}` },
+      arquitectura: { estado: st(tec.length > 0, tecFiles.length > 0), resumen: tec.length ? `${tec.length} tarea(s) en ${tecFiles.length} TEC` : tecFiles.length ? 'TEC sin tareas con el formato del backlog' : 'sin TEC-01' },
+      backlog: { estado: st(tec.length > 0 && sinCola.length === 0, tec.length > 0 && sinCola.length < tec.length), resumen: tec.length ? `${tec.length - sinCola.length}/${tec.length} tareas en la cola de desarrollo` : 'sin tareas que enviar' },
+    };
+    const orden = ['propuesta', 'wiki', 'requisitos', 'specs', 'arquitectura', 'backlog'];
+    return {
+      stages, siguiente: orden.find(k => stages[k].estado !== 'ok') || null,
+      docs: { propuestas, inputs, reqs, specs, tec: tecFiles, wiki, dudas },
+      handoff: sinCola.map(t => ({ id: t.id, titulo: t.titulo, fase: t.fase, spec: t.spec, specAprobada: t.spec ? !!specs.find(s => s.id === t.spec && s.aprobada) : null, hecho: t.hecho })),
+      cola: { pendientes: cola.pending.length, hechas: cola.done.length, bloqueadas: cola.blocked.length },
+    };
+  }
+
+  // ---------- Escrituras seguras (solo añadir) ----------
+  function checkWrite(req) {
+    const host = req.headers.host || '';
+    if (host !== `127.0.0.1:${listenPort}` && host !== `localhost:${listenPort}`) throw new HttpError(403, 'Host no permitido');
+    const origin = req.headers.origin;
+    if (origin && origin !== `http://${host}`) throw new HttpError(403, 'Origen no permitido');
+    if (req.headers['x-factory-token'] !== token) throw new HttpError(403, 'Token inválido');
+    if (!String(req.headers['content-type'] || '').startsWith('application/json')) throw new HttpError(415, 'Se espera JSON');
+  }
+  const readBody = (req, limit) => new Promise((resolve, reject) => {
+    const chunks = []; let n = 0;
+    req.on('data', c => { n += c.length; if (n > limit) { reject(new HttpError(413, 'Demasiado grande')); req.destroy(); } else chunks.push(c); });
+    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(new HttpError(400, 'JSON inválido')); } });
+    req.on('error', reject);
+  });
+  // flag wx = falla si existe: nunca sobrescribe; si hay colisión, sufijo -2, -3…
+  function writeNew(dir, base, ext, data) {
+    fs.mkdirSync(dir, { recursive: true });
+    for (let i = 1; i < 100; i++) {
+      const p = path.join(dir, i === 1 ? `${base}${ext}` : `${base}-${i}${ext}`);
+      try { fs.writeFileSync(p, data, { flag: 'wx' }); return p; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    }
+    throw new HttpError(409, 'Demasiados duplicados');
+  }
+  const nextNum = (names, rx, pad) => String(1 + Math.max(0, ...names.map(n => +((n.match(rx) || [])[1] || 0)))).padStart(pad, '0');
+  const readTemplate = (vault, relPath) => {
+    const p = path.join(vault, relPath);
+    if (!fs.existsSync(p)) throw new HttpError(409, `Falta la plantilla ${relPath} en la bóveda`);
+    return readAll(p);
+  };
+  const rel = (home, p) => path.relative(home, p).split(path.sep).join('/');
+
+  function createDoc(home, kind, f) {
+    const vault = path.join(home, 'vault');
+    const reqDir = path.join(vault, '02_Requisitos_y_Consultoria');
+    const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
+    const titulo = oneLine(f.titulo || f.cliente);
+    if (!titulo) throw new HttpError(400, 'Falta el título');
+    if (kind === 'propuesta') {
+      const dir = path.join(vault, '01_Comercial_y_Propuestas');
+      const n = nextNum(ls(dir), /^PROP-(\d+)/, 2);
+      const body = readTemplate(vault, '01_Comercial_y_Propuestas/PLANTILLA_PROPUESTA_COMERCIAL.md')
+        .replace('[Nombre del Cliente]', () => titulo).replace('[Fecha]', todayEs());
+      return writeNew(dir, `PROP-${n}-${slug(titulo)}`, '.md', body);
+    }
+    if (kind === 'req') {
+      const n = nextNum(ls(reqDir), /^REQ-(\d+)/, 2);
+      const body = readTemplate(vault, '02_Requisitos_y_Consultoria/REQ-F1-01_PLANTILLA_REQUISITOS.md')
+        .replace('[REQ-F1-01]', `[REQ-${n}]`).replace('[Nombre del Requisito]', () => titulo);
+      return writeNew(reqDir, `REQ-${n}-${slug(titulo)}-Requisitos`, '.md', body);
+    }
+    if (kind === 'spec') {
+      const dir = path.join(reqDir, 'specs');
+      const n = nextNum(ls(dir), /^SPEC-(\d+)/, 3);
+      const rf = /^RF-\d+$/.test(f.rf || '') ? f.rf : 'sin RF';
+      const body = readTemplate(vault, '02_Requisitos_y_Consultoria/SPEC-01_PLANTILLA_ESPECIFICACIONES.md')
+        .replace(/<!--[\s\S]*?-->\s*/, '')
+        .replace('# SPEC-NNN · [Nombre de la función]', () => `# SPEC-${n} · ${titulo}`)
+        .replace(/\*\*Creada\*\*: DD\/MM\/AAAA · \*\*Revisada\*\*: DD\/MM\/AAAA/, `**Creada**: ${todayEs()} · **Revisada**: ${todayEs()}`)
+        .replace(/^\*\*Estado\*\*:.*$/m, '**Estado**: Borrador')
+        .replace(/^\*\*Requisito\*\*:.*$/m, () => `**Requisito**: ${rf}`)
+        .replace(/^\*\*Origen\*\*:.*$/m, () => `**Origen**: ${oneLine(f.origen) || 'Panel de Diseño'}`);
+      return writeNew(dir, `SPEC-${n}-${slug(titulo)}`, '.md', body);
+    }
+    if (kind === 'tarea') {
+      const names = ['pending', 'done', 'blocked'].flatMap(k => ls(path.join(tasksDir, k)));
+      const tecIds = parseTec(vault).map(t => `${t.id}-`);
+      const n = nextNum([...names, ...tecIds], /^T-(\d+)/, 3);
+      const specRef = /^SPEC-\d+$/.test(f.spec || '') ? f.spec : null;
+      const riesgo = f.riesgo === 'alto' ? 'alto' : 'bajo';
+      const crit = String(f.criterios || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 20).map(s => `- [ ] ${oneLine(s, 300)}`).join('\n') || '- [ ] Tests en verde';
+      const body = `---\nid: T-${n}\ntitulo: ${yamlStr(titulo)}\nriesgo: ${riesgo}\n${specRef ? `spec: ${specRef}\n` : ''}estado: pendiente\n---\n## Qué se pide\n${String(f.que || titulo).slice(0, 4000)}\n\n## Criterio de «hecho»\n${crit}\n`;
+      return writeNew(path.join(tasksDir, 'pending'), `T-${n}-${slug(titulo)}`, '.md', body);
+    }
+    throw new HttpError(400, 'Tipo de documento desconocido');
+  }
+
+  function handoff(home, ids, altos) {
+    const vault = path.join(home, 'vault');
+    const tec = parseTec(vault);
+    const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
+    const enCola = new Set(['pending', 'done', 'blocked'].flatMap(k => ls(path.join(tasksDir, k))).map(taskId).filter(Boolean));
+    const creadas = [], omitidas = [];
+    for (const id of ids) {
+      const t = tec.find(x => x.id === id);
+      if (!t) { omitidas.push({ id, motivo: 'no está en el TEC' }); continue; }
+      if (enCola.has(id)) { omitidas.push({ id, motivo: 'ya está en la cola' }); continue; }
+      const body = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nriesgo: ${altos.includes(id) ? 'alto' : 'bajo'}\n${t.spec ? `spec: ${t.spec}\n` : ''}estado: pendiente\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\n## Qué se pide\n${oneLine(t.titulo, 300)}\n\n(Etiquetas: ${oneLine(t.labels, 80) || '—'} · Depende de: ${oneLine(t.depende, 80) || '—'} · RF: ${oneLine(t.rf, 80) || '—'})\n\n## Criterio de «hecho»\n- [ ] ${oneLine(t.hecho, 300) || 'Tests en verde'}\n`;
+      creadas.push(rel(home, writeNew(path.join(tasksDir, 'pending'), `${t.id}-${slug(t.titulo)}`, '.md', body)));
+      enCola.add(id);
+    }
+    return { creadas, omitidas };
+  }
+
+  function upload(home, f) {
+    const ext = path.extname(String(f.filename || '')).toLowerCase();
+    if (!UPLOAD_EXT.has(ext)) throw new HttpError(400, `Extensión no permitida (${[...UPLOAD_EXT].join(' ')})`);
+    const buf = Buffer.from(String(f.contentBase64 || ''), 'base64');
+    if (!buf.length) throw new HttpError(400, 'Fichero vacío');
+    if (buf.length > MAX_UPLOAD) throw new HttpError(413, 'Máximo 10 MB');
+    const base = slug(path.basename(String(f.filename), ext));
+    return writeNew(path.join(home, 'vault', '02_Requisitos_y_Consultoria', 'inputs_cliente'), `${today()}_${base}`, ext, buf);
+  }
+
+  // ---------- Servidor ----------
+  const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  const server = http.createServer(async (req, res) => {
+    try {
+      const u = new URL(req.url, 'http://localhost');
+      if (req.method === 'GET') {
+        if (STATIC[u.pathname]) {
+          const [file, type] = STATIC[u.pathname];
+          let body = fs.readFileSync(path.join(here, file), 'utf8');
+          if (file === 'index.html') body = body.replace('__TOKEN__', token);
+          res.writeHead(200, { 'content-type': type, 'cache-control': 'no-store' });
+          return res.end(body);
+        }
+        if (u.pathname === '/api/projects') return json(res, 200, Object.keys(registry()));
+        if (u.pathname === '/api/status') return json(res, 200, status(u.searchParams.get('project')));
+        if (u.pathname === '/api/design') return json(res, 200, designStatus(homeOf(u.searchParams.get('project'))));
+        if (u.pathname === '/api/guide') {
+          const g = GUIDES[u.searchParams.get('doc')];
+          if (!g) throw new HttpError(404, 'Guía desconocida');
+          return json(res, 200, { titulo: g[1], markdown: readAll(path.join(guideDir, g[0])) });
+        }
+        throw new HttpError(404, 'No encontrado');
+      }
+      if (req.method === 'POST' && u.pathname.startsWith('/api/design/')) {
+        checkWrite(req);
+        const body = await readBody(req, Math.ceil(MAX_UPLOAD * 1.4) + 4096);
+        const home = homeOf(body.project);
+        const action = u.pathname.slice('/api/design/'.length);
+        if (action === 'upload') return json(res, 201, { creado: rel(home, upload(home, body)) });
+        if (action === 'new') {
+          const p = createDoc(home, body.kind, body.fields || {});
+          if (!inside(home, p)) throw new HttpError(400, 'Ruta fuera del proyecto');
+          return json(res, 201, { creado: rel(home, p) });
+        }
+        if (action === 'handoff') {
+          const only = a => (Array.isArray(a) ? a : []).filter(i => /^T-\d+$/.test(i)).slice(0, 200);
+          return json(res, 201, handoff(home, only(body.ids), only(body.altos)));
+        }
+        throw new HttpError(404, 'Acción desconocida');
+      }
+      throw new HttpError(405, 'Método no permitido');
+    } catch (e) {
+      json(res, e.status || 500, { error: e.status ? e.message : 'Error interno' });
+    }
+  });
+  const listen = (port = PORT) => new Promise(resolve => server.listen(port, '127.0.0.1', () => { listenPort = server.address().port; resolve(listenPort); }));
+  return { server, token, listen, designStatus, status };
 }
 
-http.createServer((req, res) => {
-  const u = new URL(req.url, 'http://localhost');
-  if (u.pathname === '/api/projects') {
-    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    return res.end(JSON.stringify(Object.keys(registry())));
-  }
-  if (u.pathname === '/api/status') {
-    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
-    return res.end(JSON.stringify(status(u.searchParams.get('project'))));
-  }
-  res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
-  res.end(fs.readFileSync(path.join(here, 'index.html')));
-}).listen(PORT, '127.0.0.1', () => console.log(`Dashboard en http://localhost:${PORT}`));
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const app = createServer();
+  app.listen(PORT).then(p => console.log(`Dashboard en http://127.0.0.1:${p}`));
+}

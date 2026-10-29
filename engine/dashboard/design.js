@@ -1,0 +1,146 @@
+// Pestaña Diseño: estado de cada etapa leído de la bóveda + carga de datos (solo añade ficheros nuevos).
+import { $, E, chip, postJson, toast } from './ui.js';
+import { DESIGN_STAGES, DESIGN_PROMPTS } from './stages.js';
+
+export const designStates = d => DESIGN_STAGES.map(s => d.stages[s.key].estado);          // ok | wip | empty
+export const designDetails = d => DESIGN_STAGES.map(s => d.stages[s.key].resumen);
+export const designNextIndex = d => DESIGN_STAGES.findIndex(s => s.key === d.siguiente);
+
+const EST = { ok: ['Hecho', 'ok'], wip: ['En borrador', 'wip'], empty: ['Pendiente', ''] };
+const obsidian = ruta => `obsidian://open?path=${encodeURIComponent(ruta)}`;
+const kb = n => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
+
+function docRow(name, ruta, extra = '') {
+  return `<li><span class="dot ok"></span><div class="main"><div class="docname">${E(name)}</div>${extra ? `<div class="sub">${extra}</div>` : ''}</div>
+    <div class="docact"><a class="lnk" href="${E(obsidian(ruta))}" title="Abrir en Obsidian">Abrir</a>
+    <button class="lnk" type="button" data-act="copy" data-text="${E(ruta)}" title="Copiar la ruta del fichero">Copiar ruta</button></div></li>`;
+}
+function docList(rows, max = 6) {
+  if (!rows.length) return '<div class="muted small">Todavía no hay documentos.</div>';
+  const more = rows.length > max ? `<li class="more">… y ${rows.length - max} más</li>` : '';
+  return `<ul class="list docs">${rows.slice(0, max).join('')}${more}</ul>`;
+}
+const promptHint = key => DESIGN_PROMPTS[key]
+  ? `<div class="cmd"><span class="muted small">Con IA, en Claude Code:</span> <code>${E(DESIGN_PROMPTS[key])}</code>
+     <button class="lnk" type="button" data-act="copy" data-text="${E(DESIGN_PROMPTS[key])}">Copiar</button></div>` : '';
+const btn = (act, label, cls = 'sec') => `<button class="btn ${cls} sm" type="button" data-act="${act}">${E(label)}</button>`;
+
+export function designHTML(d) {
+  const sig = DESIGN_STAGES.find(s => s.key === d.siguiente);
+  const banner = sig
+    ? `<div class="card next-card"><div class="label">Siguiente acción</div><div class="h3">${E(sig.nombre)} · ${E(sig.corto)}</div><div class="muted small">${E(sig.que)}</div></div>`
+    : `<div class="card next-card ok"><div class="label">Diseño completo</div><div class="h3">Todo el diseño está listo</div><div class="muted small">Las tareas del TEC ya están en la cola de Desarrollo.</div></div>`;
+  const D = d.docs, S = d.stages;
+  const card = (key, body, actions) => {
+    const def = DESIGN_STAGES.find(s => s.key === key), [lbl, cls] = EST[S[key].estado];
+    return `<div class="card dcard"><div class="dhead"><div class="h3">${E(def.nombre)}</div>${chip(lbl, cls)}</div>
+      <div class="muted small">${E(S[key].resumen)}</div>${body}${promptHint(key)}<div class="actions">${actions}</div></div>`;
+  };
+  const specRows = D.specs.map(s => {
+    const est = s.factory ? chip('autogenerada', '') : chip(s.estado, s.aprobada ? 'ok' : 'warn');
+    const extra = `${est} ${chip(`${s.fr} FR`)} ${chip(`${s.sc} SC`)}${s.aclaraciones ? ' ' + chip(`${s.aclaraciones} dudas`, 'warn') : ''}`;
+    return docRow(`${s.id} · ${s.titulo}`, s.ruta, extra);
+  });
+  const wikiChips = Object.entries(D.wiki).map(([k, n]) => chip(`${k} ${n}`)).join(' ');
+  const cards = [
+    card('propuesta',
+      docList(D.propuestas.map(p => docRow(p.nombre, p.ruta))) +
+      `<div class="sub" style="margin-top:8px">Material subido: ${D.inputs.length ? D.inputs.slice(-3).map(i => `${E(i.nombre)} (${kb(i.size)})`).join(' · ') : 'ninguno'}</div>`,
+      btn('upload', '+ Subir material') + btn('new:propuesta', '+ Nueva propuesta')),
+    card('wiki', `<div class="chips">${wikiChips}${chip(`${D.dudas} dudas`, D.dudas ? 'warn' : '')}</div>`, ''),
+    card('requisitos', docList(D.reqs.map(r => docRow(r.nombre, r.ruta, chip(`${r.rf} RF`)))), btn('new:req', '+ Nuevo REQ')),
+    card('specs', docList(specRows, 8), btn('new:spec', '+ Nueva spec')),
+    card('arquitectura', docList(D.tec.map(f => `<li><span class="dot ok"></span><div class="main"><div class="docname">${E(f)}</div></div></li>`)), ''),
+    card('backlog',
+      `<div class="chips">${chip(`${d.cola.pendientes} en cola`, d.cola.pendientes ? 'wip' : '')}${chip(`${d.cola.hechas} hechas`, d.cola.hechas ? 'ok' : '')}${d.cola.bloqueadas ? chip(`${d.cola.bloqueadas} bloqueadas`, 'warn') : ''}</div>` +
+      (d.handoff.length ? `<div class="sub" style="margin-top:8px">${d.handoff.length} tarea(s) del TEC aún sin enviar</div>` : ''),
+      btn('new:tarea', '+ Nueva tarea') + `<button class="btn sm" type="button" data-act="handoff" ${d.handoff.length ? '' : 'disabled'}>Enviar a Desarrollo${d.handoff.length ? ` (${d.handoff.length})` : ''}</button>`),
+  ];
+  return `${banner}<div class="grid wide dgrid">${cards.join('')}</div>`;
+}
+
+// ---------- diálogos de carga ----------
+const field = (id, label, input) => `<label for="${id}">${label}</label>${input}`;
+const FORMS = {
+  upload: () => ({ titulo: 'Subir material', ayuda: 'Se guarda en inputs_cliente/ con la fecha de hoy. Nunca se sobrescribe nada.',
+    html: field('f-file', 'Ficheros (md, txt, csv, json, pdf, docx, xlsx, pptx, png, jpg · máx. 10 MB cada uno)', '<input id="f-file" name="files" type="file" multiple required>') }),
+  'new:propuesta': () => ({ titulo: 'Nueva propuesta', ayuda: 'Crea PROP-NN desde la plantilla comercial de la bóveda.',
+    html: field('f-t', 'Cliente o título', '<input id="f-t" name="titulo" required maxlength="120" autocomplete="off">') }),
+  'new:req': () => ({ titulo: 'Nuevo documento de requisitos', ayuda: 'Crea REQ-NN desde la plantilla de requisitos.',
+    html: field('f-t', 'Título', '<input id="f-t" name="titulo" required maxlength="120" autocomplete="off">') }),
+  'new:spec': () => ({ titulo: 'Nueva spec', ayuda: 'Crea SPEC-NNN en Borrador con el siguiente número libre. Se aprueba después con spec_revision.',
+    html: field('f-t', 'Nombre de la función', '<input id="f-t" name="titulo" required maxlength="120" autocomplete="off">') +
+      field('f-rf', 'Requisito (opcional, p. ej. RF-03)', '<input id="f-rf" name="rf" maxlength="10" placeholder="RF-03" autocomplete="off">') +
+      field('f-o', 'Origen (opcional)', '<input id="f-o" name="origen" maxlength="120" placeholder="reunión del 12/10, nota de inputs…" autocomplete="off">') }),
+  'new:tarea': ctx => ({ titulo: 'Nueva tarea', ayuda: 'Se crea en la cola de Desarrollo. Si citas una spec, la factory espera a que esté Aprobada y la usa sin volver a especificar.',
+    html: field('f-t', 'Título', '<input id="f-t" name="titulo" required maxlength="120" autocomplete="off">') +
+      field('f-q', 'Qué se pide', '<textarea id="f-q" name="que" rows="3" maxlength="4000"></textarea>') +
+      field('f-c', 'Criterios de «hecho» (uno por línea)', '<textarea id="f-c" name="criterios" rows="3" placeholder="Test: …&#10;Tests en verde"></textarea>') +
+      field('f-r', 'Riesgo', '<select id="f-r" name="riesgo"><option value="bajo">Bajo</option><option value="alto">Alto (revisión humana)</option></select>') +
+      field('f-s', 'Spec de Diseño (opcional)', `<select id="f-s" name="spec"><option value="">— ninguna: la factory escribe su spec —</option>${ctx.d.docs.specs.filter(s => !s.factory).map(s => `<option value="${E(s.id)}">${E(s.id)} · ${E(s.titulo)} (${E(s.estado)})</option>`).join('')}</select>`) }),
+  handoff: ctx => ({ titulo: 'Enviar a Desarrollo', ayuda: 'Crea en la cola las tareas del TEC que aún no están. Las que citan una spec sin aprobar esperarán.',
+    html: `<div class="hand">${ctx.d.handoff.map(h => `<div class="hrow"><label class="chk"><input type="checkbox" name="ids" value="${E(h.id)}" checked>
+      <span><b>${E(h.id)}</b> · ${E(h.titulo)}<span class="sub">${E(h.fase)}${h.spec ? ` · ${E(h.spec)} ${h.specAprobada ? '✔ aprobada' : '⏳ sin aprobar (esperará)'}` : ' · sin spec: la factory la escribirá'}</span></span></label>
+      <label class="chk small"><input type="checkbox" name="altos" value="${E(h.id)}"> riesgo alto</label></div>`).join('')}</div>` }),
+};
+
+function toB64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onerror = () => reject(new Error(`No se pudo leer ${file.name}`));
+    r.onload = () => { const bytes = new Uint8Array(r.result); let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); resolve(btoa(s)); };
+    r.readAsArrayBuffer(file);
+  });
+}
+
+export function openDialog(kind, ctx) {
+  const def = FORMS[kind]?.(ctx);
+  if (!def) return;
+  const dlg = $('dlg');
+  dlg.innerHTML = `<form method="dialog" class="form"><div class="eyebrow">Diseño · ${E(ctx.project)}</div><div class="h1s">${E(def.titulo)}</div>
+    <p class="muted small">${E(def.ayuda)}</p>${def.html}<div class="err" id="dlg-err" role="alert"></div>
+    <div class="actions end"><button class="btn sec sm" type="button" data-cancel>Cancelar</button><button class="btn sm" id="dlg-ok" type="submit" value="ok">${kind === 'upload' ? 'Subir' : kind === 'handoff' ? 'Enviar' : 'Crear'}</button></div></form>`;
+  const form = dlg.querySelector('form');
+  form.querySelector('[data-cancel]').addEventListener('click', () => dlg.close('cancel'));
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    const ok = $('dlg-ok'); ok.disabled = true; $('dlg-err').textContent = '';
+    try {
+      const fd = new FormData(form);
+      let msg;
+      if (kind === 'upload') {
+        const files = fd.getAll('files').filter(f => f.size);
+        for (const f of files) await postJson('/api/design/upload', { project: ctx.project, filename: f.name, contentBase64: await toB64(f) });
+        msg = `${files.length} fichero(s) subido(s)`;
+      } else if (kind === 'handoff') {
+        const r = await postJson('/api/design/handoff', { project: ctx.project, ids: fd.getAll('ids'), altos: fd.getAll('altos') });
+        msg = `${r.creadas.length} tarea(s) enviada(s) a Desarrollo${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`;
+      } else {
+        const fields = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v)]));
+        const r = await postJson('/api/design/new', { project: ctx.project, kind: kind.split(':')[1], fields });
+        msg = `Creado ${r.creado.split('/').pop()}`;
+      }
+      dlg.close('ok');
+      toast(msg);
+      ctx.refresh();
+    } catch (err) {
+      $('dlg-err').textContent = err.message;
+      ok.disabled = false;
+    }
+  });
+  dlg.showModal();
+  dlg.querySelector('input:not([type=checkbox]),textarea,select')?.focus();
+}
+
+// Delegación de clics de la pestaña Diseño
+export function bindDesign(root, ctx) {
+  root.onclick = async e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+    if (act === 'copy') {
+      try { await navigator.clipboard.writeText(b.dataset.text); toast('Copiado'); } catch { toast('No se pudo copiar; selecciónalo a mano', 'bad'); }
+    } else if (!ctx().d) toast('Espera a que cargue el diseño', 'bad');
+    else openDialog(act, ctx());
+  };
+}

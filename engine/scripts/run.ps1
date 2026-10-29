@@ -9,8 +9,12 @@ for ($i = 0; $i -lt $Max; $i++) {
     $st = St 'status'
     if ($st.none) {
         $t = St 'next'
-        if ($t.empty) { Write-Host 'Cola vacía.'; break }
-        Write-Host "== $($t.id) (riesgo declarado: $($t.risk))"
+        if ($t.empty) {
+            Write-Host 'Cola vacía.'
+            if ($t.waiting) { Write-Host "Esperando que se apruebe su spec en Diseño: $($t.waiting -join ', ')" }
+            break
+        }
+        Write-Host "== $($t.id) (riesgo declarado: $($t.risk))$(if ($t.spec) { ' · spec aprobada de Diseño, sin spec_writer' })"
     } else {
         Write-Host "== Reanudando $($st.id) en la etapa '$($st.nextStage)' (estado: $($st.status))"
     }

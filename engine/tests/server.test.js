@@ -1,0 +1,192 @@
+// Pruebas del servidor del dashboard (Diseño, escrituras solo-añadir, seguridad, guía). Sin dependencias.
+// Uso: node --test engine/tests/server.test.js
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { fileURLToPath } from 'node:url';
+import { createServer } from '../dashboard/server.js';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repo = path.resolve(here, '..', '..');
+const TOKEN = 'token-de-prueba';
+let tmp, home, app, port;
+
+const vaultPath = (...p) => path.join(home, 'vault', ...p);
+const exists = (...p) => fs.existsSync(vaultPath(...p));
+const read = (...p) => fs.readFileSync(vaultPath(...p), 'utf8');
+
+function request(method, url, { body, headers = {} } = {}) {
+  return new Promise((resolve, reject) => {
+    const data = body === undefined ? null : JSON.stringify(body);
+    const req = http.request({ host: '127.0.0.1', port, path: url, method, headers: {
+      ...(data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {}), ...headers } }, res => {
+      const chunks = [];
+      res.on('data', c => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        let json = null; try { json = JSON.parse(text); } catch {}
+        resolve({ status: res.statusCode, text, json });
+      });
+    });
+    req.on('error', reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+const post = (url, body, headers = { 'x-factory-token': TOKEN }) => request('POST', url, { body: { project: 'p', ...body }, headers });
+const get = url => request('GET', url);
+
+before(async () => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-server-'));
+  home = path.join(tmp, 'proyecto');
+  fs.mkdirSync(home, { recursive: true });
+  fs.cpSync(path.join(repo, 'template', 'vault'), path.join(home, 'vault'), { recursive: true });
+  const registryFile = path.join(tmp, 'projects.json');
+  fs.writeFileSync(registryFile, JSON.stringify({ p: home }));
+  app = createServer({ registryFile, token: TOKEN, guideDir: repo });
+  port = await app.listen(0);
+});
+after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test('Diseño sobre la plantilla vacía: todo vacío y la siguiente acción es la propuesta', async () => {
+  const r = await get('/api/design?project=p');
+  assert.equal(r.status, 200);
+  assert.equal(r.json.siguiente, 'propuesta');
+  for (const k of ['propuesta', 'wiki', 'requisitos', 'specs', 'arquitectura', 'backlog']) assert.equal(r.json.stages[k].estado, 'empty', k);
+});
+
+test('proyecto inexistente o con ../ → 404', async () => {
+  assert.equal((await get('/api/design?project=nope')).status, 404);
+  assert.equal((await get('/api/design?project=..%2F..')).status, 404);
+});
+
+test('escrituras sin token, con token malo, con Origin ajeno o con Host raro → 403', async () => {
+  const body = { filename: 'a.md', contentBase64: Buffer.from('x').toString('base64') };
+  assert.equal((await post('/api/design/upload', body, {})).status, 403);
+  assert.equal((await post('/api/design/upload', body, { 'x-factory-token': 'malo' })).status, 403);
+  assert.equal((await post('/api/design/upload', body, { 'x-factory-token': TOKEN, origin: 'http://evil.example' })).status, 403);
+  assert.equal((await post('/api/design/upload', body, { 'x-factory-token': TOKEN, host: 'evil.example' })).status, 403);
+  assert.equal(fs.readdirSync(vaultPath('02_Requisitos_y_Consultoria', 'inputs_cliente')).filter(f => f.endsWith('.md')).length, 0);
+});
+
+test('subir material: solo añade, no sobrescribe y sanea el nombre', async () => {
+  const mk = txt => ({ filename: 'Reunión inicial.md', contentBase64: Buffer.from(txt).toString('base64') });
+  const a = await post('/api/design/upload', mk('primero'));
+  const b = await post('/api/design/upload', mk('segundo'));
+  assert.equal(a.status, 201); assert.equal(b.status, 201);
+  assert.notEqual(a.json.creado, b.json.creado);
+  assert.match(a.json.creado, /inputs_cliente\/\d{4}-\d{2}-\d{2}_reunion-inicial\.md$/);
+  assert.match(b.json.creado, /-2\.md$/);
+  assert.equal(fs.readFileSync(path.join(home, a.json.creado), 'utf8'), 'primero');
+  const t = await post('/api/design/upload', { filename: '../../../escape.md', contentBase64: Buffer.from('x').toString('base64') });
+  assert.equal(t.status, 201);
+  assert.ok(path.resolve(home, t.json.creado).startsWith(path.resolve(home, 'vault', '02_Requisitos_y_Consultoria', 'inputs_cliente')));
+});
+
+test('subir material: extensión no permitida, vacío y más de 10 MB', async () => {
+  assert.equal((await post('/api/design/upload', { filename: 'virus.exe', contentBase64: 'eA==' })).status, 400);
+  assert.equal((await post('/api/design/upload', { filename: 'a.md', contentBase64: '' })).status, 400);
+  const big = Buffer.alloc(10 * 1024 * 1024 + 1, 1).toString('base64');
+  assert.equal((await post('/api/design/upload', { filename: 'grande.pdf', contentBase64: big })).status, 413);
+});
+
+test('nueva propuesta y nuevo requisito desde la plantilla, con número libre', async () => {
+  const p = await post('/api/design/new', { kind: 'propuesta', fields: { titulo: 'Acme Ñandú' } });
+  assert.equal(p.status, 201);
+  assert.match(p.json.creado, /PROP-01-acme-nandu\.md$/);
+  assert.match(read('01_Comercial_y_Propuestas', 'PROP-01-acme-nandu.md'), /Acme Ñandú/);
+  const p2 = await post('/api/design/new', { kind: 'propuesta', fields: { titulo: 'Otra' } });
+  assert.match(p2.json.creado, /PROP-02-otra\.md$/);
+  const r = await post('/api/design/new', { kind: 'req', fields: { titulo: 'Facturación' } });
+  assert.match(r.json.creado, /REQ-01-facturacion-Requisitos\.md$/);
+  assert.doesNotMatch(read('02_Requisitos_y_Consultoria', 'REQ-01-facturacion-Requisitos.md'), /\[Nombre del Requisito\]/);
+});
+
+test('nueva spec: numeración tras las existentes (también las de la factory), en Borrador y sin el comentario de cabecera', async () => {
+  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-005-vieja.md'), '# SPEC-005 · Vieja\n\n**Estado**: Borrador\n**Origen**: tarea [[T-005-x]]\n');
+  const s = await post('/api/design/new', { kind: 'spec', fields: { titulo: 'Login con "comillas"', rf: 'RF-03' } });
+  assert.equal(s.status, 201);
+  assert.match(s.json.creado, /SPEC-006-login-con-comillas\.md$/);
+  const txt = read('02_Requisitos_y_Consultoria', 'specs', 'SPEC-006-login-con-comillas.md');
+  assert.match(txt, /^# SPEC-006 · Login con "comillas"/m);
+  assert.match(txt, /^\*\*Estado\*\*: Borrador$/m);
+  assert.match(txt, /^\*\*Requisito\*\*: RF-03$/m);
+  assert.doesNotMatch(txt, /Plantilla de spec/);  // se quita el comentario de cabecera de la plantilla
+  const s2 = await post('/api/design/new', { kind: 'spec', fields: { titulo: 'Sin RF', rf: 'rm -rf' } });
+  assert.match(read('02_Requisitos_y_Consultoria', 'specs', path.basename(s2.json.creado)), /^\*\*Requisito\*\*: sin RF$/m);
+});
+
+test('nueva tarea: número libre en toda la cola, spec solo si es válida y riesgo acotado', async () => {
+  const tasks = vaultPath('03_Arquitectura_y_Codigo', 'tasks');
+  for (const k of ['pending', 'done', 'blocked']) fs.mkdirSync(path.join(tasks, k), { recursive: true });
+  fs.writeFileSync(path.join(tasks, 'done', 'T-010-hecha.md'), 'x');
+  fs.writeFileSync(path.join(tasks, 'blocked', 'T-012-bloq.md'), 'x');
+  const t = await post('/api/design/new', { kind: 'tarea', fields: { titulo: 'Hacer cosas', riesgo: 'alto', spec: 'SPEC-006', que: 'Algo', criterios: 'Uno\nDos' } });
+  assert.equal(t.status, 201);
+  assert.match(t.json.creado, /tasks\/pending\/T-013-hacer-cosas\.md$/);
+  const txt = fs.readFileSync(path.join(home, t.json.creado), 'utf8');
+  assert.match(txt, /^id: T-013$/m); assert.match(txt, /^riesgo: alto$/m); assert.match(txt, /^spec: SPEC-006$/m);
+  assert.match(txt, /- \[ \] Uno\n- \[ \] Dos/);
+  const t2 = await post('/api/design/new', { kind: 'tarea', fields: { titulo: 'Mala', riesgo: 'cualquiera', spec: 'SPEC-1; rm -rf' } });
+  const txt2 = fs.readFileSync(path.join(home, t2.json.creado), 'utf8');
+  assert.match(txt2, /^riesgo: bajo$/m); assert.doesNotMatch(txt2, /^spec:/m);
+  assert.equal((await post('/api/design/new', { kind: 'tarea', fields: {} })).status, 400);
+  assert.equal((await post('/api/design/new', { kind: 'raro', fields: { titulo: 'x' } })).status, 400);
+});
+
+test('estado de las etapas con documentos reales', async () => {
+  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'REQ-01-facturacion-Requisitos.md'), '# REQ\nRF-01 una\nRF-02 dos\nRF-01 otra vez');
+  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-006-login-con-comillas.md'), '# SPEC-006 · Login\n\n**Estado**: Aprobada (01/01/2026)\n**Origen**: reunión\n- **FR-001**: a\n- **SC-001**: b\n');
+  const r = await get('/api/design?project=p');
+  assert.equal(r.json.stages.requisitos.estado, 'ok');
+  assert.match(r.json.stages.requisitos.resumen, /2 RF/);
+  const spec6 = r.json.docs.specs.find(s => s.id === 'SPEC-006');
+  assert.equal(spec6.aprobada, true); assert.equal(spec6.fr, 1); assert.equal(spec6.sc, 1);
+  assert.equal(r.json.docs.specs.find(s => s.id === 'SPEC-005').factory, true);
+  assert.match(r.json.stages.specs.resumen, /autogeneradas por la factory/);
+});
+
+test('enviar a Desarrollo: crea solo las tareas que faltan, con spec, y no repite', async () => {
+  const tec = `# TEC-01\n\n### F1 · Base (10 h · deadline 01/01/2027)\n\n| ID | Tarea | Labels | h | Depende | RF | Entorno | Hecho cuando… |\n| :--- | :--- | :--- | :---: | :--- | :--- | :---: | :--- |\n| T-101 | Login | backend | 2 | — | SPEC-006/FR-001 | 🪟 | El usuario entra |\n| T-102 | Informe | frontend | 3 | T-101 | RF-02 | 🪟 | Se descarga el PDF |\n| T-103 | Fila rota | x | 1 | — |\n`;
+  fs.writeFileSync(vaultPath('03_Arquitectura_y_Codigo', 'TEC-01-prueba-Planificacion.md'), tec);
+  const d = await get('/api/design?project=p');
+  assert.deepEqual(d.json.handoff.map(h => h.id), ['T-101', 'T-102']);
+  assert.equal(d.json.handoff[0].spec, 'SPEC-006'); assert.equal(d.json.handoff[0].specAprobada, true);
+  assert.equal(d.json.handoff[1].spec, null);
+  const h = await post('/api/design/handoff', { ids: ['T-101', 'T-102', 'T-999', 'x; rm'], altos: ['T-102'] });
+  assert.equal(h.status, 201);
+  assert.equal(h.json.creadas.length, 2);
+  assert.ok(h.json.omitidas.some(o => o.id === 'T-999'));
+  const t101 = fs.readFileSync(path.join(home, h.json.creadas.find(c => c.includes('T-101'))), 'utf8');
+  assert.match(t101, /^spec: SPEC-006$/m); assert.match(t101, /El usuario entra/);
+  const t102 = fs.readFileSync(path.join(home, h.json.creadas.find(c => c.includes('T-102'))), 'utf8');
+  assert.match(t102, /^riesgo: alto$/m); assert.doesNotMatch(t102, /^spec:/m);
+  const again = await post('/api/design/handoff', { ids: ['T-101', 'T-102'] });
+  assert.equal(again.json.creadas.length, 0);
+  assert.ok(again.json.omitidas.every(o => o.motivo === 'ya está en la cola'));
+  const after = await get('/api/design?project=p');
+  assert.equal(after.json.stages.backlog.estado, 'ok');
+});
+
+test('guía: solo las dos de la lista blanca', async () => {
+  const uso = await get('/api/guide?doc=uso');
+  assert.equal(uso.status, 200);
+  assert.match(uso.json.markdown, /Guía de uso de la Software Factory/);
+  assert.equal((await get('/api/guide?doc=configuracion')).status, 200);
+  assert.equal((await get('/api/guide?doc=..%2F..%2Fsecretos')).status, 404);
+});
+
+test('estáticos: solo la lista blanca y el token se inyecta en index.html', async () => {
+  assert.equal((await get('/server.js')).status, 404);
+  assert.equal((await get('/../server.js')).status, 404);
+  const idx = await get('/');
+  if (idx.status === 200) assert.doesNotMatch(idx.text, /__TOKEN__/);
+});
+
+test('métodos no permitidos', async () => {
+  assert.equal((await request('PUT', '/api/design/new', { body: {} })).status, 405);
+  assert.equal((await request('DELETE', '/api/status')).status, 405);
+});

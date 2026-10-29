@@ -15,6 +15,18 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Panel Diseño / Desarrollo (2026-10-29)
+- Dashboard dividido en `index.html`, `factory.css`, `app.js`, `stages.js`, `assembly.js`, `design.js`, `guide.js`, `md.js`, `ui.js` y `server.js` (exportable, con `FACTORY_PORT` y `FACTORY_REGISTRY` para pruebas).
+- Dos pestañas por proyecto: **Diseño** (6 etapas leídas de la bóveda) y **Desarrollo** (5 etapas del motor). Línea de montaje SVG con engranajes: verde con ✓ = hecho, azul girando = en curso, naranja = pausada, rojo = fallos. Tooltips por etapa (ratón, teclado y toque). Respeta `prefers-reduced-motion`; claro/oscuro y móvil comprobados.
+- Cargador de Diseño **solo-añadir**: subir material, nueva propuesta/REQ/spec/tarea desde las plantillas de la bóveda y «Enviar a Desarrollo» desde el TEC-01. Escrituras solo desde 127.0.0.1, con token por arranque, comprobación de Host/Origin, rutas dentro del proyecto, sin sobrescribir.
+- Botón **Guía**: panel lateral con `GUIA_DE_USO.md` y `GUIA_CONFIGURACION.md` (mini-renderer de markdown sin dependencias, HTML escapado).
+- **Puente Diseño→Desarrollo** en el motor: `spec: SPEC-NNN` en la tarea; si está Aprobada/Implementada se salta el spec_writer, si no la tarea espera y se toma la siguiente.
+- Tests: `engine/tests/server.test.js` (13, Node) y `engine/tests/bridge.tests.ps1`.
+- Arreglado en la verificación visual: con Intro el diálogo se cerraba (el primer botón era «Cancelar»).
+- **No incluido (siguientes pasos):** generar documentos de diseño con IA desde el panel (agentes de diseño con contrato, tests y regresión), pestaña Cierre/entregables/lecciones, marcar la spec como `Implementada` al cerrar la tarea, aprobar specs desde el panel.
+- **Verificado con agentes reales** el puente de extremo a extremo: `T-005` (con `spec: SPEC-005` aprobada en Diseño) se saltó el spec_writer, no se creó ninguna spec nueva, builder y reviewer trabajaron contra la spec aprobada y cerró con merge en 118 s (la bitácora solo anota builder y reviewer).
+- **Idea pendiente (vía rápida / hotfix):** campo `prioridad: urgente` (hoy la cola va por orden alfabético del nombre, sin prioridades) y marca `tipo: hotfix` que deje constancia y recuerde regularizar después (spec/DEC/REQ).
+
 ## Hecho: Fase E · Guía de uso (2026-10-29)
 - `README.md` reescrito (estaba desactualizado y con rutas corruptas): empezar en 5 minutos, mapa de documentos y reglas de la casa.
 - `GUIA_DE_USO.md`: rutina diaria, cómo escribir una buena tarea, qué hacer según cómo termine (merge, riesgo alto, pausada, bloqueada), qué vigila la factory, costes y límites, preguntas rápidas y chuleta de comandos.

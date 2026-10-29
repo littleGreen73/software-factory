@@ -85,6 +85,43 @@ La salida de `run.ps1` y el dashboard te lo dicen. Estos son los cuatro finales 
 - **Decisiones (`DEC-xx`):** si una tarea toma una decisión de arquitectura, queda registrada y se inyecta en las siguientes.
 - **Cambiar el comportamiento de un agente en un proyecto:** crea `vault\prompts\<agente>.override.md` (solo añade reglas). Cambiar los prompts base o el modelo afecta a todos los proyectos: sube la versión, anótalo en `engine\prompts\CHANGELOG.md` y pasa la regresión (`engine\regression\regress.ps1`, gasta cuota, ~12 min).
 
+## 6b. El panel: pestañas Diseño y Desarrollo
+
+Cada proyecto del dashboard tiene dos pestañas y una **línea de montaje**: una estación con engranajes por etapa. Pasa el ratón (o el foco del teclado, o toca) por una estación y verás un **tooltip** con quién la hace, qué hace, qué entra y sale y cuándo se da por hecha.
+
+| Color | Significado |
+|---|---|
+| **Verde con ✓** | Etapa hecha |
+| **Azul, engranaje girando** | En curso (solo gira lo que se está ejecutando) |
+| **Azul, quieto** | En borrador (Diseño) |
+| **Naranja, quieto** | Pausada o interrumpida: resuelve el motivo y relanza `run.ps1` |
+| **Rojo** | Fallos o tarea bloqueada |
+| **Gris** | Pendiente |
+
+**Desarrollo** es lo de siempre: Spec → Build → Review → Tests → Cierre, con la cola, los pasos, las ramas y la bitácora.
+
+**Diseño** sigue el flujo de la bóveda: Propuesta → Wiki → Requisitos → Specs → Arquitectura (TEC-01) → Backlog. Cada etapa se calcula leyendo la bóveda:
+
+| Etapa | Se da por hecha cuando… |
+|---|---|
+| Propuesta | hay una propuesta `PROP-*` y `00_STATUS_CLIENTE.md` ya no es la plantilla |
+| Wiki | hay material en `inputs_cliente/` y notas compiladas en `wiki/` (las dudas abiertas de `revisar/` se muestran) |
+| Requisitos | existe un `REQ-*` con al menos un `RF-nn` |
+| Specs | todas las specs tienen `Estado: Aprobada` o `Implementada` (las que escribe la factory sola se cuentan aparte) |
+| Arquitectura | el `TEC-*` tiene tareas en la tabla de 8 columnas del backlog |
+| Backlog | todas las tareas del TEC están ya en la cola de Desarrollo |
+
+**Cargar datos desde el panel** (solo **añade** ficheros nuevos; nunca edita ni borra, y solo funciona desde tu propio equipo):
+- **Subir material** → `inputs_cliente/AAAA-MM-DD_nombre.ext` (md, txt, csv, json, pdf, docx, xlsx, pptx, png, jpg; máx. 10 MB). Si ya existe, añade `-2`.
+- **Nueva propuesta / REQ / spec / tarea** → crea el documento desde la plantilla de la propia bóveda con el siguiente número libre. La spec nace en **Borrador**.
+- **Enviar a Desarrollo** → crea en `tasks/pending/` las tareas del TEC que aún no están, con su `spec:` y su «hecho cuando».
+
+El panel **no ejecuta IA**: para generar o revisar con IA, cada etapa muestra el comando del prompt (`ejecuta prompts/spec_revision.md`…) para lanzarlo en Claude Code. Aprobar una spec = cambiar su `**Estado**:` a `Aprobada (fecha)` tras `spec_revision`.
+
+**Puente Diseño → Desarrollo.** Una tarea con `spec: SPEC-NNN` espera a que esa spec esté aprobada; cuando lo está, la factory se salta el spec_writer y construye contra ella (en el panel verás Spec en verde con «Spec aprobada en Diseño»). Esto cumple el principio «nada se implementa sin spec aprobada».
+
+El botón **Guía** (arriba a la derecha) abre esta guía y la de configuración sin salir del panel.
+
 ## 7. Costes y límites que conviene saber
 
 - **Cuota:** la factory usa tu suscripción de Claude. Cada tarea consume varias llamadas; muchas tareas seguidas pueden agotarla (queda pausada, no se pierde).
@@ -115,5 +152,5 @@ La salida de `run.ps1` y el dashboard te lo dicen. Estos son los cuatro finales 
 | Ver el contexto que reciben los agentes | `engine\scripts\factory.ps1 -Project x -Stage context` |
 | Ver el prompt resuelto de un agente | `engine\scripts\factory.ps1 -Project x -Stage prompt -Agent reviewer` |
 | Ver el estado de la tarea en curso | `engine\scripts\factory.ps1 -Project x -Stage status` |
-| Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) |
+| Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) y `node --test engine\tests\server.test.js` (el panel) |
 | Regresión con agentes reales | `engine\regression\regress.ps1` |

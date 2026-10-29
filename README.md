@@ -12,7 +12,7 @@ powershell -File engine\scripts\new-project.ps1 -Name mi-proyecto
 powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1
 ```
 
-Y abre `Abrir dashboard.bat` para seguirla (http://127.0.0.1:5680). El proyecto `demo` ya tiene cuatro tareas completadas de ejemplo.
+Y abre `Abrir dashboard.bat` para seguirla (http://127.0.0.1:5680): pestañas **Diseño** (propuesta → specs → TEC-01, con carga de documentos) y **Desarrollo** (la línea de montaje de la factory), tooltips en cada etapa y botón **Guía**. El proyecto `demo` ya tiene cuatro tareas completadas de ejemplo.
 
 ## Qué leer
 
@@ -38,7 +38,7 @@ Y abre `Abrir dashboard.bat` para seguirla (http://127.0.0.1:5680). El proyecto 
 
 ## Probar el motor
 
-Las suites están en `engine\tests\` (`guard`, `contract`, `resilience`, `pr`, `core`). Lánzalas **de una en una** (1–2 min cada una; no gastan cuota). La regresión con agentes reales (`engine\regression\regress.ps1`, ~12 min) sí gasta cuota: úsala al cambiar prompts, modelo o motor.
+Las suites están en `engine\tests\` (`guard`, `contract`, `resilience`, `pr`, `core`, `bridge`) y `node --test engine\tests\server.test.js` para el panel. Lánzalas **de una en una** (1–2 min cada una; no gastan cuota). La regresión con agentes reales (`engine\regression\regress.ps1`, ~12 min) sí gasta cuota: úsala al cambiar prompts, modelo o motor.
 
 ## Estado
 
