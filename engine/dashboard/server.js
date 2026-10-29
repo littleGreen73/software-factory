@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FACTORY_PORT) || 5680;
@@ -16,7 +17,7 @@ const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
-  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS],
+  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS],
 };
 const GUIDES = { uso: ['GUIA_DE_USO.md', 'Guía de uso'], configuracion: ['GUIA_CONFIGURACION.md', 'Guía de configuración'] };
 
@@ -80,22 +81,6 @@ export function createServer(opts = {}) {
 
   // ---------- Diseño: estado leído de la bóveda ----------
   const taskId = f => (f.match(/^(T-\d+)/) || [])[1] || null;
-  function parseTec(vault) {
-    const dir = path.join(vault, '03_Arquitectura_y_Codigo');
-    const out = [];
-    for (const f of ls(dir).filter(x => /^TEC-.*\.md$/.test(x))) {
-      let fase = '';
-      for (const line of readAll(path.join(dir, f)).split(/\r?\n/)) {
-        const h = line.match(/^###\s+(F\d+)\s*·\s*(.+?)\s*(\(|$)/);
-        if (h) { fase = `${h[1]} · ${h[2]}`; continue; }
-        if (!/^\|\s*T-\d+\s*\|/.test(line)) continue;
-        const c = line.split('|').slice(1, -1).map(s => s.trim());
-        if (c.length !== 8) continue;
-        out.push({ id: c[0], titulo: c[1], labels: c[2], horas: c[3], depende: c[4], rf: c[5], entorno: c[6], hecho: c[7], fase, tec: f, spec: (c[5].match(/SPEC-\d+/) || [])[0] || null });
-      }
-    }
-    return out;
-  }
   function designStatus(home) {
     const vault = path.join(home, 'vault');
     const com = path.join(vault, '01_Comercial_y_Propuestas');
@@ -260,6 +245,42 @@ export function createServer(opts = {}) {
     return writeNew(path.join(home, 'vault', '02_Requisitos_y_Consultoria', 'inputs_cliente'), `${today()}_${base}`, ext, buf);
   }
 
+  // ---------- Estado: auditoría dual (declarado en el STATUS vs real según Git y tareas) ----------
+  const estadoCache = new Map();
+  function estado(home) {
+    const hit = estadoCache.get(home);
+    if (hit && Date.now() - hit.t < 2000) return hit.v;
+    const vault = path.join(home, 'vault');
+    const status = parseStatus(readAll(path.join(vault, '00_STATUS_CLIENTE.md')));
+    const auditoria = technicalAudit(home);
+    const comparativa = compare(status, auditoria);
+    const partes = listPartes(vault);
+    const sinAplicar = partes.filter(x => !x.aplicado);
+    const faseActiva = status.faseActiva || status.fases.find(f => f.estado === 'active')?.nombre || '';
+    const resumen = {
+      faseActiva, pct: status.total?.pct ?? auditoria.global.pct, pctTecnico: auditoria.global.pct,
+      horasTec: { hechas: auditoria.global.horasHechas, total: auditoria.global.horasTotal },
+      horasAnotadas: partes.reduce((a, x) => a + x.horas, 0), semaforo: comparativa.semaforo,
+      partesSinAplicar: sinAplicar.length, desactualizado: comparativa.desactualizado, plantilla: status.plantilla,
+    };
+    const v = { status, auditoria, comparativa, partes, resumen };
+    estadoCache.set(home, { t: Date.now(), v });
+    return v;
+  }
+  function createParte(home, f) {
+    const notas = String(f.notas || '').slice(0, 8000);
+    const horas = f.horas === undefined || f.horas === '' ? 0 : Number(f.horas);
+    if (!Number.isFinite(horas) || horas < 0 || horas > 200) throw new HttpError(400, 'Las horas deben estar entre 0 y 200');
+    const fase = String(f.fase || '');
+    if (fase && !/^F\d+[a-z]?$/i.test(fase)) throw new HttpError(400, 'Fase no válida');
+    if (!notas.trim() && !horas) throw new HttpError(400, 'Escribe alguna nota o las horas');
+    estadoCache.delete(home);
+    const e = estado(home);
+    estadoCache.delete(home);
+    const md = parteMarkdown({ fecha: today(), notas, horas, fase }, e.status, e.auditoria, e.comparativa);
+    return writeNew(path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'partes'), `${today()}-parte`, '.md', md);
+  }
+
   // ---------- Servidor ----------
   const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
   const server = http.createServer(async (req, res) => {
@@ -276,12 +297,19 @@ export function createServer(opts = {}) {
         if (u.pathname === '/api/projects') return json(res, 200, Object.keys(registry()));
         if (u.pathname === '/api/status') return json(res, 200, status(u.searchParams.get('project')));
         if (u.pathname === '/api/design') return json(res, 200, designStatus(homeOf(u.searchParams.get('project'))));
+        if (u.pathname === '/api/estado') return json(res, 200, estado(homeOf(u.searchParams.get('project'))));
         if (u.pathname === '/api/guide') {
           const g = GUIDES[u.searchParams.get('doc')];
           if (!g) throw new HttpError(404, 'Guía desconocida');
           return json(res, 200, { titulo: g[1], markdown: readAll(path.join(guideDir, g[0])) });
         }
         throw new HttpError(404, 'No encontrado');
+      }
+      if (req.method === 'POST' && u.pathname === '/api/estado/parte') {
+        checkWrite(req);
+        const body = await readBody(req, 64 * 1024);
+        const home = homeOf(body.project);
+        return json(res, 201, { creado: rel(home, createParte(home, body)) });
       }
       if (req.method === 'POST' && u.pathname.startsWith('/api/design/')) {
         checkWrite(req);
@@ -306,7 +334,7 @@ export function createServer(opts = {}) {
     }
   });
   const listen = (port = PORT) => new Promise(resolve => server.listen(port, '127.0.0.1', () => { listenPort = server.address().port; resolve(listenPort); }));
-  return { server, token, listen, designStatus, status };
+  return { server, token, listen, designStatus, estado, status };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

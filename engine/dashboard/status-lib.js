@@ -1,0 +1,224 @@
+// Lectura del panel de control del proyecto (00_STATUS_CLIENTE.md) y «auditoría dual» (paso 5 de la bóveda).
+// - parseStatus: lee lo DECLARADO en el STATUS, tolerante a las dos variantes de tabla (por cabeceras, no por emojis).
+// - technicalAudit: lo REAL según el TEC, la cola de tareas y los commits de Git (determinista, sin IA).
+// - compare: declarado frente a real, con semáforo de desvío.
+// Todo es de solo lectura; el STATUS lo modifica únicamente prompts/status_update.md.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const readAll = p => { try { return fs.readFileSync(p, 'utf8').replace(/^﻿/, ''); } catch { return ''; } };
+const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const git = (cwd, ...a) => { try { return execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
+const num = s => { const n = parseFloat(String(s).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+
+export const normPhase = s => { const m = String(s || '').match(/\bF(?:ase)?\s*(\d+)\s*([a-z])?\b/i); return m ? `F${m[1]}${(m[2] || '').toLowerCase()}` : null; };
+export function parseDate(s) {
+  const t = String(s || '');
+  let m = t.match(/(\d{4})-(\d{2})-(\d{2})/); if (m) return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  m = t.match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return new Date(Date.UTC(+m[3], +m[2] - 1, +m[1]));
+  return null;
+}
+const dayOf = d => (d ? Math.floor(d.getTime() / 86400000) : null);
+
+// ---------- tablas markdown ----------
+const clean = c => c.replace(/\[\[[^\]|]*\\?\|([^\]]+)\]\]/g, '$1').replace(/\[\[([^\]]+)\]\]/g, '$1').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*/g, '').replace(/`/g, '').trim();
+const cells = line => line.trim().replace(/\\\|/g, '\u0001').replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => clean(c.replace(/\u0001/g, '|')));
+const isSep = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l) && l.includes('-');
+function tables(lines) {
+  const out = []; let heading = '';
+  for (let i = 0; i < lines.length; i++) {
+    if (/^#{1,6}\s/.test(lines[i])) heading = lines[i].replace(/^#+\s*/, '');
+    if (lines[i].trim().startsWith('|') && i + 1 < lines.length && isSep(lines[i + 1])) {
+      const header = cells(lines[i]); const rows = []; let j = i + 2;
+      while (j < lines.length && lines[j].trim().startsWith('|')) rows.push(cells(lines[j++]));
+      out.push({ heading, header, rows }); i = j - 1;
+    }
+  }
+  return out;
+}
+const colIdx = (header, rx) => header.findIndex(h => rx.test(norm(h)));
+
+// ---------- STATUS declarado ----------
+export function parseStatus(text) {
+  const lines = String(text || '').replace(/\r/g, '').split('\n');
+  const plantilla = /<Proyecto>/.test(text || '');
+  const cab = {};
+  for (const l of lines.slice(0, 20)) {
+    for (const m of l.matchAll(/\*\*([^*]+?)\*\*\s*(.*?)(?=\s*(?:·|\|)?\s*\*\*[^*]+?\*\*|$)/g)) {
+      const k = norm(m[1]).replace(/[^a-z\s]/g, '').trim();
+      if (k) cab[k] = clean(m[2]).replace(/[·|\s]+$/, '').trim();
+    }
+  }
+  const titulo = (lines.find(l => /^#\s/.test(l)) || '').replace(/^#\s*/, '').replace(/^[^\p{L}]+/u, '').trim();
+  const tbs = tables(lines);
+
+  const fasesTb = tbs.find(t => colIdx(t.header, /^fase|modulo/) >= 0 && colIdx(t.header, /progreso/) >= 0);
+  const fases = []; let total = null;
+  if (fasesTb) {
+    const h = fasesTb.header, iR = colIdx(h, /respons/), iE = colIdx(h, /^estado/), iP = colIdx(h, /progreso/), iH = colIdx(h, /horas/), iD = colIdx(h, /deadline|fecha/);
+    for (const r of fasesTb.rows) {
+      const nombre = r[0].replace(/^[^\p{L}\d]+/u, '').trim();
+      const pct = (String(r[iP] || '').match(/\((\d+)\s*%\)/) || [])[1];
+      const hh = String(r[iH] || '').match(/(\d+(?:[.,]\d+)?)\s*h\s*\/\s*(\d+(?:[.,]\d+)?|\?)/);
+      const emoji = String(r[iE] || '');
+      const item = {
+        nombre, codigo: normPhase(nombre), responsable: r[iR] || '', pct: pct === undefined ? null : +pct,
+        horasHechas: hh ? num(hh[1]) : null, horasTotal: hh && hh[2] !== '?' ? num(hh[2]) : null, deadline: r[iD] || '',
+        estado: /✅/.test(emoji) || +pct === 100 ? 'done' : /🔄/.test(emoji) ? 'active' : /⏸/.test(emoji) ? 'paused' : 'pending',
+      };
+      if (/proyecto completo|🏁/i.test(r[0])) total = item; else fases.push(item);
+    }
+  }
+  const specsTb = tbs.find(t => colIdx(t.header, /^spec/) >= 0 && colIdx(t.header, /^estado/) >= 0);
+  const specs = specsTb ? specsTb.rows.map(r => ({ spec: r[colIdx(specsTb.header, /^spec/)], rf: r[colIdx(specsTb.header, /^rf/)] || '', fase: r[colIdx(specsTb.header, /^fase/)] || '', estado: r[colIdx(specsTb.header, /^estado/)] || '' })) : [];
+  const audTb = tbs.find(t => /auditor/.test(norm(t.heading)) && t.header.length >= 3);
+  const auditoria = audTb ? { fecha: (audTb.heading.match(/\(([^)]+)\)/) || [])[1] || '', filas: audTb.rows.map(r => ({ fuente: r[0], comprobado: r[1], resultado: r[2] })) } : { fecha: '', filas: [] };
+
+  // secciones de listas por palabra clave del encabezado
+  const secciones = { bloqueos: [], pendientes: [], riesgos: [], objetivos: [] };
+  let cur = null;
+  for (const l of lines) {
+    if (/^#{1,6}\s/.test(l)) {
+      const h = norm(l);
+      cur = /bloqueos/.test(h) ? 'bloqueos' : /pendientes/.test(h) ? 'pendientes' : /riesgos/.test(h) ? 'riesgos' : /objetivos/.test(h) ? 'objetivos' : null;
+      continue;
+    }
+    const m = cur && l.match(/^\s*(?:[-*]|\d+\.)\s+(?:\[( |x|X)\]\s*)?(.*)$/);
+    if (m && m[2].trim() && !/^_?ninguno/i.test(m[2].trim())) secciones[cur].push({ texto: clean(m[2]), hecho: m[1] ? m[1] !== ' ' : null });
+  }
+  const upd = parseDate(cab['ultima actualizacion']);
+  return {
+    plantilla, titulo, tipo: cab.tipo || '', ultimaActualizacion: upd ? upd.toISOString().slice(0, 10) : '', deadlineFinal: cab['deadline final'] || '',
+    faseActiva: (cab['fase activa actual'] || '').replace(/^[^\p{L}\d]+/u, ''), fases, total, specs, auditoria, ...secciones,
+  };
+}
+
+// ---------- TEC (compartido con server.js) ----------
+export function parseTec(vault) {
+  const dir = path.join(vault, '03_Arquitectura_y_Codigo');
+  const out = [];
+  for (const f of ls(dir).filter(x => /^TEC-.*\.md$/.test(x))) {
+    let fase = '';
+    for (const line of readAll(path.join(dir, f)).split(/\r?\n/)) {
+      const h = line.match(/^###\s+(F\d+\w?)\s*·\s*(.+?)\s*(\(|$)/);
+      if (h) { fase = `${h[1]} · ${h[2]}`; continue; }
+      if (!/^\|\s*T-\d+\s*\|/.test(line)) continue;
+      const c = line.split('|').slice(1, -1).map(s => s.trim());
+      if (c.length !== 8) continue;
+      out.push({ id: c[0], titulo: c[1], labels: c[2], horas: c[3], depende: c[4], rf: c[5], entorno: c[6], hecho: c[7], fase, tec: f, spec: (c[5].match(/SPEC-\d+/) || [])[0] || null });
+    }
+  }
+  return out;
+}
+
+// ---------- auditoría técnica real ----------
+export function technicalAudit(home) {
+  const vault = path.join(home, 'vault');
+  const target = path.join(home, 'target');
+  const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
+  const idOf = f => (f.match(/^(T-\d+)/) || [])[1];
+  const cola = { pending: [], done: [], blocked: [] };
+  let ultimaCierre = null;
+  for (const k of Object.keys(cola)) {
+    for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
+      const id = idOf(f); if (!id) continue;
+      cola[k].push(id);
+      if (k === 'done') { try { const t = fs.statSync(path.join(tasksDir, k, f)).mtime; if (!ultimaCierre || t > ultimaCierre) ultimaCierre = t; } catch { /* sin fecha */ } }
+    }
+  }
+  const done = new Set(cola.done);
+  const tec = parseTec(vault);
+
+  // commits que citan T-xxx
+  const ids = {}; let ultimo = null, totalCommits = 0;
+  const log = git(target, 'log', '--all', '--format=%h|%cI|%s', '-n', '1000');
+  for (const line of log ? log.split('\n') : []) {
+    const [hash, fecha, ...rest] = line.split('|'); const asunto = rest.join('|');
+    totalCommits++;
+    if (!ultimo) ultimo = { hash, fecha, asunto };
+    for (const m of asunto.matchAll(/\bT-\d+\b/g)) if (!ids[m[0]]) ids[m[0]] = { hash, fecha, asunto };
+  }
+  const base = git(target, 'rev-parse', '--verify', 'main') ? 'main' : 'master';
+  const sinFusionar = git(target, 'branch', '--list', 'factory/*', '--no-merged', base).split('\n').map(s => s.replace(/^[*+\s]+/, '')).filter(Boolean);
+  const limpio = git(target, 'status', '--porcelain') === '';
+
+  // fases del TEC (o la cola, si no hay TEC)
+  const porFase = new Map();
+  for (const t of tec) {
+    const codigo = normPhase(t.fase) || 'F?';
+    if (!porFase.has(codigo)) porFase.set(codigo, { codigo, nombre: t.fase, total: 0, hechas: 0, horasHechas: 0, horasTotal: 0 });
+    const f = porFase.get(codigo); const h = num(t.horas);
+    f.total++; f.horasTotal += h;
+    if (done.has(t.id)) { f.hechas++; f.horasHechas += h; }
+  }
+  let fases = [...porFase.values()];
+  const origen = tec.length ? 'TEC' : 'cola';
+  if (!tec.length) {
+    const total = cola.pending.length + cola.done.length + cola.blocked.length;
+    fases = total ? [{ codigo: 'COLA', nombre: 'Cola de la factory', total, hechas: cola.done.length, horasHechas: 0, horasTotal: 0 }] : [];
+  }
+  fases.forEach(f => { f.pct = f.total ? Math.round((f.hechas / f.total) * 100) : 0; });
+  const g = fases.reduce((a, f) => ({ total: a.total + f.total, hechas: a.hechas + f.hechas, horasHechas: a.horasHechas + f.horasHechas, horasTotal: a.horasTotal + f.horasTotal }), { total: 0, hechas: 0, horasHechas: 0, horasTotal: 0 });
+  g.pct = g.total ? Math.round((g.hechas / g.total) * 100) : 0;
+
+  const incoherencias = [];
+  for (const id of cola.done) if (totalCommits && !ids[id]) incoherencias.push(`${id} está en «done» pero ningún commit la cita`);
+  for (const id of Object.keys(ids)) if (!done.has(id) && !cola.pending.includes(id) && !cola.blocked.includes(id)) incoherencias.push(`${id} aparece en un commit pero no está en la cola de tareas`);
+  if (sinFusionar.length) incoherencias.push(`${sinFusionar.length} rama(s) factory/* sin fusionar (a la espera de tu revisión): ${sinFusionar.join(', ')}`);
+  if (!limpio) incoherencias.push('El repo de trabajo (target/) tiene cambios sin commitear');
+  const unmatchedTec = [];
+
+  return {
+    origen, fases, global: g, cola: { pendientes: cola.pending.length, hechas: cola.done.length, bloqueadas: cola.blocked.length },
+    commits: { total: totalCommits, ultimo, ids }, ramasSinFusionar: sinFusionar, limpio, incoherencias, unmatchedTec,
+    ultimaActividad: [ultimo?.fecha && new Date(ultimo.fecha), ultimaCierre].filter(Boolean).sort((a, b) => b - a)[0]?.toISOString() || null,
+  };
+}
+
+// ---------- declarado vs real ----------
+export function compare(status, audit, hoy = new Date()) {
+  const porCodigo = new Map(audit.fases.map(f => [f.codigo, f]));
+  const fases = status.fases.map(f => {
+    const t = f.codigo ? porCodigo.get(f.codigo) : null;
+    const desvio = t && f.pct !== null ? t.pct - f.pct : null;
+    const nivel = desvio === null ? 'na' : Math.abs(desvio) >= 25 ? 'bad' : Math.abs(desvio) >= 10 ? 'warn' : 'ok';
+    const dl = parseDate(f.deadline);
+    const vencida = !!dl && dayOf(dl) < dayOf(hoy) && f.estado !== 'done';
+    return { ...f, tecnico: t ? { pct: t.pct, hechas: t.hechas, total: t.total, horasHechas: t.horasHechas, horasTotal: t.horasTotal } : null, desvio, nivel, vencida };
+  });
+  const sinFila = audit.origen === 'TEC' ? audit.fases.filter(f => !status.fases.some(s => s.codigo === f.codigo)).map(f => f.codigo) : [];
+  const upd = parseDate(status.ultimaActualizacion);
+  const act = audit.ultimaActividad ? new Date(audit.ultimaActividad) : null;
+  const desactualizado = !!upd && !!act && dayOf(upd) < dayOf(act);
+
+  let semaforo;
+  if (status.plantilla) semaforo = { nivel: 'warn', texto: 'STATUS sin rellenar' };
+  else if (fases.some(f => f.nivel === 'bad')) semaforo = { nivel: 'bad', texto: 'Desvío grande' };
+  else if (fases.some(f => f.nivel === 'warn' || f.vencida)) semaforo = { nivel: 'warn', texto: fases.some(f => f.vencida) ? 'Deadline vencido' : 'Desvío' };
+  else if (desactualizado) semaforo = { nivel: 'warn', texto: 'STATUS desactualizado' };
+  else semaforo = { nivel: 'ok', texto: 'Sin desvíos' };
+  return { fases, sinFila, desactualizado, semaforo };
+}
+
+// ---------- partes de avance (ficheros nuevos; nunca se editan desde el panel) ----------
+export function listPartes(vault) {
+  const dir = path.join(vault, '03_Arquitectura_y_Codigo', 'partes');
+  return ls(dir).filter(f => /^\d{4}-\d{2}-\d{2}-parte.*\.md$/.test(f)).sort().map(f => {
+    const txt = readAll(path.join(dir, f));
+    return { nombre: f, ruta: path.join(dir, f), fecha: f.slice(0, 10), horas: num((txt.match(/^horas_anotadas:\s*([\d.,]+)/m) || [])[1] || 0), fase: (txt.match(/^fase:\s*(\S+)/m) || [])[1] || '', aplicado: /^\*\*Aplicado\*\*:/m.test(txt) };
+  });
+}
+
+export function parteMarkdown({ fecha, notas, horas, fase }, status, audit, cmp) {
+  const es = fecha.split('-').reverse().join('/');
+  const fila = f => `| ${f.codigo || f.nombre} | ${f.tecnico ? `${f.tecnico.hechas}/${f.tecnico.total}` : '—'} | ${f.tecnico && f.tecnico.horasTotal ? `${f.tecnico.horasHechas}h / ${f.tecnico.horasTotal}h` : '—'} | ${f.tecnico ? f.tecnico.pct + '%' : '—'} | ${f.pct === null ? '—' : f.pct + '%'} | ${f.desvio === null ? '—' : (f.desvio > 0 ? '+' : '') + f.desvio} |`;
+  const tabla = cmp.fases.length
+    ? `| Fase | Tareas hechas | Horas TEC | % técnico | % declarado | Desvío |\n| :--- | :---: | :---: | :---: | :---: | :---: |\n${cmp.fases.map(fila).join('\n')}`
+    : audit.fases.length
+      ? `| Fase | Tareas hechas | % técnico |\n| :--- | :---: | :---: |\n${audit.fases.map(f => `| ${f.codigo} | ${f.hechas}/${f.total} | ${f.pct}% |`).join('\n')}`
+      : '_Sin tareas que auditar._';
+  const prop = cmp.fases.filter(f => f.nivel === 'warn' || f.nivel === 'bad');
+  return `---\ntipo: parte-de-avance\nfecha: ${fecha}\nhoras_anotadas: ${horas}\nfase: ${fase || ''}\n---\n# Parte de avance · ${es}\n\n## Notas de negocio\n${notas.trim() || '_Sin notas de negocio._'}\n\n## Auditoría técnica (foto automática, ${es})\n${tabla}\n\n- Commits en \`target/\`: ${audit.commits.total}${audit.commits.ultimo ? ` (último: \`${audit.commits.ultimo.hash}\` · ${audit.commits.ultimo.fecha.slice(0, 10)} · ${audit.commits.ultimo.asunto})` : ''}\n- Tareas en la cola: ${audit.cola.hechas} hechas · ${audit.cola.pendientes} pendientes · ${audit.cola.bloqueadas} bloqueadas\n- Árbol de trabajo: ${audit.limpio ? 'limpio' : 'con cambios sin commitear'}\n${audit.incoherencias.length ? audit.incoherencias.map(i => `- ⚠ ${i}`).join('\n') : '- Sin incoherencias entre tareas y commits'}\n\n## Cambios propuestos al STATUS\n${prop.length ? `| Fase | Declarado | Propuesto (técnico) | Motivo |\n| :--- | :---: | :---: | :--- |\n${prop.map(f => `| ${f.codigo || f.nombre} | ${f.pct}% | ${f.tecnico.pct}% | desvío de ${f.desvio > 0 ? '+' : ''}${f.desvio} puntos entre el STATUS y Git/tareas |`).join('\n')}` : 'Ninguno: lo declarado coincide con lo real.'}\n${cmp.desactualizado ? '\n- El STATUS es anterior a la última actividad (commits o tareas cerradas).\n' : ''}\n> Para aplicarlo al STATUS: \`ejecuta prompts/status_update.md\` (usará este parte y verificará los commits). El prompt marcará este parte como aplicado con una línea al final.\n`;
+}

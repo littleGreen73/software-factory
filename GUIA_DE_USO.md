@@ -122,6 +122,23 @@ El panel **no ejecuta IA**: para generar o revisar con IA, cada etapa muestra el
 
 El botón **Guía** (arriba a la derecha) abre esta guía y la de configuración sin salir del panel.
 
+## 6c. Estado y auditoría dual (paso 5 de la bóveda)
+
+La pestaña **Estado** es el panel de control del proyecto: lee `00_STATUS_CLIENTE.md` y lo compara con lo que **realmente** hay en el repo. Encima de las pestañas hay una **franja fija** con la fase activa, el % declarado, el % real, las horas y un semáforo.
+
+**Auditoría dual** = dos fuentes que se contrastan:
+
+| Parte | De dónde sale | Qué muestra |
+|---|---|---|
+| **Técnica (automática)** | El TEC, la cola de tareas y los commits de `target/` | Tareas hechas y horas por fase, commits que citan `T-xxx`, ramas sin fusionar, árbol limpio, incoherencias |
+| **De negocio (tuya)** | Las notas que escribes en un **parte de avance** | Reuniones, aprobaciones del cliente, cambios de alcance, tus horas |
+
+**Semáforo.** Desvío = diferencia entre el % que dice el STATUS y el % real de la fase: 10 puntos o más = aviso (naranja), 25 o más = rojo. También avisa si el STATUS es anterior a la última actividad (commits o tareas cerradas), si un deadline ha vencido o si el STATUS sigue siendo la plantilla.
+
+**De dónde salen las horas.** «TEC» = horas estimadas de las tareas ya cerradas (es un indicador de avance, no tiempo real). «Anotadas» = las que escribes tú en los partes. Se muestran por separado.
+
+**Registrar un parte** (pestaña Estado → **+ Registrar parte**): escribes tus notas, las horas (opcional) y la fase (opcional). El panel crea un fichero **nuevo** en `vault/03_Arquitectura_y_Codigo/partes/` con tus notas, la foto técnica de ese momento y una tabla de cambios propuestos al STATUS. **El panel no edita el STATUS** (la bóveda lo reserva a `status_update.md`): para aplicarlo ejecuta en Claude Code `ejecuta prompts/status_update.md`; el prompt usa los partes sin aplicar, verifica los commits, actualiza el STATUS y marca cada parte con `**Aplicado**: fecha`. Mientras falte esa marca, el panel avisa de que hay partes sin aplicar.
+
 ## 7. Costes y límites que conviene saber
 
 - **Cuota:** la factory usa tu suscripción de Claude. Cada tarea consume varias llamadas; muchas tareas seguidas pueden agotarla (queda pausada, no se pierde).
@@ -152,5 +169,5 @@ El botón **Guía** (arriba a la derecha) abre esta guía y la de configuración
 | Ver el contexto que reciben los agentes | `engine\scripts\factory.ps1 -Project x -Stage context` |
 | Ver el prompt resuelto de un agente | `engine\scripts\factory.ps1 -Project x -Stage prompt -Agent reviewer` |
 | Ver el estado de la tarea en curso | `engine\scripts\factory.ps1 -Project x -Stage status` |
-| Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) y `node --test engine\tests\server.test.js` (el panel) |
+| Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) y `node --test engine\tests\server.test.js engine\tests\estado.test.js` (el panel) |
 | Regresión con agentes reales | `engine\regression\regress.ps1` |

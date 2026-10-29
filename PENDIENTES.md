@@ -15,6 +15,18 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Pestaña Estado y auditoría dual (2026-10-29)
+- Nueva pestaña **Estado** y **franja fija** sobre las pestañas (fase activa, % declarado y real, horas, semáforo).
+- `engine/dashboard/status-lib.js`: `parseStatus` (lee el STATUS en sus dos variantes de tabla, por cabeceras), `technicalAudit` (TEC + cola + commits de `target/` con `T-xxx`, ramas sin fusionar, incoherencias; sin TEC usa la cola), `compare` (desvío ≥10 aviso, ≥25 rojo, STATUS desactualizado, deadline vencido, plantilla sin rellenar), `listPartes` y `parteMarkdown`.
+- Línea de fases con engranajes (reutiliza la línea de montaje), tarjetas por fase con barra declarada vs real y horas separadas (TEC / declaradas / anotadas), tarjeta de auditoría dual, bloqueos, pendientes, riesgos.
+- **Parte de avance** (`POST /api/estado/parte`, solo-añadir, mismas protecciones que Diseño): crea `partes/AAAA-MM-DD-parte[-N].md` con notas de negocio, horas, foto técnica y cambios propuestos. El panel **no edita el STATUS**; `status_update.md` (plantilla y `demo`) usa los partes sin aplicar, verifica los commits y marca `**Aplicado**: fecha`.
+- Tests: `engine/tests/estado.test.js` (9) y `server.test.js` (13). Verificado en el navegador con un proyecto temporal (franja, línea de fases, desvío +20, registrar un parte y ver el fichero).
+- Bug cazado por los tests: el texto de ayuda del parte contenía el marcador «Aplicado» y todos parecían aplicados.
+- **Ideas pendientes (acordadas en conversación):**
+  - **Trazabilidad por fase** (calculada, sin datos nuevos): Fase → RF → Spec → FR → Tarea. «La F1 tiene N RF, N specs (X aprobadas), N tareas (Y hechas)» y huecos: RF sin spec, spec sin tareas, tarea sin RF, spec de una fase con tareas en otra.
+  - **Modelo de cola**: campos opcionales `prioridad: urgente`, `fase: F1` y `tipo: hotfix`; elegibilidad = spec aprobada y dependencias (`Depende` del TEC) hechas; orden = urgente, luego fase activa, luego número.
+  - Pasos 6–7 de la bóveda (entregables y lecciones) como pestaña Cierre.
+
 ## Hecho: Panel Diseño / Desarrollo (2026-10-29)
 - Dashboard dividido en `index.html`, `factory.css`, `app.js`, `stages.js`, `assembly.js`, `design.js`, `guide.js`, `md.js`, `ui.js` y `server.js` (exportable, con `FACTORY_PORT` y `FACTORY_REGISTRY` para pruebas).
 - Dos pestañas por proyecto: **Diseño** (6 etapas leídas de la bóveda) y **Desarrollo** (5 etapas del motor). Línea de montaje SVG con engranajes: verde con ✓ = hecho, azul girando = en curso, naranja = pausada, rojo = fallos. Tooltips por etapa (ratón, teclado y toque). Respeta `prefers-reduced-motion`; claro/oscuro y móvil comprobados.

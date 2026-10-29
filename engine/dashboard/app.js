@@ -4,11 +4,13 @@ import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
 import { getAssembly, hideTip } from './assembly.js';
 import { designHTML, designStates, designDetails, designNextIndex, bindDesign } from './design.js';
 import { openGuide } from './guide.js';
+import { phaseModel, stripHTML, estadoHTML } from './estado.js';
 
-let names = [], data = {}, designData = {}, timer = null;
+let names = [], data = {}, designData = {}, estadoData = {}, timer = null;
 const [h0, h1] = location.hash.slice(1).split('/');
 let sel = decodeURIComponent(h0 || '');
-let tab = h1 === 'diseno' || h1 === 'desarrollo' ? h1 : store.get('tab') || 'desarrollo';
+const TABS = ['diseno', 'desarrollo', 'estado'];
+let tab = TABS.includes(h1) ? h1 : TABS.includes(store.get('tab')) ? store.get('tab') : 'desarrollo';
 
 const IDX = { spec: 0, build: 1, review: 2, gate: 3, finish: 4 };
 
@@ -93,11 +95,15 @@ function render() {
   const sub = s.run ? `Tarea ${E(d.state.id)} · riesgo declarado ${E(d.state.declaredRisk)}${s.paused ? ' · ' + E(s.motivo) + ': resuelve el motivo y relanza run.ps1' : ''}` : 'Sin tarea en curso';
   const tabs = `<div class="tabs" role="tablist" aria-label="Fase del proyecto">
     <button class="tab" role="tab" data-tab="diseno" aria-selected="${tab === 'diseno'}" type="button">Diseño</button>
-    <button class="tab" role="tab" data-tab="desarrollo" aria-selected="${tab === 'desarrollo'}" type="button">Desarrollo</button></div>`;
+    <button class="tab" role="tab" data-tab="desarrollo" aria-selected="${tab === 'desarrollo'}" type="button">Desarrollo</button>
+    <button class="tab" role="tab" data-tab="estado" aria-selected="${tab === 'estado'}" type="button">Estado</button></div>`;
   const body = tab === 'diseno'
     ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : '<div class="muted">Cargando el diseño…</div>'}</div>`
-    : devHTML(d, s);
-  det.innerHTML = `<div class="section-head"><div class="eyebrow">Proyecto</div><div class="h1">${E(sel)}</div><div class="muted">${sub}</div></div>${tabs}${body}`;
+    : tab === 'estado'
+      ? (estadoData[sel] ? estadoHTML(estadoData[sel]) : '<div class="muted">Calculando el estado…</div>')
+      : devHTML(d, s);
+  const strip = estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : '';
+  det.innerHTML = `<div class="section-head"><div class="eyebrow">Proyecto</div><div class="h1">${E(sel)}</div><div class="muted">${sub}</div></div>${strip}${tabs}${body}`;
   const slot = $('asm-slot');
   if (!slot) return;
   if (tab === 'diseno') {
@@ -108,12 +114,24 @@ function render() {
       a.update(st, designDetails(dd), { next: designNextIndex(dd), pkg: designNextIndex(dd) });
     } else a.update([], []);
     slot.replaceWith(a.el);
+  } else if (tab === 'estado') {
+    const e = estadoData[sel];
+    const m = e && phaseModel(e);
+    if (!m || !m.defs.length) { slot.remove(); return; }
+    const a = getAssembly(`${sel}:estado:${m.defs.map(x => x.nombre).join('|')}`, m.defs);
+    a.update(m.states, m.det, { next: m.next, pkg: m.next });
+    slot.replaceWith(a.el);
   } else {
     const a = getAssembly(`${sel}:desarrollo`, DEV_STAGES);
     const { st, det: dt, pkg } = devStates(d);
     a.update(st, dt, { pkg });
     slot.replaceWith(a.el);
   }
+}
+
+async function loadEstado() {
+  if (!sel) return;
+  try { estadoData[sel] = await getJson(`/api/estado?project=${encodeURIComponent(sel)}`); } catch { delete estadoData[sel]; }
 }
 
 async function loadDesign() {
@@ -126,6 +144,7 @@ async function load() {
   try {
     names = await getJson('/api/projects');
     await Promise.all(names.map(async n => { data[n] = await getJson(`/api/status?project=${encodeURIComponent(n)}`); }));
+    if (sel) await loadEstado();
     if (sel && tab === 'diseno') await loadDesign();
     $('stamp').textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES');
     render();
@@ -137,7 +156,7 @@ async function load() {
 
 function setHash() { history.replaceState(null, '', sel ? `#${encodeURIComponent(sel)}/${tab}` : location.pathname); }
 
-function pick(n) { sel = sel === n ? '' : n; setHash(); hideTip(); if (sel && tab === 'diseno') loadDesign().then(render); render(); }
+function pick(n) { sel = sel === n ? '' : n; setHash(); hideTip(); if (sel) { loadEstado().then(render); if (tab === 'diseno') loadDesign().then(render); } render(); }
 
 $('projects').addEventListener('click', e => { const c = e.target.closest('a.project'); if (c) pick(c.dataset.n); });
 $('projects').addEventListener('keydown', e => { const c = e.target.closest('a.project'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(c.dataset.n); } });
@@ -146,8 +165,9 @@ $('detail').addEventListener('click', e => {
   if (!t || t.dataset.tab === tab) return;
   tab = t.dataset.tab; store.set('tab', tab); setHash(); hideTip(); render();
   if (tab === 'diseno') loadDesign().then(render);
+  if (tab === 'estado') loadEstado().then(render);
 });
-bindDesign($('detail'), () => ({ project: sel, d: designData[sel], refresh: async () => { await load(); } }));
+bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
 $('refresh').addEventListener('click', load);
 $('guide').addEventListener('click', () => openGuide('uso'));
 load();

@@ -1,6 +1,7 @@
 // Pestaña Diseño: estado de cada etapa leído de la bóveda + carga de datos (solo añade ficheros nuevos).
 import { $, E, chip, postJson, toast } from './ui.js';
 import { DESIGN_STAGES, DESIGN_PROMPTS } from './stages.js';
+import { openParteDialog } from './estado.js';
 
 export const designStates = d => DESIGN_STAGES.map(s => d.stages[s.key].estado);          // ok | wip | empty
 export const designDetails = d => DESIGN_STAGES.map(s => d.stages[s.key].resumen);
@@ -140,7 +141,8 @@ export function bindDesign(root, ctx) {
     const act = b.dataset.act;
     if (act === 'copy') {
       try { await navigator.clipboard.writeText(b.dataset.text); toast('Copiado'); } catch { toast('No se pudo copiar; selecciónalo a mano', 'bad'); }
-    } else if (!ctx().d) toast('Espera a que cargue el diseño', 'bad');
+    } else if (act === 'parte') openParteDialog(ctx());
+    else if (!ctx().d) toast('Espera a que cargue el diseño', 'bad');
     else openDialog(act, ctx());
   };
 }
