@@ -1,14 +1,17 @@
 ﻿# Orquestador por etapas. n8n llama a cada etapa y lee el JSON de stdout.
 # Uso: powershell -NoProfile -File factory.ps1 -Stage next|spec|build|review|gate|finish
-param([Parameter(Mandatory)][ValidateSet('next','spec','build','review','gate','block','finish')][string]$Stage)
+param(
+  [Parameter(Mandatory)][string]$Project,   # nombre registrado en engine/projects.json o ruta a la carpeta del proyecto
+  [Parameter(Mandatory)][ValidateSet('next','spec','build','review','gate','block','finish')][string]$Stage
+)
 $ErrorActionPreference = 'Stop'
-$Root  = Split-Path (Split-Path $PSScriptRoot)
-$Cfg   = Import-PowerShellDataFile (Join-Path $Root 'engine\config.psd1')
-$Vault = Join-Path $Root $Cfg.Vault
-$Target = Join-Path $Root $Cfg.Target
-$StateFile = Join-Path $Root 'engine\state.json'
-$LogDir = Join-Path $Root 'engine\logs'
-New-Item -ItemType Directory -Force $LogDir, (Join-Path $Root $Cfg.Work) | Out-Null
+$EngineDir = Split-Path $PSScriptRoot
+. (Join-Path $PSScriptRoot 'project.ps1')
+$P = Resolve-Project $Project
+$Cfg = $P.Cfg; $Vault = $P.Vault; $Target = $P.Target; $Work = $P.Work
+$StateFile = Join-Path $P.FDir 'state.json'
+$LogDir = Join-Path $P.FDir 'logs'
+New-Item -ItemType Directory -Force $LogDir, $Work | Out-Null
 
 function Get-State { if (Test-Path $StateFile) { Get-Content $StateFile -Raw | ConvertFrom-Json } else { [pscustomobject]@{} } }
 function Save-State($s) { $s | ConvertTo-Json -Depth 5 | Set-Content $StateFile -Encoding utf8 }
@@ -67,9 +70,9 @@ switch ($Stage) {
     Out-Json @{ ok = $ok; risk = $risk; round = $s.round; exhausted = (-not $ok -and $s.round -ge $Cfg.MaxRounds) }
   }
   'gate' {
-    Push-Location $s.worktree
-    try { cmd /c $Cfg.TestCmd *> (Join-Path $LogDir "$($s.id)-tests.log"); $code = $LASTEXITCODE } finally { Pop-Location }
     $tl = Join-Path $LogDir "$($s.id)-tests.log"
+    $proc = Start-Process cmd -ArgumentList '/c', "$($Cfg.TestCmd) > `"$tl`" 2>&1" -WorkingDirectory $s.worktree -Wait -PassThru -WindowStyle Hidden
+    $code = $proc.ExitCode
     if ($code -ne 0) { Set-Content (Join-Path $LogDir "$($s.id)-feedback.txt") ("Los tests fallan:`n" + ((Get-Content $tl -Tail 40) -join "`n")) -Encoding utf8 }
     Out-Json @{ passed = ($code -eq 0); exhausted = ($code -ne 0 -and $s.round -ge $Cfg.MaxRounds) }
   }

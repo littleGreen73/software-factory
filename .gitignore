@@ -1,7 +1,2 @@
 node_modules/
-work/
-target/
-engine/state.json
-engine/logs/
-engine/.n8n/
-install.log
+engine/projects.json

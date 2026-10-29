@@ -3,6 +3,8 @@
   "private": true,
   "scripts": {
     "run": "powershell -NoProfile -File scripts/run.ps1",
-    "factory": "powershell -NoProfile -File scripts/factory.ps1"
-  }
+    "factory": "powershell -NoProfile -File scripts/factory.ps1",
+    "dashboard": "node dashboard/server.js"
+  },
+  "type": "module"
 }
