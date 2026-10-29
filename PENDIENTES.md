@@ -2,6 +2,19 @@
 
 > Estado a 2026-10-29. Hecho: pipeline spec → build (TDD) → review (máx. 3 vueltas) → tests → cierre; filtro de riesgo (bajo = merge, alto = rama para revisión); brain en bóveda; motor compartido + plantilla + `new-project.ps1`; dashboard estilo Apple (`Abrir dashboard.bat`). `T-001` completada de punta a punta en el proyecto `demo`.
 
+## Hoja de ruta: fases de implementación (orden propuesto, 2026-10-29)
+| Fase | Contenido | Por qué ahí |
+|---|---|---|
+| **A · Consistencia de agentes** | Fijar modelo por agente; aislar entorno; `CONVENCIONES.md` + paquete de contexto; contrato de salida con un reintento | Que la factory trabaje siempre igual; poco esfuerzo |
+| **B · Recuperación de fallos** | `-Resume`, tiempo máximo por agente, detección de cuota agotada, estado «pausada» en el dashboard | El ciclo ya funciona; el mayor riesgo es que se corte a medias |
+| **C · PR automático (riesgo alto)** | Remoto GitHub + `gh pr create` | Cierra el filtro de riesgo; depende de crear el remoto |
+| **D · Prompts versionados y regresión** | Prompts base en el motor con versión; registrar versión y modelo en logs/bitácora; `T-001`/`T-002` como tareas de referencia; más tests del motor | Cambiar prompts o modelo sin miedo |
+| **E · Guía de uso** | README + guía de usuario | Con el flujo ya estable |
+| **F · Memoria controlada** | Fase de lecciones → `wiki/lecciones/` como propuesta; las promueve la persona | Aprender sin que los agentes se desvíen |
+| **G · Coste y cuota** | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
+| **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
+| **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
+
 ## Hecho: «Entrada y seguridad» (2026-10-29)
 - `engine/scripts/import-issues.ps1`: issues abiertas con etiqueta `factory` → tareas (`riesgo:alto` → riesgo alto); solo lee de GitHub. Dry-run probado (`-WhatIf`); falta probarlo con issues reales.
 - Agentes sin acceso a la bóveda (spec y principios van en el prompt); Bash limitado al comando de tests; denegaciones explícitas (push, merge, curl, etc.); avisos anti-inyección en los prompts.
@@ -19,6 +32,19 @@
 
 7. **Configuración de LLM por API** (añadido 2026-10-29): hoy los agentes solo usan `claude -p` con OAuth. Añadir proveedor configurable por proyecto y por agente en `factory.psd1`: **DeepSeek, Gemini, ChatGPT (OpenAI) y Claude (API)**. Pendiente decidir: capa de abstracción en `Invoke-Agent`; claves fuera del repo (variables de entorno o gestor de credenciales, nunca en `factory.psd1`); cómo dar herramientas (leer/escribir/tests) a modelos sin agente de código propio; coste y cuota por proveedor (enlaza con el punto 5).
 8. **Guía de uso de la Software Factory** (añadido 2026-10-29): revisar y redactar cómo se usa de principio a fin (instalar, `claude login`, `new-project.ps1`, escribir tareas o importar issues, `run.ps1`, dashboard, qué hacer con tareas bloqueadas o en PR). Ubicación sugerida: `README.md` + una guía en `template/vault/04_Entregables_y_Cliente/`.
+
+## Contexto y memoria de la factory (añadido 2026-10-29)
+**Hoy:** cada agente es una llamada nueva a `claude -p`, sin memoria de conversación. Contexto = su prompt (`vault/prompts/`) + lo que inyecta el motor (builder y reviewer: spec y `PRINCIPIOS.md`; spec_writer: la bóveda entera vía `CLAUDE.md` → `AGENTS.md`). La memoria entre tareas solo existe en ficheros (spec, DEC, bitácora, wiki).
+
+**Riesgos de deriva:** modelo sin fijar; ajustes de usuario (CLAUDE.md global, hooks, MCP) que pueden colarse; el builder no ve DEC, glosario ni convenciones; prompts copiados por proyecto (las mejoras de la plantilla no se propagan); sin reintento si falta el marcador `RESULTADO:`/`VEREDICTO:`; sin registro de versión de prompt ni modelo; sin pruebas de regresión.
+
+**Mejoras (cubiertas por las fases A, D y F):**
+1. `--model` por agente en `factory.psd1`; `--setting-sources project`; `--no-session-persistence`; `--strict-mcp-config`. No usar `--bare` sin verificar: parece no leer OAuth.
+2. `CONVENCIONES.md` por proyecto (stack, estructura, estilo, cómo se testea) y paquete de contexto armado por el motor (reglas + principios + DEC relevantes + glosario, con límite de tamaño); el agente no decide qué leer.
+3. Prompts base versionados en el motor, con ajustes por proyecto; registrar versión y modelo en cada log y en la bitácora.
+4. Contrato de salida validado: un reintento pidiendo solo el formato; si falla, bloquear con motivo.
+5. Memoria con control: lecciones propuestas en `wiki/lecciones/`, promovidas por la persona. Sin memoria libre ni conversaciones largas para los agentes.
+6. Regresión: reejecutar `T-001` y `T-002` al cambiar prompts o modelo.
 
 ## Fases siguientes (previstas en el traspaso)
 - Revisores de seguridad y UX en paralelo al de código.
