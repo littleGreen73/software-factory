@@ -29,12 +29,12 @@ const btn = (act, label, cls = 'sec') => `<button class="btn ${cls} sm" type="bu
 export function designHTML(d) {
   const sig = DESIGN_STAGES.find(s => s.key === d.siguiente);
   const banner = sig
-    ? `<div class="card next-card"><div class="label">Siguiente acción</div><div class="h3">${E(sig.nombre)} · ${E(sig.corto)}</div><div class="muted small">${E(sig.que)}</div></div>`
-    : `<div class="card next-card ok"><div class="label">Diseño completo</div><div class="h3">Todo el diseño está listo</div><div class="muted small">Las tareas del TEC ya están en la cola de Desarrollo.</div></div>`;
+    ? `<div class="card next-card nc1" title="${E(sig.que)}"><span class="eyebrow">Siguiente acción</span><b>${E(sig.nombre)} · ${E(sig.corto)}</b><span class="desc muted small">${E(sig.que)}</span></div>`
+    : `<div class="card next-card nc1 ok"><span class="eyebrow">Diseño completo</span><b>Todo el diseño está listo</b><span class="desc muted small">Las tareas del TEC ya están en la cola de Desarrollo.</span></div>`;
   const D = d.docs, S = d.stages;
   const card = (key, body, actions) => {
     const def = DESIGN_STAGES.find(s => s.key === key), [lbl, cls] = EST[S[key].estado];
-    return `<div class="card dcard"><div class="dhead"><div class="h3">${E(def.nombre)}</div>${chip(lbl, cls)}</div>
+    return `<div class="card dcard fit"><div class="dhead"><div class="h3">${E(def.nombre)}</div>${chip(lbl, cls)}</div>
       <div class="muted small">${E(S[key].resumen)}</div>${body}${promptHint(key)}<div class="actions">${actions}</div></div>`;
   };
   const specRows = D.specs.map(s => {
@@ -57,7 +57,7 @@ export function designHTML(d) {
       (d.handoff.length ? `<div class="sub" style="margin-top:8px">${d.handoff.length} tarea(s) del TEC aún sin enviar</div>` : ''),
       btn('new:tarea', '+ Nueva tarea') + `<button class="btn sm" type="button" data-act="handoff" ${d.handoff.length ? '' : 'disabled'}>Enviar a Desarrollo${d.handoff.length ? ` (${d.handoff.length})` : ''}</button>`),
   ];
-  return `${banner}<div class="grid wide dgrid">${cards.join('')}</div>`;
+  return `${banner}<div class="grid dgrid fill rows2">${cards.join('')}</div>`;
 }
 
 // ---------- diálogos de carga ----------

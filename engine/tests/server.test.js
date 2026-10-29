@@ -171,6 +171,18 @@ test('enviar a Desarrollo: crea solo las tareas que faltan, con spec, y no repit
   assert.equal(after.json.stages.backlog.estado, 'ok');
 });
 
+test('documentos del proyecto: bitácora, log y STATUS desde la lista blanca', async () => {
+  fs.writeFileSync(vaultPath('03_Arquitectura_y_Codigo', 'BITACORA.md'), '# Bitácora de prueba\n\n#### [2026-01-01] - T-001\n');
+  const b = await get('/api/doc?project=p&doc=bitacora');
+  assert.equal(b.status, 200);
+  assert.match(b.json.markdown, /Bitácora de prueba/);
+  assert.equal(b.json.titulo, 'Bitácora');
+  assert.equal((await get('/api/doc?project=p&doc=status')).status, 200);
+  assert.equal((await get('/api/doc?project=p&doc=log')).status, 200);
+  assert.equal((await get('/api/doc?project=p&doc=..%2F..%2Fsecreto')).status, 404);
+  assert.equal((await get('/api/doc?project=nope&doc=bitacora')).status, 404);
+});
+
 test('guía: solo las dos de la lista blanca', async () => {
   const uso = await get('/api/guide?doc=uso');
   assert.equal(uso.status, 200);

@@ -57,7 +57,7 @@ export function estadoHTML(e) {
   const anotadas = fase => e.partes.filter(p => p.fase && p.fase.toLowerCase() === String(fase || '').toLowerCase()).reduce((x, p) => x + p.horas, 0);
   const fasesTarjetas = (c.fases.length ? c.fases : []).map(f => {
     const est = f.estado === 'done' ? ['Hecha', 'ok'] : f.estado === 'active' ? ['En curso', 'wip'] : f.estado === 'paused' ? ['Pausada', 'warn'] : ['Pendiente', ''];
-    return `<div class="card fcard"><div class="dhead"><div class="h3">${E(f.nombre)}</div>${chip(est[0], est[1])}</div>
+    return `<div class="card fcard fit"><div class="dhead"><div class="h3">${E(f.nombre)}</div>${chip(est[0], est[1])}</div>
       <div class="muted small">${f.responsable ? E(f.responsable) + ' · ' : ''}Deadline: ${E(f.deadline || 'sin fecha')}${f.vencida ? ' ' + chip('vencido', 'warn') : ''}</div>
       <div class="lbl2"><span>Declarado en el STATUS</span><b>${f.pct ?? '—'}%</b></div>${bar(f.pct, '')}
       <div class="lbl2"><span>Real (Git y tareas)</span><b>${f.tecnico ? f.tecnico.pct + '%' : '—'}</b></div>${f.tecnico ? bar(f.tecnico.pct, 'g') : '<div class="sub">Sin tareas del TEC para esta fase</div>'}
@@ -82,15 +82,15 @@ export function estadoHTML(e) {
     <div class="docact"><a class="lnk" href="obsidian://open?path=${encodeURIComponent(p.ruta)}">Abrir</a><button class="lnk" type="button" data-act="copy" data-text="${E(p.ruta)}">Copiar ruta</button></div></li>`).join('');
 
   return `${banner}${sinFila}<div id="asm-slot"></div>
-    <div class="grid wide">${fasesTarjetas.join('') || '<div class="card"><div class="muted">El STATUS no tiene tabla de fases; se muestran las fases del TEC en la línea de arriba.</div></div>'}</div>
+    <div class="grid pgrid">${fasesTarjetas.join('') || '<div class="card"><div class="muted">El STATUS no tiene tabla de fases; se muestran las fases del TEC en la línea de arriba.</div></div>'}</div>
     <div class="label-out">Auditoría dual</div>
-    <div class="grid wide"><div class="card"><div class="label">Declarada en el STATUS${s.auditoria.fecha ? ` (${E(s.auditoria.fecha)})` : ''}</div>${decl}</div>
-      <div class="card"><div class="label">Calculada ahora · técnica (Git y tareas)</div>${real}</div></div>
+    <div class="grid wide"><div class="card fit"><div class="label">Declarada en el STATUS${s.auditoria.fecha ? ` (${E(s.auditoria.fecha)})` : ''}</div>${decl}</div>
+      <div class="card fit"><div class="label">Calculada ahora · técnica (Git y tareas)</div>${real}</div></div>
     <div class="grid wide">
-      <div class="card"><div class="label">Bloqueos</div>${lista(s.bloqueos, 'Sin bloqueos declarados.')}</div>
-      <div class="card"><div class="label">Pendientes del usuario</div>${lista(s.pendientes, 'Nada pendiente.')}</div>
-      <div class="card"><div class="label">Riesgos abiertos</div>${lista(s.riesgos, 'Sin riesgos declarados.')}</div>
-      <div class="card"><div class="label">Parte de avance (negocio + foto técnica)</div>
+      <div class="card fit short"><div class="label">Bloqueos</div>${lista(s.bloqueos, 'Sin bloqueos declarados.')}</div>
+      <div class="card fit short"><div class="label">Pendientes del usuario</div>${lista(s.pendientes, 'Nada pendiente.')}</div>
+      <div class="card fit short"><div class="label">Riesgos abiertos</div>${lista(s.riesgos, 'Sin riesgos declarados.')}</div>
+      <div class="card fit short"><div class="label">Parte de avance (negocio + foto técnica)</div>
         <div class="muted small">Anota lo que no se deduce del código (reuniones, aprobaciones, horas tuyas). Se guarda con la foto técnica de ahora como un fichero nuevo; el STATUS lo actualizas con el prompt.</div>
         <div class="cmd"><code>${CMD}</code> <button class="lnk" type="button" data-act="copy" data-text="${CMD}">Copiar</button></div>
         <div class="actions"><button class="btn sm" type="button" data-act="parte">+ Registrar parte</button></div>

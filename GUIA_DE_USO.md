@@ -85,6 +85,15 @@ La salida de `run.ps1` y el dashboard te lo dicen. Estos son los cuatro finales 
 - **Decisiones (`DEC-xx`):** si una tarea toma una decisión de arquitectura, queda registrada y se inyecta en las siguientes.
 - **Cambiar el comportamiento de un agente en un proyecto:** crea `vault\prompts\<agente>.override.md` (solo añade reglas). Cambiar los prompts base o el modelo afecta a todos los proyectos: sube la versión, anótalo en `engine\prompts\CHANGELOG.md` y pasa la regresión (`engine\regression\regress.ps1`, gasta cuota, ~12 min).
 
+## 6a. Cómo es el panel
+
+- **Cabecera:** el **selector de proyecto** (recuerda el último que abriste), el indicador de última actualización, el botón **Tema** (Auto sigue a tu sistema; también Claro y Oscuro), **Guía** y **Actualizar**. Mientras hay una tarea en curso se refresca solo cada 5 s.
+- **Pestañas** Diseño · Desarrollo · Estado, y a su derecha los botones de documentos: **Bitácora** (y **STATUS** en Estado), que abren un panel lateral como el de la guía.
+- **Franja de estado** fija sobre las pestañas: fase activa, % del STATUS, % real según Git y tareas, horas y un semáforo.
+- **Tarjetas con scroll propio:** las tarjetas de seguimiento ocupan el alto que queda de la ventana y se desplazan por dentro, así que lo normal es no tener que bajar la página.
+- **Actividad de los agentes** agrupa los pasos por ejecución de una tarea (la más reciente, abierta) y resume cada paso en una sola etiqueta («OK · riesgo bajo»).
+- **El color nunca va solo:** hecho lleva ✓, pausada ⏸, fallos ! y las etiquetas de estado llevan su símbolo. La paleta cumple contraste WCAG AA (lo comprueba `engine\tests\contrast.test.js`).
+
 ## 6b. El panel: pestañas Diseño y Desarrollo
 
 Cada proyecto del dashboard tiene dos pestañas y una **línea de montaje**: una estación con engranajes por etapa. Pasa el ratón (o el foco del teclado, o toca) por una estación y verás un **tooltip** con quién la hace, qué hace, qué entra y sale y cuándo se da por hecha.
@@ -92,9 +101,9 @@ Cada proyecto del dashboard tiene dos pestañas y una **línea de montaje**: una
 | Color | Significado |
 |---|---|
 | **Verde con ✓** | Etapa hecha |
-| **Azul, engranaje girando** | En curso (solo gira lo que se está ejecutando) |
-| **Azul, quieto** | En borrador (Diseño) |
-| **Naranja, quieto** | Pausada o interrumpida: resuelve el motivo y relanza `run.ps1` |
+| **Índigo, engranaje girando** | En curso (solo gira lo que se está ejecutando) |
+| **Índigo, quieto** | En borrador (Diseño) |
+| **Ámbar, quieto, con ⏸** | Pausada o interrumpida: resuelve el motivo y relanza `run.ps1` |
 | **Rojo** | Fallos o tarea bloqueada |
 | **Gris** | Pendiente |
 
@@ -169,5 +178,5 @@ La pestaña **Estado** es el panel de control del proyecto: lee `00_STATUS_CLIEN
 | Ver el contexto que reciben los agentes | `engine\scripts\factory.ps1 -Project x -Stage context` |
 | Ver el prompt resuelto de un agente | `engine\scripts\factory.ps1 -Project x -Stage prompt -Agent reviewer` |
 | Ver el estado de la tarea en curso | `engine\scripts\factory.ps1 -Project x -Stage status` |
-| Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) y `node --test engine\tests\server.test.js engine\tests\estado.test.js` (el panel) |
+| Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) y `node --test engine\tests\server.test.js engine\tests\estado.test.js engine\tests\contrast.test.js` (el panel) |
 | Regresión con agentes reales | `engine\regression\regress.ps1` |

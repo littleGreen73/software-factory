@@ -19,6 +19,11 @@ const STATIC = {
   '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
   '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS],
 };
+const DOCS = {
+  bitacora: ['03_Arquitectura_y_Codigo/BITACORA.md', 'Bitácora'],
+  log: ['log.md', 'Registro de compilaciones del wiki'],
+  status: ['00_STATUS_CLIENTE.md', 'Panel de estado (STATUS)'],
+};
 const GUIDES = { uso: ['GUIA_DE_USO.md', 'Guía de uso'], configuracion: ['GUIA_CONFIGURACION.md', 'Guía de configuración'] };
 
 const readAll = p => { try { return fs.readFileSync(p, 'utf8').replace(/^﻿/, ''); } catch { return ''; } };
@@ -50,7 +55,15 @@ export function createServer(opts = {}) {
   const inside = (base, p) => path.resolve(p).startsWith(path.resolve(base) + path.sep);
 
   // ---------- Desarrollo ----------
+  const statusCache = new Map();
   function status(name) {
+    const hit = statusCache.get(name);
+    if (hit && Date.now() - hit.t < 2000) return hit.v;
+    const v = statusRaw(name);
+    statusCache.set(name, { t: Date.now(), v });
+    return v;
+  }
+  function statusRaw(name) {
     const home = registry()[name];
     if (!home) return { error: 'Proyecto no registrado' };
     const logs = path.join(home, '.factory', 'logs');
@@ -298,6 +311,12 @@ export function createServer(opts = {}) {
         if (u.pathname === '/api/status') return json(res, 200, status(u.searchParams.get('project')));
         if (u.pathname === '/api/design') return json(res, 200, designStatus(homeOf(u.searchParams.get('project'))));
         if (u.pathname === '/api/estado') return json(res, 200, estado(homeOf(u.searchParams.get('project'))));
+        if (u.pathname === '/api/doc') {
+          const d = DOCS[u.searchParams.get('doc')];
+          if (!d) throw new HttpError(404, 'Documento desconocido');
+          const home = homeOf(u.searchParams.get('project'));
+          return json(res, 200, { titulo: d[1], markdown: readAll(path.join(home, 'vault', ...d[0].split('/'))).slice(0, 400000) });
+        }
         if (u.pathname === '/api/guide') {
           const g = GUIDES[u.searchParams.get('doc')];
           if (!g) throw new HttpError(404, 'Guía desconocida');

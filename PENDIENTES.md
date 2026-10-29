@@ -15,6 +15,17 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Rediseño moderado del dashboard (2026-10-29)
+- **Paleta propia** (acento índigo; verde = hecho, ámbar = aviso/pausa, rojo = fallo) con tokens solo en dos bloques de `factory.css` (claro y oscuro) y selector de tema Auto / Claro / Oscuro (tema aplicado antes de pintar, sin parpadeo). Tipografía del sistema, números tabulares, tamaño mínimo 12 px.
+- **Contraste WCAG AA comprobado por test** (`engine/tests/contrast.test.js`, 12 comprobaciones): detectó el ámbar y el gris del modo claro por debajo de 3:1 y se corrigieron.
+- **Accesibilidad no solo por color:** insignias con glifo (✓ hecho, ⏸ pausada, ! fallos) y chips de estado con símbolo.
+- **Estructura:** cabecera única con selector de proyecto, indicador «actualizado a las…» y botones Tema/Guía/Actualizar; sin fila de tarjetas de proyecto, sin KPIs ni pie (solapaba las tarjetas). Tarjetas con scroll vertical interno que ocupan el alto restante (también en Diseño).
+- **Menos ruido:** actividad de los agentes agrupada por ejecución con una etiqueta por paso; «Ramas por revisar» (solo las sin fusionar); la bitácora, el STATUS y el registro pasan a un panel lateral con botón (como la guía; `GET /api/doc`, lista blanca).
+- **Carga:** esqueletos con brillo, pintado progresivo y caché de 2 s del estado de proyecto en el servidor.
+- Línea de montaje con etiquetas de 16/13 px reales y leyenda de ayuda.
+- Verificado en el navegador (claro/oscuro, 1280×760, 1440×900 y móvil 375): sin desbordamiento horizontal; en Desarrollo y Estado sin scroll de página a 1280×760; en Diseño ~50 px a ese tamaño (cabe a partir de ~810 px de alto).
+- **Pendiente (acordado):** modo Presentación para el cliente (solo Estado, sin jerga ni botones de carga).
+
 ## Hecho: Pestaña Estado y auditoría dual (2026-10-29)
 - Nueva pestaña **Estado** y **franja fija** sobre las pestañas (fase activa, % declarado y real, horas, semáforo).
 - `engine/dashboard/status-lib.js`: `parseStatus` (lee el STATUS en sus dos variantes de tabla, por cabeceras), `technicalAudit` (TEC + cola + commits de `target/` con `T-xxx`, ramas sin fusionar, incoherencias; sin TEC usa la cola), `compare` (desvío ≥10 aviso, ≥25 rojo, STATUS desactualizado, deadline vencido, plantilla sin rellenar), `listPartes` y `parteMarkdown`.

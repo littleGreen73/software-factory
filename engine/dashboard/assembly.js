@@ -1,6 +1,6 @@
 // Línea de montaje animada: una estación con engranajes por etapa, cinta entre ellas y un paquete que marca dónde está el trabajo.
 // El elemento SVG es persistente (se reutiliza entre refrescos) para que los engranajes no se reinicien ni parpadeen.
-import { E } from './ui.js';
+import { E, chip } from './ui.js';
 import { ESTADO } from './stages.js';
 
 const cache = new Map();
@@ -13,7 +13,7 @@ function gearPoints(cx, cy, ro, ri, n) {
 }
 
 function build(stages) {
-  const W = X0 * 2 + (stages.length - 1) * STEP - 40, H = 182;
+  const W = X0 * 2 + (stages.length - 1) * STEP - 40, H = 190;
   const st = stages.map((s, i) => {
     const cx = X0 + i * STEP;
     return `<g class="st s-empty" data-i="${i}" tabindex="0" role="img" aria-label="${E(s.nombre)}">
@@ -21,8 +21,11 @@ function build(stages) {
       <rect class="body" x="${cx - 56}" y="38" width="112" height="96" rx="20"/>
       <polygon class="gear g1" points="${gearPoints(cx - 6, 92, 30, 24, 10)}" stroke-linejoin="round"/><circle class="hole" cx="${cx - 6}" cy="92" r="9"/>
       <polygon class="gear g2" points="${gearPoints(cx + 30, 64, 15, 11, 7)}" stroke-linejoin="round"/><circle class="hole" cx="${cx + 30}" cy="64" r="4"/>
-      <g class="badge"><circle cx="${cx - 44}" cy="52" r="11"/><path d="M${cx - 49} 52 l4 4 l7 -8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g>
-      <text class="nm" x="${cx}" y="158">${E(s.nombre)}</text><text class="sb" x="${cx}" y="174">${E(s.corto)}</text>
+      <g class="badge"><circle cx="${cx - 44}" cy="52" r="12.5"/>
+        <path class="g-ok" d="M${cx - 50} 52.5 l4.5 4.5 l7.5 -9"/>
+        <path class="g-pause" d="M${cx - 47.5} 46 v13 M${cx - 40.5} 46 v13"/>
+        <path class="g-bad" d="M${cx - 44} 45.5 v8.5 M${cx - 44} 59 v.6"/></g>
+      <text class="nm" x="${cx}" y="161">${E(s.nombre)}</text><text class="sb" x="${cx}" y="181">${E(s.corto)}</text>
     </g>`;
   }).join('');
   const belts = stages.slice(1).map((_, i) => {
@@ -43,7 +46,7 @@ export function hideTip() { if (tipEl) tipEl.classList.remove('on'); tipFor = nu
 function showTip(g, def, estado, detalle) {
   const t = tip(), [lbl, cls] = ESTADO[estado] || ESTADO.empty;
   const row = (k, v) => `<div class="t-r"><b>${k}</b><span>${E(v)}</span></div>`;
-  t.innerHTML = `<div class="t-h">${E(def.nombre)} <span class="chip ${cls}">${E(lbl)}</span></div>` +
+  t.innerHTML = `<div class="t-h">${E(def.nombre)} ${chip(lbl, cls)}</div>` +
     row('Quién', def.quien) + row('Qué hace', def.que) + row('Entra', def.entra) + row('Sale', def.sale) + row('Hecho cuando', def.listo) +
     (detalle ? `<div class="t-now">${E(detalle)}</div>` : '');
   g.setAttribute('aria-describedby', 'tip');
@@ -62,7 +65,7 @@ export function getAssembly(key, stages) {
   if (a) return a;
   const el = document.createElement('div');
   el.className = 'asm';
-  el.innerHTML = build(stages);
+  el.innerHTML = build(stages) + '<div class="asm-cap">Pasa el ratón, enfoca con el teclado o toca una etapa para ver qué hace</div>';
   const svg = el.firstChild;
   const groups = [...svg.querySelectorAll('.st')];
   const belts = [...svg.querySelectorAll('.belt')];

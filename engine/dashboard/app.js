@@ -1,14 +1,14 @@
-// Dashboard de la Software Factory: proyectos, pestañas Diseño / Desarrollo, línea de montaje y guía.
-import { $, E, chip, ring, getJson, store } from './ui.js';
+// Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
+import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme } from './ui.js';
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
 import { getAssembly, hideTip } from './assembly.js';
 import { designHTML, designStates, designDetails, designNextIndex, bindDesign } from './design.js';
-import { openGuide } from './guide.js';
+import { openGuide, openDocs } from './guide.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, timer = null;
 const [h0, h1] = location.hash.slice(1).split('/');
-let sel = decodeURIComponent(h0 || '');
+let sel = decodeURIComponent(h0 || '') || store.get('proj') || '';
 const TABS = ['diseno', 'desarrollo', 'estado'];
 let tab = TABS.includes(h1) ? h1 : TABS.includes(store.get('tab')) ? store.get('tab') : 'desarrollo';
 
@@ -16,13 +16,9 @@ const IDX = { spec: 0, build: 1, review: 2, gate: 3, finish: 4 };
 
 function summary(d) {
   const run = !!d.state, hechas = d.hechas.length, pend = d.pendientes.length;
-  const total = hechas + pend + (run ? 1 : 0);
-  const pct = total ? hechas / total * 100 : 0;
-  const bloq = d.bloqueos.length + d.bloqueadas.length;
   const paused = run && ['pausada', 'interrumpida'].includes(d.state.status);
   const motivo = paused ? d.state.status + (d.state.pauseReason ? ' · ' + d.state.pauseReason : '') : '';
-  const estado = paused ? [motivo, 'warn'] : bloq ? ['bloqueada', 'warn'] : run ? ['en curso', 'wip'] : pend ? ['en cola', ''] : ['al día', 'ok'];
-  return { run, paused, motivo, hechas, pend, pct, bloq, estado, cls: paused || bloq ? 'ring-warn' : run ? 'ring-wip' : pct === 100 ? 'ring-ok' : 'ring-wip' };
+  return { run, paused, motivo, hechas, pend, bloq: d.bloqueos.length + d.bloqueadas.length };
 }
 
 // Estado de cada estación de Desarrollo a partir del estado del motor
@@ -55,64 +51,88 @@ function devStates(d) {
   return { st, det, pkg: cur };
 }
 
-function projectCards() {
-  return names.map(n => {
-    const d = data[n]; if (!d || d.error) return '';
-    const s = summary(d);
-    return `<a class="card project ${n === sel ? 'sel' : ''}" data-n="${E(n)}" tabindex="0" role="button"><div class="project-top">${ring(s.pct, 48, s.cls)}
-      <div class="main"><div class="h3">${E(n)}</div><div class="muted small">${s.run ? `Tarea ${E(d.state.id)}${s.paused ? ' · ' + E(s.motivo) : ' en curso'}` : 'Sin tarea en curso'}</div></div></div>
-      <div class="chips">${chip(s.estado[0], s.estado[1])}${chip(s.hechas + ' hechas')}${chip(s.pend + ' pendientes')}</div></a>`;
-  }).join('');
+// ---- actividad de los agentes, agrupada por ejecución de una tarea ----
+const fechaDe = f => { const m = f.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : new Date(); };
+function groupSteps(steps) {
+  const groups = []; let g = null, prev = null;
+  for (const x of steps) {
+    const cerrada = prev && prev.agent === 'reviewer' && prev.resultado.some(r => /VEREDICTO:\s*OK/.test(r));
+    if (!g || x.agent === 'spec_writer' || (cerrada && x.agent !== 'reviewer')) { g = { steps: [] }; groups.push(g); }
+    g.steps.push(x); prev = x;
+  }
+  return groups.reverse();                                   // la más reciente primero
+}
+function stepChip(x) {
+  const r = x.resultado.join(' ');
+  if (x.agent === 'reviewer') { const ok = /VEREDICTO:\s*OK/.test(r), rg = (r.match(/RIESGO:\s*(\w+)/) || [])[1] || '?'; return chip(ok ? `OK · riesgo ${rg}` : `Fallos · riesgo ${rg}`, ok ? 'ok' : 'bad'); }
+  if (x.agent === 'builder') { const ok = /LISTO/.test(r); return chip(ok ? 'Listo' : /BLOQUEADO/.test(r) ? 'Bloqueado' : 'Sin cerrar', ok ? 'ok' : 'bad'); }
+  if (x.agent === 'spec_writer') { const m = r.match(/SPEC:\s*(\S+)/); return m ? chip(m[1].split('/').pop(), 'ok') : chip('Sin spec', 'bad'); }
+  return '';
+}
+function groupHTML(g, i) {
+  const f = fechaDe(g.steps[0].file);
+  const rev = [...g.steps].reverse().find(x => x.agent === 'reviewer');
+  const fin = rev ? stepChip(rev) : chip('En curso', 'wip');
+  const t = `${String(f.getDate()).padStart(2, '0')}/${String(f.getMonth() + 1).padStart(2, '0')} ${String(f.getHours()).padStart(2, '0')}:${String(f.getMinutes()).padStart(2, '0')}`;
+  return `<details class="run"${i === 0 ? ' open' : ''}><summary><b>${t}</b><span class="muted small">${hace(f)}</span>${fin}</summary>
+    <ul class="list">${g.steps.map(x => `<li><span class="dot ${x.resultado.some(r => /FALLOS|BLOQUEAD/.test(r)) ? 'bad' : 'ok'}"></span><div class="main"><details><summary><b>${E(x.agent)}</b> <span class="muted small">${x.hora}</span> ${stepChip(x)}</summary><pre>${E(x.salida)}</pre></details></div></li>`).join('')}</ul></details>`;
 }
 
 function devHTML(d, s) {
-  const tags = a => a.map(x => chip(x.replace(/\.md$/, ''))).join('') || '<span class="muted small">—</span>';
+  const rows = (a, cls, mono = false) => a.length
+    ? `<ul class="list tasks">${a.map(x => { const n = x.replace(/\.md$/, ''); return `<li><span class="dot ${cls}"></span><div class="main"><div class="tname${mono ? ' mono' : ''}" title="${E(n)}">${E(n)}</div></div></li>`; }).join('')}</ul>`
+    : '<div class="muted small">Ninguna</div>';
+  const grupos = groupSteps(d.steps);
+  const sin = estadoData[sel]?.auditoria?.ramasSinFusionar;
+  const ramas = (sin || d.ramas).map(r => r.replace(/^[*+\s]+/, '').trim());
   return `<div id="asm-slot"></div>
-    <div class="grid kpi-row">
-      <div class="card"><div class="label">Tareas hechas</div><div class="kpi">${s.hechas}</div></div>
-      <div class="card"><div class="label">En cola</div><div class="kpi">${s.pend}</div></div>
-      <div class="card"><div class="label">Vuelta de build</div><div class="kpi">${s.run ? d.state.round : '—'}</div></div>
-      <div class="card"><div class="label">Ramas factory/*</div><div class="kpi">${d.ramas.length}</div></div></div>
-    ${s.paused ? `<div class="card alert"><div class="label">Tarea pausada</div><div>${E(s.motivo)}: resuelve el motivo (cuota, <code>claude login</code>…) y vuelve a lanzar <code>run.ps1</code>; reanuda donde se quedó.</div></div>` : ''}
+    ${s.paused ? `<div class="card alert"><div class="label">Tarea pausada</div><div class="small">${E(s.motivo)}: resuelve el motivo (cuota, <code>claude login</code>…) y vuelve a lanzar <code>run.ps1</code>; reanuda donde se quedó.</div></div>` : ''}
     ${d.bloqueos.length ? `<div class="card alert"><div class="label">Bloqueos</div><ul class="list">${d.bloqueos.map(b => `<li><span class="dot warn"></span><div class="main">${E(b)}<div class="sub">Ver <code>vault/revisar/</code></div></div></li>`).join('')}</ul></div>` : ''}
-    <div class="label-out">Seguimiento</div><div class="grid wide">
-      <div class="card"><div class="label">Pasos ejecutados · ${d.steps.length}</div><ul class="list">${d.steps.slice().reverse().map(x =>
-        `<li><span class="dot ${x.resultado.some(r => /FALLOS|BLOQUEAD/.test(r)) ? 'bad' : 'ok'}"></span><div class="main"><details><summary><b>${E(x.agent)}</b> <span class="muted small">${x.hora}</span>` +
-        `<div class="chips" style="margin-top:4px">${x.resultado.map(r => chip(r.length > 60 ? r.slice(0, 60) + '…' : r, /FALLOS|BLOQUEAD/.test(r) ? 'bad' : '')).join('')}</div></summary><pre>${E(x.salida)}</pre></details></div></li>`).join('') || '<li><div class="muted small">Aún no hay pasos.</div></li>'}</ul></div>
-      <div class="card"><div class="label">Cola</div><div class="small muted">Pendientes</div>${tags(d.pendientes)}<div class="small muted" style="margin-top:10px">Hechas</div>${tags(d.hechas)}${d.bloqueadas.length ? `<div class="small muted" style="margin-top:10px">Bloqueadas (revisar a mano)</div>${tags(d.bloqueadas)}` : ''}</div>
-      <div class="card"><div class="label">Ramas y commits (target)</div>${d.ramas.map(r => chip(r.trim(), 'wip')).join('')}<pre>${E(d.commits.join('\n') || 'Sin commits')}</pre></div>
-      <div class="card"><div class="label">Bitácora</div><pre>${E(d.bitacora + '\n' + d.log)}</pre></div></div>`;
+    <div class="grid cols3 fill">
+      <div class="card fit tall"><div class="label">Actividad de los agentes · ${grupos.length} ejecución${grupos.length === 1 ? '' : 'es'}</div>${grupos.map(groupHTML).join('') || '<div class="muted small">Aún no hay actividad.</div>'}</div>
+      <div class="card fit tall"><div class="label">Tareas en cola</div>
+        <div class="group">Pendientes · ${d.pendientes.length}</div>${rows(d.pendientes, 'wip')}
+        <div class="group">Hechas · ${d.hechas.length}</div>${rows(d.hechas, 'ok')}
+        ${d.bloqueadas.length ? `<div class="group">Bloqueadas · ${d.bloqueadas.length} (revisar a mano)</div>${rows(d.bloqueadas, 'warn')}` : ''}</div>
+      <div class="card fit tall"><div class="label">Ramas por revisar · ${ramas.length}</div>
+        ${ramas.length ? rows(ramas, 'wip', true) : '<div class="muted small">Todo fusionado: no hay ramas a la espera.</div>'}
+        <div class="group">Últimos commits</div><pre>${E(d.commits.join('\n') || 'Sin commits')}</pre></div></div>`;
 }
 
 function render() {
-  $('projects').innerHTML = projectCards();
-  $('eyebrow').textContent = `${names.length} proyecto${names.length === 1 ? '' : 's'} · Software Factory`;
+  const select = $('proj');
+  if (names.length && !names.includes(sel)) sel = names[0];
+  select.innerHTML = names.map(n => {
+    const x = data[n], s = x && !x.error ? summary(x) : null;
+    return `<option value="${E(n)}"${n === sel ? ' selected' : ''}>${E(n)}${s?.paused ? ' · pausada' : s?.run ? ' · en curso' : ''}</option>`;
+  }).join('') || '<option>Sin proyectos</option>';
+  select.disabled = !names.length;
+  $('hint').style.display = names.length ? 'none' : '';
   const d = data[sel], det = $('detail');
-  $('hint').style.display = d ? 'none' : '';
-  det.classList.toggle('on', !!d);
-  if (!d || d.error) { det.innerHTML = ''; return; }
+  det.classList.toggle('on', names.length > 0);
+  if (!names.length) { det.innerHTML = ''; return; }
+  if (!d || d.error) { det.innerHTML = skeleton(3); return; }
   const s = summary(d);
-  const sub = s.run ? `Tarea ${E(d.state.id)} · riesgo declarado ${E(d.state.declaredRisk)}${s.paused ? ' · ' + E(s.motivo) + ': resuelve el motivo y relanza run.ps1' : ''}` : 'Sin tarea en curso';
   const tabs = `<div class="tabs" role="tablist" aria-label="Fase del proyecto">
     <button class="tab" role="tab" data-tab="diseno" aria-selected="${tab === 'diseno'}" type="button">Diseño</button>
     <button class="tab" role="tab" data-tab="desarrollo" aria-selected="${tab === 'desarrollo'}" type="button">Desarrollo</button>
     <button class="tab" role="tab" data-tab="estado" aria-selected="${tab === 'estado'}" type="button">Estado</button></div>`;
   const body = tab === 'diseno'
-    ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : '<div class="muted">Cargando el diseño…</div>'}</div>`
+    ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : skeleton(3)}</div>`
     : tab === 'estado'
-      ? (estadoData[sel] ? estadoHTML(estadoData[sel]) : '<div class="muted">Calculando el estado…</div>')
+      ? (estadoData[sel] ? estadoHTML(estadoData[sel]) : skeleton(3))
       : devHTML(d, s);
-  const strip = estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : '';
-  det.innerHTML = `<div class="section-head"><div class="eyebrow">Proyecto</div><div class="h1">${E(sel)}</div><div class="muted">${sub}</div></div>${strip}${tabs}${body}`;
+  const strip = estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
+  const docBtn = (k, label) => `<button class="btn sec sm" type="button" data-doc="${k}">${label}</button>`;
+  const tools = tab === 'estado' ? docBtn('status', 'STATUS') + docBtn('bitacora', 'Bitácora') : docBtn('bitacora', 'Bitácora');
+  det.innerHTML = `<div class="toolbar">${tabs}<div class="tools">${tools}</div></div>${strip}${body}`;
   const slot = $('asm-slot');
   if (!slot) return;
   if (tab === 'diseno') {
     const dd = designData[sel];
     const a = getAssembly(`${sel}:diseno`, DESIGN_STAGES);
-    if (dd) {
-      const st = designStates(dd);
-      a.update(st, designDetails(dd), { next: designNextIndex(dd), pkg: designNextIndex(dd) });
-    } else a.update([], []);
+    if (dd) a.update(designStates(dd), designDetails(dd), { next: designNextIndex(dd), pkg: designNextIndex(dd) });
+    else a.update([], []);
     slot.replaceWith(a.el);
   } else if (tab === 'estado') {
     const e = estadoData[sel];
@@ -133,7 +153,6 @@ async function loadEstado() {
   if (!sel) return;
   try { estadoData[sel] = await getJson(`/api/estado?project=${encodeURIComponent(sel)}`); } catch { delete estadoData[sel]; }
 }
-
 async function loadDesign() {
   if (!sel) return;
   try { designData[sel] = await getJson(`/api/design?project=${encodeURIComponent(sel)}`); } catch { delete designData[sel]; }
@@ -143,12 +162,15 @@ async function load() {
   const btn = $('refresh'); btn.disabled = true; btn.classList.add('spin');
   try {
     names = await getJson('/api/projects');
+    if (!names.includes(sel)) sel = names.includes(store.get('proj')) ? store.get('proj') : names[0] || '';
+    render();                                               // esqueletos enseguida; lo lento (git) llega después
     await Promise.all(names.map(async n => { data[n] = await getJson(`/api/status?project=${encodeURIComponent(n)}`); }));
-    if (sel) await loadEstado();
-    if (sel && tab === 'diseno') await loadDesign();
     $('stamp').textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES');
+    $('live').classList.remove('off');
     render();
-  } catch { $('stamp').textContent = 'Sin conexión con el servidor del dashboard'; }
+    if (sel) { await loadEstado(); render(); }
+    if (sel && tab === 'diseno') { await loadDesign(); render(); }
+  } catch { $('stamp').textContent = 'Sin conexión con el panel'; $('live').classList.add('off'); }
   btn.disabled = false; btn.classList.remove('spin');
   clearTimeout(timer);
   if (Object.values(data).some(x => x && x.state && !['pausada', 'interrumpida'].includes(x.state.status))) timer = setTimeout(load, 5000);
@@ -156,11 +178,14 @@ async function load() {
 
 function setHash() { history.replaceState(null, '', sel ? `#${encodeURIComponent(sel)}/${tab}` : location.pathname); }
 
-function pick(n) { sel = sel === n ? '' : n; setHash(); hideTip(); if (sel) { loadEstado().then(render); if (tab === 'diseno') loadDesign().then(render); } render(); }
-
-$('projects').addEventListener('click', e => { const c = e.target.closest('a.project'); if (c) pick(c.dataset.n); });
-$('projects').addEventListener('keydown', e => { const c = e.target.closest('a.project'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(c.dataset.n); } });
+$('proj').addEventListener('change', e => {
+  sel = e.target.value; store.set('proj', sel); setHash(); hideTip(); render();
+  loadEstado().then(render);
+  if (tab === 'diseno') loadDesign().then(render);
+});
 $('detail').addEventListener('click', e => {
+  const dd = e.target.closest('[data-doc]');
+  if (dd) { openDocs(sel, dd.dataset.doc); return; }
   const t = e.target.closest('[data-tab]');
   if (!t || t.dataset.tab === tab) return;
   tab = t.dataset.tab; store.set('tab', tab); setHash(); hideTip(); render();
@@ -170,4 +195,6 @@ $('detail').addEventListener('click', e => {
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
 $('refresh').addEventListener('click', load);
 $('guide').addEventListener('click', () => openGuide('uso'));
+$('theme').addEventListener('click', cycleTheme);
+applyTheme(); watchTheme();
 load();
