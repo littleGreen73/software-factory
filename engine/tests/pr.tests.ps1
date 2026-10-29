@@ -94,4 +94,23 @@ Check 'result = merge' ($r.result -eq 'merge')
 Check 'gh no se llamó' (-not (Test-Path (Join-Path $d 'gh-args.txt')))
 Check 'nada se empujó' (-not [bool](git -C $bare branch --list 'factory/T-9'))
 
+Write-Host 'Tarea con issue de GitHub: el merge y el PR llevan Closes #N'
+$d = New-Case 'issue1' 'src\ok.js' 'export const a = 1;'
+Set-Content (Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\pending\T-9-x.md') "---`nid: T-9`nissue: https://github.com/u/hodie/issues/42`n---`ntarea" -Encoding UTF8
+$r = Finish-Case $d $null
+Check 'merge de riesgo bajo' ($r.result -eq 'merge')
+$msg = git -C (Join-Path $d 'target') log main -1 --format=%B
+Check 'el commit de merge incluye Closes #42' (($msg -join "`n") -match 'Closes #42')
+$d = New-Case 'issue2' '.env' 'A=1'
+Set-StateProp $d 'declaredRisk' 'alto'; Set-StateProp $d 'guardFiles' '.env'
+Set-Content (Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\pending\T-9-x.md') "---`nid: T-9`nissue: https://github.com/u/hodie/issues/42`n---`ntarea" -Encoding UTF8
+Enable-AutoPR $d; Add-Remote $d | Out-Null
+$gh = New-FakeGh $d
+Finish-Case $d $gh | Out-Null
+Check 'el cuerpo del PR incluye Closes #42' ((Get-Content (Join-Path $d 'gh-args.txt') -Raw) -match 'Closes #42')
+Write-Host 'Tarea sin issue: ningún Closes'
+$d = New-Case 'issue3' 'src\ok.js' 'export const a = 1;'
+Finish-Case $d $null | Out-Null
+Check 'sin Closes' (-not ((git -C (Join-Path $d 'target') log main -1 --format=%B) -join "`n" -match 'Closes'))
+
 if ($fail) { Write-Host "`n$fail comprobación(es) fallida(s)"; exit 1 } else { Write-Host "`nTodo OK" }

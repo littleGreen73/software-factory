@@ -203,6 +203,12 @@ function Stop-Paused($s, $stage) {
     exit 0
 }
 
+# Número de la issue de GitHub de la tarea (campo `issue:` con la URL), para enlazar el commit y el PR con `Closes #N`
+function Get-IssueNumber($TaskFile) {
+    if ($TaskFile -and (Test-Path $TaskFile) -and ((Get-Content $TaskFile -Raw -Encoding UTF8) -match '(?m)^issue:\s*https://github\.com/[^/\s]+/[^/\s]+/issues/(\d+)\s*$')) { return $Matches[1] }
+    return $null
+}
+
 # Fase C: en riesgo alto, empuja la rama y abre un PR EN BORRADOR para revisión humana. Solo si el proyecto lo activa (AutoPR).
 # Nunca hace force-push, nunca fusiona, nunca cierra issues. Si algo falla, la tarea no falla: queda 'pr-pendiente' con el motivo.
 function New-FactoryPR($s, $risk) {
@@ -223,6 +229,8 @@ function New-FactoryPR($s, $risk) {
     $body = "Generado por la Software Factory (tarea $($s.id)). **Requiere revisión humana antes de fusionar.**`n`n" +
             "- Motivo del riesgo alto: $($reasons -join '; ')`n- Vueltas builder/reviewer: $($s.round)`n- Tests: en verde antes de abrir este PR`n"
     if ($taskTxt -match '(?m)^issue:\s*(https://github\.com/\S+)') { $body += "- Relacionado con: $($Matches[1])`n" }
+    $issueN = Get-IssueNumber $s.task
+    if ($issueN) { $body += "`nCloses #$issueN`n" }   # la issue solo se cierra cuando una persona fusiona el PR
     $gh = if ($env:FACTORY_GH_BIN) { $env:FACTORY_GH_BIN } else { 'gh' }   # FACTORY_GH_BIN: solo para tests del motor
     $args = @('pr', 'create', '--base', $Cfg.BaseBranch, '--head', $branch, '--title', "factory $($s.id): $titulo", '--body', $body)
     if (Get-Cfg 'PrDraft' $true) { $args += '--draft' }
@@ -352,7 +360,10 @@ switch ($Stage) {
     $resultado = 'merge'
     $pr = $null
     if ($risk -eq 'bajo') {
-      $gitOut = Invoke-Git -C $Target merge --no-ff "factory/$($s.id)" -m "factory: $($s.id)"
+      $mergeMsg = "factory: $($s.id)"
+      $issueN = Get-IssueNumber $s.task
+      if ($issueN) { $mergeMsg += "`n`nCloses #$issueN" }   # GitHub cierra la issue cuando este commit llega a la rama principal del remoto
+      $gitOut = Invoke-Git -C $Target merge --no-ff "factory/$($s.id)" -m $mergeMsg
       if ($script:GitExit -ne 0) { throw "El merge de factory/$($s.id) falló (la tarea sigue en curso): $($gitOut.Trim())" }
       Invoke-Git -C $Target worktree remove $s.worktree --force | Out-Null
     } else {

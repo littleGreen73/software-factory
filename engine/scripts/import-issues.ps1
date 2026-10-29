@@ -21,13 +21,16 @@ $existing = @(Get-ChildItem $pending, $done -Filter *.md | ForEach-Object { $_.N
 
 $n = 0
 foreach ($i in $issues) {
+    # Si el título empieza por [T-xxx] (convención de Hodie) se usa ese id; si no, el número de la issue
     $id = 'T-{0:D3}' -f $i.number
+    $tit = $i.title
+    if ($tit -match '^\[(T-\d+)\]\s*(.+)$') { $id = $Matches[1]; $tit = $Matches[2] }
     if ($existing | Where-Object { $_ -like "$id-*" }) { continue }
-    $slug = ($i.title.ToLower() -replace '[^a-z0-9]+', '-').Trim('-')
+    $slug = ($tit.ToLower() -replace '[^a-z0-9]+', '-').Trim('-')
     if ($slug.Length -gt 40) { $slug = $slug.Substring(0, 40).Trim('-') }
     $name = "$id-$slug.md"
     $risk = if (@($i.labels | Where-Object { $_.name -eq 'riesgo:alto' }).Count) { 'alto' } else { 'bajo' }
-    $titulo = ($i.title -replace '[\r\n]+', ' ' -replace '"', "'")
+    $titulo = ($tit -replace '[\r\n]+', ' ' -replace '"', "'")
     $body = if ($i.body) { $i.body } else { '(sin descripción)' }
     $content = @"
 ---
