@@ -222,3 +222,122 @@ export function parteMarkdown({ fecha, notas, horas, fase }, status, audit, cmp)
   const prop = cmp.fases.filter(f => f.nivel === 'warn' || f.nivel === 'bad');
   return `---\ntipo: parte-de-avance\nfecha: ${fecha}\nhoras_anotadas: ${horas}\nfase: ${fase || ''}\n---\n# Parte de avance · ${es}\n\n## Notas de negocio\n${notas.trim() || '_Sin notas de negocio._'}\n\n## Auditoría técnica (foto automática, ${es})\n${tabla}\n\n- Commits en \`target/\`: ${audit.commits.total}${audit.commits.ultimo ? ` (último: \`${audit.commits.ultimo.hash}\` · ${audit.commits.ultimo.fecha.slice(0, 10)} · ${audit.commits.ultimo.asunto})` : ''}\n- Tareas en la cola: ${audit.cola.hechas} hechas · ${audit.cola.pendientes} pendientes · ${audit.cola.bloqueadas} bloqueadas\n- Árbol de trabajo: ${audit.limpio ? 'limpio' : 'con cambios sin commitear'}\n${audit.incoherencias.length ? audit.incoherencias.map(i => `- ⚠ ${i}`).join('\n') : '- Sin incoherencias entre tareas y commits'}\n\n## Cambios propuestos al STATUS\n${prop.length ? `| Fase | Declarado | Propuesto (técnico) | Motivo |\n| :--- | :---: | :---: | :--- |\n${prop.map(f => `| ${f.codigo || f.nombre} | ${f.pct}% | ${f.tecnico.pct}% | desvío de ${f.desvio > 0 ? '+' : ''}${f.desvio} puntos entre el STATUS y Git/tareas |`).join('\n')}` : 'Ninguno: lo declarado coincide con lo real.'}\n${cmp.desactualizado ? '\n- El STATUS es anterior a la última actividad (commits o tareas cerradas).\n' : ''}\n> Para aplicarlo al STATUS: \`ejecuta prompts/status_update.md\` (usará este parte y verificará los commits). El prompt marcará este parte como aplicado con una línea al final.\n`;
 }
+
+// ---------- trazabilidad por fase: Fase → RF → Spec → FR → Tarea (calculada; no hay que escribir nada nuevo) ----------
+// RF: se leen del REQ; la spec declara su RF y su fase en la cabecera; la tarea del TEC declara su fase (sección) y su SPEC/FR (columna RF).
+function rfTitle(rest) {
+  return clean(rest.replace(/^[\s:·|\-–—.)*#]+/, '')).split(/\s\|\s|\s{2,}/)[0].slice(0, 90);
+}
+export function traceability(home, status = null) {
+  const vault = path.join(home, 'vault');
+  const reqDir = path.join(vault, '02_Requisitos_y_Consultoria');
+  const specDir = path.join(reqDir, 'specs');
+  const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
+
+  // 1) requisitos (RF-nn): primero las líneas que los DEFINEN (encabezados, viñetas o primera celda), después cualquier mención
+  const rfs = new Map();
+  const reqLines = ls(reqDir).filter(f => /^REQ-.*\.md$/.test(f) && !/PLANTILLA/i.test(f)).flatMap(f => readAll(path.join(reqDir, f)).split(/\r?\n/));
+  for (const l of reqLines) {
+    const m = l.match(/^\s*(?:#{1,6}\s*|[-*]\s*|\|\s*)?\**\s*(RF-\d+)\b\**(.*)$/);
+    if (m && !rfs.has(m[1])) rfs.set(m[1], { id: m[1], titulo: rfTitle(m[2]) });
+  }
+  for (const l of reqLines) for (const m of l.matchAll(/\bRF-\d+\b/g)) if (!rfs.has(m[0])) rfs.set(m[0], { id: m[0], titulo: '' });
+
+  // 2) specs
+  const specs = ls(specDir).filter(f => /^SPEC-\d+.*\.md$/.test(f)).sort().map(f => {
+    const txt = readAll(path.join(specDir, f));
+    const faseRaw = (txt.match(/^\*\*Fase\*\*:\s*(.+)$/m) || [])[1] || '';
+    const estado = (txt.match(/^\*\*Estado\*\*:\s*(\w+)/m) || [])[1] || 'Borrador';
+    return {
+      id: f.match(/^(SPEC-\d+)/)[1], titulo: ((txt.match(/^#\s+SPEC-\d+\s*·\s*(.+)$/m) || [])[1] || f).trim(), estado,
+      aprobada: /^(Aprobada|Implementada)$/.test(estado), factory: /\[\[T-\d+/.test((txt.match(/^\*\*Origen\*\*:\s*(.+)$/m) || [])[1] || ''),
+      rf: [...new Set(((txt.match(/^\*\*Requisito\*\*:\s*(.+)$/m) || [])[1] || '').match(/RF-\d+/g) || [])],
+      fase: normPhase(faseRaw), faseRaw: faseRaw.trim(), frs: [...new Set([...txt.matchAll(/^- \*\*(FR-\d+)\*\*/gm)].map(m => m[1]))],
+    };
+  });
+  const specById = new Map(specs.map(s => [s.id, s]));
+
+  // 3) tareas: las del TEC y las que solo existen en la cola (con `spec:` en su cabecera)
+  const cola = new Map();
+  for (const k of ['pending', 'done', 'blocked']) for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
+    const id = (f.match(/^(T-\d+)/) || [])[1]; if (id) cola.set(id, { estado: k, archivo: path.join(tasksDir, k, f) });
+  }
+  const tec = parseTec(vault);
+  const tareas = tec.map(t => ({
+    id: t.id, titulo: t.titulo, fase: normPhase(t.fase), faseNombre: t.fase, origen: 'TEC',
+    refs: [...t.rf.matchAll(/(SPEC-\d+)(?:\/(FR-\d+))?/g)].map(m => ({ spec: m[1], fr: m[2] || null })), rf: t.rf.match(/RF-\d+/g) || [],
+    cola: cola.get(t.id)?.estado || 'sin enviar',
+  }));
+  const enTec = new Set(tec.map(t => t.id));
+  for (const [id, c] of cola) {
+    if (enTec.has(id)) continue;
+    const txt = readAll(c.archivo);
+    const sp = (txt.match(/^spec:\s*(SPEC-\d+)/m) || [])[1];
+    tareas.push({ id, titulo: ((txt.match(/^titulo:\s*"?(.+?)"?\s*$/m) || [])[1] || id), fase: null, faseNombre: '', origen: 'cola', refs: sp ? [{ spec: sp, fr: null }] : [], rf: [], cola: c.estado });
+  }
+  for (const t of tareas) if (!t.fase && t.origen === 'cola' && t.refs[0]) t.fase = specById.get(t.refs[0].spec)?.fase || null;
+  for (const t of tareas) t.hecha = t.cola === 'done';
+
+  // 4) fases: las del STATUS, las del TEC y las de las specs
+  const fases = new Map();
+  const fase = (codigo, nombre = '') => {
+    const k = codigo || 'SIN-FASE';
+    if (!fases.has(k)) fases.set(k, { codigo: k, nombre: nombre || (k === 'SIN-FASE' ? 'Sin fase asignada' : k), rf: new Set(), specs: [], tareas: [] });
+    const f = fases.get(k); if (nombre && f.nombre === k) f.nombre = nombre; return f;
+  };
+  for (const f of status?.fases || []) if (f.codigo) fase(f.codigo, f.nombre);
+  for (const t of tareas) if (t.fase) fase(t.fase, t.faseNombre);
+  for (const s of specs) if (s.fase && !s.factory) fase(s.fase, s.faseRaw);
+
+  const tareasDeSpec = new Map();
+  for (const t of tareas) for (const r of t.refs) { if (!tareasDeSpec.has(r.spec)) tareasDeSpec.set(r.spec, []); tareasDeSpec.get(r.spec).push({ t, fr: r.fr }); }
+
+  const out = specs.map(s => {
+    const ts = tareasDeSpec.get(s.id) || [];
+    const frCubiertos = new Set(ts.map(x => x.fr).filter(Boolean));
+    return { ...s, tareas: [...new Map(ts.map(x => [x.t.id, x.t])).values()].map(t => ({ id: t.id, titulo: t.titulo, hecha: t.hecha, cola: t.cola, fase: t.fase })), frSinTarea: s.frs.filter(fr => !frCubiertos.has(fr)) };
+  });
+  for (const s of out) if (!s.factory) {
+    const f = fase(s.fase, s.faseRaw); f.specs.push(s.id);
+    for (const r of s.rf) f.rf.add(r);
+  }
+  for (const t of tareas) fase(t.fase, t.faseNombre).tareas.push(t.id);
+
+  // 5) huecos
+  const huecos = [];
+  const hay = (tipo, nivel, texto, ref) => huecos.push({ tipo, nivel, texto, ref });
+  const rfConSpec = new Set(out.filter(s => !s.factory).flatMap(s => s.rf));
+  for (const r of rfs.values()) if (!rfConSpec.has(r.id)) hay('rf-sin-spec', 'warn', `${r.id}${r.titulo ? ' · ' + r.titulo : ''} no tiene ninguna spec`, r.id);
+  for (const s of out) {
+    if (s.factory) continue;
+    if (!s.rf.length) hay('spec-sin-rf', 'warn', `${s.id} · ${s.titulo} no declara su requisito (RF)`, s.id);
+    for (const r of s.rf) if (rfs.size && !rfs.has(r)) hay('rf-inexistente', 'warn', `${s.id} cita ${r}, que no está en el REQ`, s.id);
+    if (!s.fase) hay('spec-sin-fase', 'info', `${s.id} · ${s.titulo} no declara su fase`, s.id);
+    if (s.aprobada && !s.tareas.length) hay('spec-sin-tareas', 'warn', `${s.id} · ${s.titulo} está aprobada pero no tiene tareas`, s.id);
+    if (s.aprobada && s.tareas.length && s.frSinTarea.length) hay('fr-sin-tarea', 'info', `${s.id}: ${s.frSinTarea.join(', ')} sin tarea que los cite`, s.id);
+    for (const t of s.tareas) if (s.fase && t.fase && t.fase !== s.fase) hay('tarea-fase-distinta', 'warn', `${t.id} está en la fase ${t.fase} pero su ${s.id} es de la ${s.fase}`, t.id);
+  }
+  for (const t of tareas) {
+    if (!t.refs.length && !t.rf.length) hay('tarea-sin-rf', 'warn', `${t.id} · ${t.titulo} no cita ni RF ni spec`, t.id);
+    else if (!t.refs.length) hay('tarea-sin-spec', 'info', `${t.id} cita ${t.rf.join(', ')} pero ninguna spec`, t.id);
+    for (const r of t.refs) {
+      const s = specById.get(r.spec);
+      if (!s) hay('spec-inexistente', 'bad', `${t.id} cita ${r.spec}, que no existe`, t.id);
+      else if (r.fr && !s.frs.includes(r.fr)) hay('fr-inexistente', 'warn', `${t.id} cita ${r.spec}/${r.fr}, que no existe en la spec`, t.id);
+    }
+  }
+  const orden = { bad: 0, warn: 1, info: 2 };
+  huecos.sort((a, b) => orden[a.nivel] - orden[b.nivel]);
+
+  const resumenFase = f => {
+    const ts = f.tareas.map(id => tareas.find(t => t.id === id));
+    const ss = f.specs.map(id => out.find(s => s.id === id));
+    return { codigo: f.codigo, nombre: f.nombre, rf: [...f.rf], specs: { total: ss.length, aprobadas: ss.filter(s => s.aprobada).length, ids: f.specs }, tareas: { total: ts.length, hechas: ts.filter(t => t.hecha).length, ids: f.tareas } };
+  };
+  const lista = [...fases.values()].filter(f => f.rf.size || f.specs.length || f.tareas.length || (status?.fases || []).some(s => s.codigo === f.codigo)).map(resumenFase);
+  return {
+    fases: lista, rf: [...rfs.values()].map(r => ({ ...r, specs: out.filter(s => !s.factory && s.rf.includes(r.id)).map(s => s.id) })),
+    specs: out, tareas, huecos, autogeneradas: out.filter(s => s.factory).length,
+    resumen: { rf: rfs.size, specs: out.filter(s => !s.factory).length, specsAprobadas: out.filter(s => !s.factory && s.aprobada).length, tareas: tareas.length, tareasHechas: tareas.filter(t => t.hecha).length, huecos: huecos.length },
+  };
+}

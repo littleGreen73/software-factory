@@ -170,7 +170,11 @@ async function load() {
     render();
     if (sel) { await loadEstado(); render(); }
     if (sel && tab === 'diseno') { await loadDesign(); render(); }
-  } catch { $('stamp').textContent = 'Sin conexión con el panel'; $('live').classList.add('off'); }
+  } catch (err) {
+    console.error(err);
+    $('stamp').textContent = /Failed to fetch|NetworkError|Load failed/i.test(String(err)) ? 'Sin conexión con el panel' : 'Error al pintar el panel (ver consola)';
+    $('live').classList.add('off');
+  }
   btn.disabled = false; btn.classList.remove('spin');
   clearTimeout(timer);
   if (Object.values(data).some(x => x && x.state && !['pausada', 'interrumpida'].includes(x.state.status))) timer = setTimeout(load, 5000);

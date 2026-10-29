@@ -146,6 +146,23 @@ La pestaña **Estado** es el panel de control del proyecto: lee `00_STATUS_CLIEN
 
 **De dónde salen las horas.** «TEC» = horas estimadas de las tareas ya cerradas (es un indicador de avance, no tiempo real). «Anotadas» = las que escribes tú en los partes. Se muestran por separado.
 
+**Trazabilidad por fase** (pestaña Estado). El panel cruza los documentos para responder «¿cuántos requisitos, specs y tareas tiene cada fase y qué falta?», sin que escribas nada nuevo:
+
+```
+Fase ──► RF (del REQ) ──► Spec (SPEC-NNN) ──► FR de la spec ──► Tarea (T-xxx)
+```
+
+| Eslabón | De dónde se lee |
+|---|---|
+| RF | Su definición en el REQ (`### RF-01 · …`) |
+| Spec → RF y fase | Cabecera de la spec: `**Requisito**: RF-03` y `**Fase**: F1 · …` |
+| Tarea → fase | La sección `### F1 · …` del TEC donde está su fila |
+| Tarea → spec y FR | Columna RF del TEC: `SPEC-003/FR-002` (o `spec:` en una tarea de la cola) |
+
+La tarjeta **Trazabilidad por fase** muestra el árbol (fase → requisito → spec → tareas, con ✓ en las hechas y «FR 2/3» = requisitos de la spec que ya tienen tarea). Cada tarjeta de fase suma «N RF · X/Y specs · X/Y tareas». Las specs que escribe la factory sola se cuentan aparte y no cuentan como hueco.
+
+**Huecos de trazabilidad** (de más a menos grave): spec o FR citados por una tarea que **no existen** (error); requisito sin spec, spec sin requisito, spec aprobada sin tareas, tarea en una fase distinta de la de su spec, tarea sin requisito ni spec (avisos); FR sin tarea o spec sin fase (notas).
+
 **Registrar un parte** (pestaña Estado → **+ Registrar parte**): escribes tus notas, las horas (opcional) y la fase (opcional). El panel crea un fichero **nuevo** en `vault/03_Arquitectura_y_Codigo/partes/` con tus notas, la foto técnica de ese momento y una tabla de cambios propuestos al STATUS. **El panel no edita el STATUS** (la bóveda lo reserva a `status_update.md`): para aplicarlo ejecuta en Claude Code `ejecuta prompts/status_update.md`; el prompt usa los partes sin aplicar, verifica los commits, actualiza el STATUS y marca cada parte con `**Aplicado**: fecha`. Mientras falte esa marca, el panel avisa de que hay partes sin aplicar.
 
 ## 7. Costes y límites que conviene saber

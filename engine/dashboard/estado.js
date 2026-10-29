@@ -46,8 +46,48 @@ const lista = (items, vacio) => items.length
   ? `<ul class="list">${items.map(i => `<li><span class="dot ${i.hecho ? 'ok' : 'warn'}"></span><div class="main">${E(i.texto)}</div></li>`).join('')}</ul>`
   : `<div class="muted small">${vacio}</div>`;
 
+// ---------- trazabilidad: Fase → RF → Spec → FR → Tarea ----------
+const TIPOS = {
+  'rf-sin-spec': 'Requisito sin spec', 'spec-sin-rf': 'Spec sin requisito', 'rf-inexistente': 'Requisito que no existe en el REQ', 'spec-sin-fase': 'Spec sin fase',
+  'spec-sin-tareas': 'Spec aprobada sin tareas', 'fr-sin-tarea': 'Requisito de la spec sin tarea', 'tarea-fase-distinta': 'Tarea en otra fase que su spec',
+  'tarea-sin-rf': 'Tarea sin requisito ni spec', 'tarea-sin-spec': 'Tarea sin spec', 'spec-inexistente': 'Spec que no existe', 'fr-inexistente': 'FR que no existe en la spec',
+};
+const NIV = { bad: ['Error', 'bad'], warn: ['Aviso', 'warn'], info: ['Nota', ''] };
+
+function specItem(s) {
+  const frOk = s.frs.length - s.frSinTarea.length;
+  const tareas = s.tareas.length
+    ? `<div class="chips tr-tasks">${s.tareas.map(t => chip(t.id, t.hecha ? 'ok' : t.cola === 'pending' ? 'wip' : '')).join('')}</div>`
+    : '<div class="sub tr-tasks">sin tareas</div>';
+  return `<li><div class="tr-row"><span class="dot ${s.aprobada ? 'ok' : 'wip'}"></span><span class="tr-t"><b>${E(s.id)}</b> ${E(s.titulo)}</span>${chip(s.estado, s.aprobada ? 'ok' : 'warn')}${s.frs.length ? chip(`FR ${frOk}/${s.frs.length}`, frOk === s.frs.length ? 'ok' : '') : ''}</div>${tareas}</li>`;
+}
+function arbolHTML(z) {
+  if (!z.fases.length && !z.rf.length) return '<div class="muted small">Todavía no hay requisitos, specs ni tareas que relacionar.</div>';
+  const fases = z.fases.map((f, i) => {
+    const rfs = f.rf.map(id => z.rf.find(r => r.id === id)).filter(Boolean);
+    const ss = f.specs.ids.map(id => z.specs.find(s => s.id === id)).filter(Boolean);
+    const sinRf = ss.filter(s => !s.rf.length);
+    const cuerpo = rfs.map(r => `<li class="tr-rf"><div class="tr-row"><span class="dot ok"></span><span class="tr-t"><b>${E(r.id)}</b> ${E(r.titulo)}</span></div><ul class="list tr">${ss.filter(s => s.rf.includes(r.id)).map(specItem).join('')}</ul></li>`).join('')
+      + (sinRf.length ? `<li class="tr-rf"><div class="tr-row"><span class="dot warn"></span><span class="tr-t"><b>Sin requisito</b></span></div><ul class="list tr">${sinRf.map(specItem).join('')}</ul></li>` : '');
+    const completa = f.tareas.total && f.tareas.hechas === f.tareas.total;
+    return `<details class="run"${i === 0 ? ' open' : ''}><summary><b>${E(f.nombre)}</b>${chip(`${f.rf.length} RF`)}${chip(`${f.specs.aprobadas}/${f.specs.total} specs`)}${chip(`${f.tareas.hechas}/${f.tareas.total} tareas`, completa ? 'ok' : '')}</summary>
+      <ul class="list tr">${cuerpo || '<li class="sub">Sin requisitos ni specs en esta fase</li>'}</ul></details>`;
+  }).join('');
+  const sueltos = z.rf.filter(r => !r.specs.length);
+  const sinSpec = sueltos.length ? `<div class="group">Requisitos sin spec · ${sueltos.length}</div><ul class="list tr">${sueltos.map(r => `<li><div class="tr-row"><span class="dot warn"></span><span class="tr-t"><b>${E(r.id)}</b> ${E(r.titulo)}</span></div></li>`).join('')}</ul>` : '';
+  return fases + sinSpec;
+}
+function huecosHTML(z) {
+  if (!z.huecos.length) return '<div class="muted small">Sin huecos: cada requisito tiene spec, cada spec aprobada tiene tareas y cada tarea sabe de qué viene.</div>';
+  return `<ul class="list">${z.huecos.map(h => `<li><span class="dot ${h.nivel === 'bad' ? 'bad' : h.nivel === 'warn' ? 'warn' : ''}"></span><div class="main">${E(h.texto)}<div class="sub">${E(TIPOS[h.tipo] || h.tipo)}</div></div>${chip(NIV[h.nivel][0], NIV[h.nivel][1])}</li>`).join('')}</ul>`;
+}
+
 export function estadoHTML(e) {
-  const s = e.status, a = e.auditoria, c = e.comparativa, r = e.resumen;
+  const s = e.status, a = e.auditoria, c = e.comparativa, r = e.resumen, z = e.traza;
+  const tzChips = codigo => {
+    const f = z && z.fases.find(x => x.codigo === codigo);
+    return f ? `${chip(`${f.rf.length} RF`)}${chip(`${f.specs.aprobadas}/${f.specs.total} specs`)}${chip(`${f.tareas.hechas}/${f.tareas.total} tareas`, f.tareas.total && f.tareas.hechas === f.tareas.total ? 'ok' : '')}` : '';
+  };
   const avisos = [];
   if (s.plantilla) avisos.push(['El STATUS sigue siendo la plantilla', `Rellénalo con <code>prompts/prompt_inicio_cliente.md</code> o <code>${CMD}</code>. Mientras tanto se muestra solo lo real según el TEC y la cola.`]);
   if (c.desactualizado) avisos.push(['El STATUS está desactualizado', `Su última actualización (${E(s.ultimaActualizacion)}) es anterior a la última actividad (commits o tareas cerradas). Registra un parte y ejecuta <code>${CMD}</code>.`]);
@@ -61,7 +101,7 @@ export function estadoHTML(e) {
       <div class="muted small">${f.responsable ? E(f.responsable) + ' · ' : ''}Deadline: ${E(f.deadline || 'sin fecha')}${f.vencida ? ' ' + chip('vencido', 'warn') : ''}</div>
       <div class="lbl2"><span>Declarado en el STATUS</span><b>${f.pct ?? '—'}%</b></div>${bar(f.pct, '')}
       <div class="lbl2"><span>Real (Git y tareas)</span><b>${f.tecnico ? f.tecnico.pct + '%' : '—'}</b></div>${f.tecnico ? bar(f.tecnico.pct, 'g') : '<div class="sub">Sin tareas del TEC para esta fase</div>'}
-      <div class="chips">${f.nivel !== 'na' && f.desvio ? chip(`desvío ${f.desvio > 0 ? '+' : ''}${f.desvio}`, NIVEL[f.nivel]) : ''}
+      <div class="chips">${tzChips(f.codigo)}${f.nivel !== 'na' && f.desvio ? chip(`desvío ${f.desvio > 0 ? '+' : ''}${f.desvio}`, NIVEL[f.nivel]) : ''}
         ${chip(`declaradas ${h(f.horasHechas)} / ${h(f.horasTotal)}`)}
         ${f.tecnico && f.tecnico.horasTotal ? chip(`TEC ${h(f.tecnico.horasHechas)} / ${h(f.tecnico.horasTotal)} (tareas cerradas)`) : ''}
         ${anotadas(f.codigo) ? chip(`anotadas ${h(anotadas(f.codigo))}`, 'wip') : ''}</div></div>`;
@@ -83,6 +123,9 @@ export function estadoHTML(e) {
 
   return `${banner}${sinFila}<div id="asm-slot"></div>
     <div class="grid pgrid">${fasesTarjetas.join('') || '<div class="card"><div class="muted">El STATUS no tiene tabla de fases; se muestran las fases del TEC en la línea de arriba.</div></div>'}</div>
+    ${z ? `<div class="label-out">Trazabilidad por fase</div>
+    <div class="grid wide"><div class="card fit tall"><div class="label">Fase → requisito → spec → tareas · ${z.resumen.rf} RF · ${z.resumen.specsAprobadas}/${z.resumen.specs} specs aprobadas · ${z.resumen.tareasHechas}/${z.resumen.tareas} tareas hechas${z.autogeneradas ? ` · ${z.autogeneradas} spec(s) autogeneradas aparte` : ''}</div>${arbolHTML(z)}</div>
+      <div class="card fit tall"><div class="label">Huecos de trazabilidad · ${z.huecos.length}</div>${huecosHTML(z)}</div></div>` : ''}
     <div class="label-out">Auditoría dual</div>
     <div class="grid wide"><div class="card fit"><div class="label">Declarada en el STATUS${s.auditoria.fecha ? ` (${E(s.auditoria.fecha)})` : ''}</div>${decl}</div>
       <div class="card fit"><div class="label">Calculada ahora · técnica (Git y tareas)</div>${real}</div></div>

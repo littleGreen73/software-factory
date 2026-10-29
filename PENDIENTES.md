@@ -15,6 +15,13 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Trazabilidad por fase (2026-10-29)
+- `traceability()` en `status-lib.js` (determinista, de solo lectura): Fase → RF (REQ) → Spec (cabecera `Requisito` y `Fase`) → FR → Tarea (TEC, columna RF `SPEC-NNN/FR-xxx`, y tareas solo de la cola con `spec:`). Las specs autogeneradas por la factory se cuentan aparte.
+- 11 tipos de hueco con nivel (error / aviso / nota): spec o FR inexistentes, RF sin spec, spec sin RF, spec aprobada sin tareas, tarea en fase distinta de su spec, tarea sin RF ni spec, FR sin tarea, spec sin fase…
+- `/api/estado` incluye `traza`; en la pestaña Estado: chips «N RF · X/Y specs · X/Y tareas» en cada fase, árbol de trazabilidad y tarjeta de huecos.
+- Tests: `engine/tests/traza.test.js` (9). Verificado en el navegador con un proyecto temporal. Fallo cazado en la verificación: el árbol leía `specs` como lista y el panel mostraba «Sin conexión» al fallar el pintado; ahora el error se dice como es.
+- Pendiente: la carpeta temporal `%TEMP%\factory-visual4` quedó sin borrar (el sistema bloqueó la limpieza); se puede borrar a mano.
+
 ## Hecho: Rediseño moderado del dashboard (2026-10-29)
 - **Paleta propia** (acento índigo; verde = hecho, ámbar = aviso/pausa, rojo = fallo) con tokens solo en dos bloques de `factory.css` (claro y oscuro) y selector de tema Auto / Claro / Oscuro (tema aplicado antes de pintar, sin parpadeo). Tipografía del sistema, números tabulares, tamaño mínimo 12 px.
 - **Contraste WCAG AA comprobado por test** (`engine/tests/contrast.test.js`, 12 comprobaciones): detectó el ámbar y el gris del modo claro por debajo de 3:1 y se corrigieron.
@@ -34,7 +41,7 @@
 - Tests: `engine/tests/estado.test.js` (9) y `server.test.js` (13). Verificado en el navegador con un proyecto temporal (franja, línea de fases, desvío +20, registrar un parte y ver el fichero).
 - Bug cazado por los tests: el texto de ayuda del parte contenía el marcador «Aplicado» y todos parecían aplicados.
 - **Ideas pendientes (acordadas en conversación):**
-  - **Trazabilidad por fase** (calculada, sin datos nuevos): Fase → RF → Spec → FR → Tarea. «La F1 tiene N RF, N specs (X aprobadas), N tareas (Y hechas)» y huecos: RF sin spec, spec sin tareas, tarea sin RF, spec de una fase con tareas en otra.
+  - **Modelos por agente**: hoy los tres usan Sonnet; propuesta por rol (spec_writer y reviewer en Opus, builder en Sonnet, reintento en Haiku), escalado por riesgo y por vueltas, y medirlo con la fase G + la regresión.
   - **Modelo de cola**: campos opcionales `prioridad: urgente`, `fase: F1` y `tipo: hotfix`; elegibilidad = spec aprobada y dependencias (`Depende` del TEC) hechas; orden = urgente, luego fase activa, luego número.
   - Pasos 6–7 de la bóveda (entregables y lecciones) como pestaña Cierre.
 

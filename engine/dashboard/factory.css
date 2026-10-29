@@ -203,3 +203,10 @@ dialog::backdrop{background:rgba(0,0,0,.4);backdrop-filter:blur(3px)}
 .next-card.nc1{display:flex;align-items:baseline;gap:10px;overflow:hidden;white-space:nowrap}.next-card.nc1 b{flex:0 0 auto}.next-card.nc1 .desc{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #design-body{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
 #design-body>*{flex-shrink:0}#design-body>.fill{flex:1 1 0}
+
+/* trazabilidad */
+.list.tr{margin:2px 0 4px 12px;padding-left:10px;border-left:1px solid var(--line)}
+.list.tr li{display:block;border-top:0;padding:5px 0}
+.tr-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.tr-row .dot{margin-top:0}
+.tr-t{min-width:0;flex:1 1 150px}
+.tr-tasks{margin:4px 0 0 18px}.tr-tasks.chips{margin-top:4px}
