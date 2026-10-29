@@ -1,0 +1,27 @@
+{
+  "comentario": "Lo mínimo que la factory necesita en una bóveda. Al adoptar una bóveda existente solo se crea lo que falte; nunca se sobrescribe nada. Lo leen new-project.ps1 y el panel (engine/dashboard/newproject.js).",
+  "dirs": [
+    "02_Requisitos_y_Consultoria/specs",
+    "03_Arquitectura_y_Codigo/tasks/pending",
+    "03_Arquitectura_y_Codigo/tasks/done",
+    "03_Arquitectura_y_Codigo/tasks/blocked",
+    "03_Arquitectura_y_Codigo/partes",
+    "revisar",
+    "prompts",
+    "wiki/temas",
+    "wiki/contexto",
+    "wiki/lecciones",
+    "wiki/reuniones"
+  ],
+  "files": [
+    "03_Arquitectura_y_Codigo/CONVENCIONES.md",
+    "03_Arquitectura_y_Codigo/BITACORA.md",
+    "03_Arquitectura_y_Codigo/tasks/_plantilla.md",
+    "03_Arquitectura_y_Codigo/tasks/LEEME.md",
+    "03_Arquitectura_y_Codigo/partes/LEEME.md",
+    "02_Requisitos_y_Consultoria/PRINCIPIOS.md",
+    "02_Requisitos_y_Consultoria/specs/LEEME.md",
+    "wiki/glosario.md",
+    "log.md"
+  ]
+}

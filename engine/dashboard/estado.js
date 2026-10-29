@@ -89,7 +89,7 @@ function consumoHTML(u) {
   if (!u || !u.hayDatos) return '<div class="muted small">Todavía no hay mediciones. Se anotan solas en <code>.factory/usage.jsonl</code> con cada llamada a un agente real.</div>';
   const t = u.total;
   const fila = (nombre, sub, v) => `<tr><td class="tn"><b>${E(nombre)}</b>${sub ? `<div class="sub">${E(sub)}</div>` : ''}</td><td>${v.llamadas}${v.reintentos ? ` <span class="sub">(${v.reintentos} reint.)</span>` : ''}</td><td>${kt(v.input + v.cacheRead + v.cacheWrite)}</td><td>${kt(v.output)}</td><td>$${v.costUSD.toFixed(2)}</td><td>${seg(v.wallMs)}</td></tr>`;
-  const tabla = filas => `<table class="tbl"><thead><tr><th>&nbsp;</th><th>Llamadas</th><th>Entrada</th><th>Salida</th><th>Coste*</th><th>Tiempo</th></tr></thead><tbody>${filas}</tbody></table>`;
+  const tabla = filas => `<table class="ctbl"><thead><tr><th>&nbsp;</th><th>Llamadas</th><th>Entrada</th><th>Salida</th><th>Coste*</th><th>Tiempo</th></tr></thead><tbody>${filas}</tbody></table>`;
   const avisos = `${t.reintentos ? chip(`${t.reintentos} reintento(s) por contrato`, 'warn') : ''}${t.timeouts ? chip(`${t.timeouts} timeout(s)`, 'warn') : ''}${t.sinMedir ? chip(`${t.sinMedir} llamada(s) sin medir`) : ''}`;
   return `<div class="chips">${chip(`${t.llamadas} llamadas`)}${chip(`entrada ${kt(t.input + t.cacheRead + t.cacheWrite)}`)}${chip(`salida ${kt(t.output)}`)}${chip(`coste* $${t.costUSD.toFixed(2)}`, 'wip')}${chip(seg(t.wallMs))}${avisos}</div>
     <div class="group">Por agente y modelo</div>${tabla(u.porAgente.map(x => fila(x.agent, x.model, x)).join(''))}

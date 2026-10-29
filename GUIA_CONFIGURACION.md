@@ -64,6 +64,16 @@ powershell -File engine\scripts\new-project.ps1 -Name orbitex -TargetRepo "C:\ru
 - El merge de riesgo bajo se hace **en el clon**. Para llevar los cambios a tu repo real: `git pull` desde el clon, o un PR **[pendiente, fase C]**.
 - Si tu rama principal es `master`, ponlo en `BaseBranch`.
 - El comando de tests debe funcionar tal cual dentro de `target\` (si hace falta, instala dependencias antes a mano).
+### Adoptar un proyecto con bóveda y repo ya hechos (p. ej. Hodie)
+Desde el panel: **Nuevo proyecto** → rellena nombre, repo («Ya existe») y bóveda («Adoptar una existente») → **Comprobar** → **Crear**. Por línea de comandos:
+```bash
+powershell -File engine\scripts\new-project.ps1 -Name hodie -TargetRepo "C:\ruta\al\repo-hodie" -Vault "C:\ruta\a\boveda-hodie" -TestCmd "npm run test:ci" -BaseBranch main
+```
+- **Bóveda adoptada:** `<proyecto>\vault` es una *unión de directorio* a tu bóveda (sigue en su sitio, con su git y su Obsidian). La factory **solo crea lo que falte** (carpetas de tareas y specs, `wiki/*`, `BITACORA`, `PRINCIPIOS`, `CONVENCIONES`…; la lista está en `engine\vault-required.json`) y **nunca sobrescribe** nada. Si no tenía `CONVENCIONES.md`, se crea la plantilla: rellénala, es el contexto base de los agentes.
+- **Repo, dos modos:** *clonar* (por defecto, recomendado: copia dedicada, tu carpeta no se toca) o *enlazar* (`-LinkRepo`: `target` apunta a tu carpeta y la factory crea en ella ramas `factory/*` y worktrees; déjala limpia).
+- **Comprobación en seco** (botón *Comprobar*, no crea nada): git y claude instalados, nombre libre, repo accesible y rama base existente, bóveda existente y no usada por otro proyecto, qué le falta, comando de tests válido y, si marcas «Probar los tests», si pasan hoy (línea base: si ya están en rojo, la factory no distingue un fallo suyo de uno previo).
+- **Quitar un proyecto adoptado:** borra su línea de `projects.json` y la carpeta con `rmdir /s /q`, **no** con `Remove-Item -Recurse` (seguiría las uniones y borraría la bóveda o el repo reales).
+- **Wiki:** el botón **Wiki** del panel lee `vault\wiki` (índice, glosario, temas, contexto, lecciones, reuniones) y **Obsidian** abre la bóveda en la app.
 - **Proyectos de cliente / NDA:** una bóveda propia por proyecto; no copies contenido entre bóvedas. Lo reutilizable sale anonimizado por `_para_conocimiento\`.
 
 ## 6. Dar tareas a la factory

@@ -15,6 +15,13 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Conectar proyectos existentes y «Nuevo proyecto» (2026-10-30)
+- `new-project.ps1` con modo **adoptar**: `-Vault <carpeta>` (unión de directorio; solo crea lo que falte según `engine/vault-required.json`, nunca sobrescribe), `-LinkRepo` (enlaza el repo local en vez de clonar), `-BaseBranch`; valida nombre, comando de tests y rama; escapa el comando en `factory.psd1`; respeta `FACTORY_REGISTRY`.
+- `engine/dashboard/newproject.js`: **comprobación en seco** (`checkNew`: git/claude, nombre, repo local o remoto y rama base, bóveda y estructura que falta, bóveda ya usada, comando de tests, línea base opcional) y `createProject` (lanza `new-project.ps1`). Endpoints `POST /api/projects/check` y `/api/projects/new` (token, Host y Origin como las demás escrituras; crear repite la comprobación y rechaza con 409 si hay errores). Botón **Nuevo proyecto** en la cabecera con el formulario en `nuevo.js` (Crear solo tras una comprobación sin errores).
+- Botón **Wiki** (panel con índice, glosario, temas, contexto, lecciones y reuniones, solo lectura, `/api/wiki`) y botón **Obsidian** junto a Bitácora; `/api/status` incluye la ruta real de la bóveda.
+- Tests: `engine/tests/newproject.test.js` (13, el último crea un proyecto de verdad con bóveda y repo existentes).
+- Pendiente: probar con Hodie real (tarea de prueba), `doctor` sobre proyectos ya creados (hoy la comprobación solo se usa al crear), editar la configuración de un proyecto desde el panel, tope de cuota por tarea, y los modelos por rol + escalado con los datos de la fase G.
+
 ## Hecho: Fase G · Medición de consumo (2026-10-29)
 - Cada llamada a `claude -p` usa `--output-format json` (`agent-runner.ps1`): el texto sigue yendo al contrato del agente y el consumo (tokens de entrada, salida y caché, coste de lista, duración, vueltas internas) se anota en `.factory/usage.jsonl` (una línea por llamada, con tarea, agente, modelo y si fue reintento). Si algo falla al medir, queda en `usage.err` y la tarea no se rompe.
 - `usageSummary()` en `status-lib.js` y `consumo` en `/api/estado`; tarjeta «Consumo de los agentes» en la pestaña Estado (por agente+modelo y por tarea, reintentos, timeouts y llamadas sin medir). `regress.ps1` añade la sección «Consumo medido» al informe para comparar combinaciones de modelos.

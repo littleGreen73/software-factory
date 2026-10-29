@@ -165,6 +165,8 @@ La tarjeta **Trazabilidad por fase** muestra el árbol (fase → requisito → s
 
 **Consumo de los agentes** (pestaña Estado). Cada llamada a un agente real deja una línea en `.factory/usage.jsonl` y el panel la suma por agente y modelo y por tarea: llamadas, tokens de entrada (con caché) y salida, tiempo y coste. El coste es el **precio de lista de la API**: con suscripción no es lo que pagas, pero sirve para comparar modelos y ver qué tarea o agente gasta más. Avisa de reintentos por contrato, timeouts y llamadas sin medir. La regresión (`regress.ps1`) incluye la misma tabla en su informe, para comparar combinaciones de modelos antes de cambiarlos.
 
+**Wiki y nuevo proyecto.** En la barra del proyecto, **Wiki** abre un panel de lectura con la bóveda de conocimiento (índice, glosario, temas, contexto, lecciones, reuniones) y **Obsidian** abre la bóveda en la app. **Nuevo proyecto** (cabecera) crea o *adopta* un proyecto: primero *Comprobar* (no crea nada) y luego *Crear*; ver la guía de configuración para Hodie y otros proyectos con repo y bóveda ya hechos.
+
 **Registrar un parte** (pestaña Estado → **+ Registrar parte**): escribes tus notas, las horas (opcional) y la fase (opcional). El panel crea un fichero **nuevo** en `vault/03_Arquitectura_y_Codigo/partes/` con tus notas, la foto técnica de ese momento y una tabla de cambios propuestos al STATUS. **El panel no edita el STATUS** (la bóveda lo reserva a `status_update.md`): para aplicarlo ejecuta en Claude Code `ejecuta prompts/status_update.md`; el prompt usa los partes sin aplicar, verifica los commits, actualiza el STATUS y marca cada parte con `**Aplicado**: fecha`. Mientras falte esa marca, el panel avisa de que hay partes sin aplicar.
 
 ## 7. Costes y límites que conviene saber

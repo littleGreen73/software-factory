@@ -212,8 +212,8 @@ dialog::backdrop{background:rgba(0,0,0,.4);backdrop-filter:blur(3px)}
 .tr-tasks{margin:4px 0 0 18px}.tr-tasks.chips{margin-top:4px}
 
 /* consumo */
-.tbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
-.tbl th{text-align:right;font-weight:600;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line)}
-.tbl td{text-align:right;padding:5px 6px;border-top:1px solid var(--line)}
-.tbl th:first-child,.tbl td:first-child{text-align:left}
-.tbl .tn{min-width:0;overflow-wrap:anywhere}
+.ctbl{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:13px}
+.ctbl th{text-align:right;font-weight:600;color:var(--muted);padding:4px 6px;border-bottom:1px solid var(--line)}
+.ctbl td{text-align:right;padding:5px 6px;border-top:1px solid var(--line)}
+.ctbl th:first-child,.ctbl td:first-child{text-align:left}
+.ctbl .tn{min-width:0;overflow-wrap:anywhere}

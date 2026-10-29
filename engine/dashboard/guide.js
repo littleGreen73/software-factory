@@ -67,7 +67,15 @@ export const openGuide = (doc = 'uso') => openPanel({
   ],
 });
 
-export const openDocs = (project, first = 'bitacora') => openPanel({
+export const openWiki = (project, first = 'indice') => openPanel({
+  eyebrow: `Wiki · ${project}`, first,
+  tabs: ['indice', 'glosario', 'temas', 'contexto', 'lecciones', 'reuniones'].map(g => ({
+    id: g, label: { indice: 'Índice', glosario: 'Glosario', temas: 'Temas', contexto: 'Contexto', lecciones: 'Lecciones', reuniones: 'Reuniones' }[g],
+    fetch: () => getJson(`/api/wiki?project=${encodeURIComponent(project)}&grupo=${g}`),
+  })),
+});
+
+export const openDocs =(project, first = 'bitacora') => openPanel({
   eyebrow: `Proyecto · ${project}`, first,
   tabs: [
     { id: 'bitacora', label: 'Bitácora', fetch: () => getJson(`/api/doc?project=${encodeURIComponent(project)}&doc=bitacora`) },

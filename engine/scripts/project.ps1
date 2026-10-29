@@ -1,6 +1,6 @@
 ﻿# Resuelve un proyecto de la factory: engine/projects.json (nombre → carpeta) y <carpeta>/factory.psd1
 function Get-Registry {
-    $f = Join-Path (Split-Path $PSScriptRoot) 'projects.json'
+    $f = if ($env:FACTORY_REGISTRY) { $env:FACTORY_REGISTRY } else { Join-Path (Split-Path $PSScriptRoot) 'projects.json' }
     if (Test-Path $f) { Get-Content $f -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
 }
 function Resolve-Project([string]$Name) {

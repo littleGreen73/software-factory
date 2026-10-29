@@ -7,6 +7,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkNew, createProject, loadRequired } from './newproject.js';
 import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -17,12 +18,21 @@ const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
-  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS],
+  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS],
 };
 const DOCS = {
   bitacora: ['03_Arquitectura_y_Codigo/BITACORA.md', 'Bitácora'],
   log: ['log.md', 'Registro de compilaciones del wiki'],
   status: ['00_STATUS_CLIENTE.md', 'Panel de estado (STATUS)'],
+};
+// Wiki de la bóveda de conocimiento (solo lectura): cada grupo es un fichero o una carpeta de vault/
+const WIKI = {
+  indice: { label: 'Índice', file: 'index.md' },
+  glosario: { label: 'Glosario', file: 'wiki/glosario.md' },
+  temas: { label: 'Temas', dir: 'wiki/temas' },
+  contexto: { label: 'Contexto', dir: 'wiki/contexto' },
+  lecciones: { label: 'Lecciones', dir: 'wiki/lecciones' },
+  reuniones: { label: 'Reuniones', dir: 'wiki/reuniones' },
 };
 const GUIDES = { uso: ['GUIA_DE_USO.md', 'Guía de uso'], configuracion: ['GUIA_CONFIGURACION.md', 'Guía de configuración'] };
 
@@ -46,6 +56,9 @@ export function createServer(opts = {}) {
   const token = opts.token ?? crypto.randomBytes(16).toString('hex');
   let listenPort = PORT;
 
+  const projectsRoot = opts.projectsRoot ?? path.join(path.dirname(root), 'factory-projects');
+  const engineDir = path.join(root, 'engine');
+  const projCtx = () => ({ registry: registry(), projectsRoot, engineDir, registryFile, required: loadRequired(engineDir) });
   const registry = () => { try { return JSON.parse(readAll(registryFile)); } catch { return {}; } };
   const homeOf = name => {
     const h = registry()[name];
@@ -78,8 +91,9 @@ export function createServer(opts = {}) {
       return { file: f, agent: m[7], hora: `${m[4]}:${m[5]}:${m[6]}`, salida: out, resultado: out.match(/^(SPEC|RESULTADO|VEREDICTO|RIESGO):.*$/gm) || [] };
     });
     const target = path.join(home, 'target');
+    let vaultReal = vault; try { vaultReal = fs.realpathSync.native(vault); } catch { /* aún no existe */ }
     return {
-      state, steps,
+      state, steps, vault: vaultReal,
       tests: ls(logs).filter(f => f.endsWith('-tests.log')),
       bloqueos: ls(path.join(vault, 'revisar')).filter(f => f.endsWith('-bloqueada.md')),
       pendientes: listMd(path.join(tasks, 'pending')),
@@ -320,12 +334,28 @@ export function createServer(opts = {}) {
           const home = homeOf(u.searchParams.get('project'));
           return json(res, 200, { titulo: d[1], markdown: readAll(path.join(home, 'vault', ...d[0].split('/'))).slice(0, 400000) });
         }
+        if (u.pathname === '/api/wiki') {
+          const g = WIKI[u.searchParams.get('grupo')];
+          if (!g) throw new HttpError(404, 'Grupo del wiki desconocido');
+          const vault = path.join(homeOf(u.searchParams.get('project')), 'vault');
+          if (g.file) return json(res, 200, { titulo: g.label, total: 1, markdown: readAll(path.join(vault, ...g.file.split('/'))).slice(0, 400000) });
+          const dir = path.join(vault, ...g.dir.split('/'));
+          const pages = listMd(dir).sort();
+          const md = pages.map(f => `## ${f.replace(/\.md$/, '')}\n\n${readAll(path.join(dir, f)).replace(/^#{1,2}\s/gm, '### ').trim()}`).join('\n\n---\n\n');
+          return json(res, 200, { titulo: `${g.label} (${pages.length})`, total: pages.length, markdown: md.slice(0, 400000) });
+        }
         if (u.pathname === '/api/guide') {
           const g = GUIDES[u.searchParams.get('doc')];
           if (!g) throw new HttpError(404, 'Guía desconocida');
           return json(res, 200, { titulo: g[1], markdown: readAll(path.join(guideDir, g[0])) });
         }
         throw new HttpError(404, 'No encontrado');
+      }
+      if (req.method === 'POST' && (u.pathname === '/api/projects/check' || u.pathname === '/api/projects/new')) {
+        checkWrite(req);
+        const body = await readBody(req, 16 * 1024);
+        if (u.pathname.endsWith('/check')) return json(res, 200, checkNew(body, projCtx()));
+        return json(res, 201, await createProject(body, projCtx()));
       }
       if (req.method === 'POST' && u.pathname === '/api/estado/parte') {
         checkWrite(req);
@@ -352,7 +382,7 @@ export function createServer(opts = {}) {
       }
       throw new HttpError(405, 'Método no permitido');
     } catch (e) {
-      json(res, e.status || 500, { error: e.status ? e.message : 'Error interno' });
+      json(res, e.status || 500, { error: e.status ? e.message : 'Error interno', ...(e.checks ? { comprobacion: e.checks } : {}) });
     }
   });
   const listen = (port = PORT) => new Promise(resolve => server.listen(port, '127.0.0.1', () => { listenPort = server.address().port; resolve(listenPort); }));

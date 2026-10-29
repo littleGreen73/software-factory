@@ -3,7 +3,8 @@ import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, wat
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
 import { getAssembly, hideTip } from './assembly.js';
 import { designHTML, designStates, designDetails, designNextIndex, bindDesign } from './design.js';
-import { openGuide, openDocs } from './guide.js';
+import { openGuide, openDocs, openWiki } from './guide.js';
+import { openNuevo } from './nuevo.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, timer = null;
@@ -124,7 +125,9 @@ function render() {
       : devHTML(d, s);
   const strip = estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
   const docBtn = (k, label) => `<button class="btn sec sm" type="button" data-doc="${k}">${label}</button>`;
-  const tools = tab === 'estado' ? docBtn('status', 'STATUS') + docBtn('bitacora', 'Bitácora') : docBtn('bitacora', 'Bitácora');
+  const obs = d.vault ? `<a class="btn sec sm" href="obsidian://open?path=${encodeURIComponent(d.vault)}" title="Abrir la bóveda de conocimiento en Obsidian">Obsidian</a>` : '';
+  const wikiBtn = `<button class="btn sec sm" type="button" data-wiki="indice" title="Leer el wiki de la bóveda de conocimiento">Wiki</button>`;
+  const tools = (tab === 'estado' ? docBtn('status', 'STATUS') + docBtn('bitacora', 'Bitácora') : docBtn('bitacora', 'Bitácora')) + wikiBtn + obs;
   det.innerHTML = `<div class="toolbar">${tabs}<div class="tools">${tools}</div></div>${strip}${body}`;
   const slot = $('asm-slot');
   if (!slot) return;
@@ -190,6 +193,8 @@ $('proj').addEventListener('change', e => {
 $('detail').addEventListener('click', e => {
   const dd = e.target.closest('[data-doc]');
   if (dd) { openDocs(sel, dd.dataset.doc); return; }
+  const wk = e.target.closest('[data-wiki]');
+  if (wk) { openWiki(sel, wk.dataset.wiki); return; }
   const t = e.target.closest('[data-tab]');
   if (!t || t.dataset.tab === tab) return;
   tab = t.dataset.tab; store.set('tab', tab); setHash(); hideTip(); render();
@@ -199,6 +204,7 @@ $('detail').addEventListener('click', e => {
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
 $('refresh').addEventListener('click', load);
 $('guide').addEventListener('click', () => openGuide('uso'));
+$('newproj').addEventListener('click', () => openNuevo(async nombre => { sel = nombre; store.set('proj', sel); tab = 'desarrollo'; setHash(); await load(); }));
 $('theme').addEventListener('click', cycleTheme);
 applyTheme(); watchTheme();
 load();
