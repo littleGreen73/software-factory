@@ -148,6 +148,36 @@ function Stop-Paused($s, $stage) {
     exit 0
 }
 
+# Fase C: en riesgo alto, empuja la rama y abre un PR EN BORRADOR para revisión humana. Solo si el proyecto lo activa (AutoPR).
+# Nunca hace force-push, nunca fusiona, nunca cierra issues. Si algo falla, la tarea no falla: queda 'pr-pendiente' con el motivo.
+function New-FactoryPR($s, $risk) {
+    $ErrorActionPreference = 'Continue'   # el stderr de git/gh no debe abortar
+    if (-not (Get-Cfg 'AutoPR' $false)) { return @{ created = $false; note = 'AutoPR desactivado en factory.psd1' } }
+    $remote = Get-Cfg 'PrRemote' 'origin'
+    $remoteUrl = git -C $Target remote get-url $remote 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $remoteUrl) { return @{ created = $false; note = "El repo no tiene el remoto '$remote'" } }
+    $branch = "factory/$($s.id)"
+    $push = git -C $Target push -u $remote $branch 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { return @{ created = $false; note = "No se pudo empujar la rama: $($push.Trim())" } }
+    $taskTxt = if ($s.task -and (Test-Path $s.task)) { Get-Content $s.task -Raw -Encoding UTF8 } else { '' }
+    $titulo = if ($taskTxt -match '(?m)^titulo:\s*"?(.+?)"?\s*$') { ($Matches[1] -replace '[\r\n]+', ' ').Trim() } else { $s.id }
+    $reasons = @()
+    if ($s.declaredRisk -eq 'alto') { $reasons += 'la tarea se declaró de riesgo alto' }
+    if ($s.reviewRisk -eq 'alto') { $reasons += 'el reviewer la clasificó de riesgo alto' }
+    if ($s.guardFiles) { $reasons += "toca rutas protegidas: $($s.guardFiles)" }
+    $body = "Generado por la Software Factory (tarea $($s.id)). **Requiere revisión humana antes de fusionar.**`n`n" +
+            "- Motivo del riesgo alto: $($reasons -join '; ')`n- Vueltas builder/reviewer: $($s.round)`n- Tests: en verde antes de abrir este PR`n"
+    if ($taskTxt -match '(?m)^issue:\s*(https://github\.com/\S+)') { $body += "- Relacionado con: $($Matches[1])`n" }
+    $gh = if ($env:FACTORY_GH_BIN) { $env:FACTORY_GH_BIN } else { 'gh' }   # FACTORY_GH_BIN: solo para tests del motor
+    $args = @('pr', 'create', '--base', $Cfg.BaseBranch, '--head', $branch, '--title', "factory $($s.id): $titulo", '--body', $body)
+    if (Get-Cfg 'PrDraft' $true) { $args += '--draft' }
+    Push-Location $Target
+    try { $out = & $gh @args 2>&1 | Out-String; $code = $LASTEXITCODE } finally { Pop-Location }
+    if ($code -ne 0) { return @{ created = $false; note = "La rama se empujó, pero gh pr create falló: $($out.Trim())" } }
+    $url = ($out -split "`r?`n" | Where-Object { $_ -match '^https://\S+' } | Select-Object -Last 1)
+    return @{ created = $true; url = $url }
+}
+
 $s = Get-State
 switch ($Stage) {
   'status' {
@@ -248,18 +278,22 @@ switch ($Stage) {
     $risk = if ($s.declaredRisk -eq 'alto' -or $s.reviewRisk -eq 'alto' -or $s.guardRisk -eq 'alto') { 'alto' } else { 'bajo' }
     $date = Get-Date -Format 'yyyy-MM-dd'
     $resultado = 'merge'
+    $pr = $null
     if ($risk -eq 'bajo') {
       git -C $Target merge --no-ff "factory/$($s.id)" -m "factory: $($s.id)" | Out-Null
       git -C $Target worktree remove $s.worktree --force
     } else {
-      $resultado = 'pr-pendiente'   # rama factory/<id> queda para revisión humana (gh pr create al tener remoto)
+      $resultado = 'pr-pendiente'   # la rama factory/<id> queda para revisión humana
+      $pr = New-FactoryPR $s $risk
+      if ($pr.created) { $resultado = 'pr-creado'; git -C $Target worktree remove $s.worktree --force 2>&1 | Out-Null }
     }
     Move-Item $s.task (Join-Path $Vault '03_Arquitectura_y_Codigo\tasks\done') -Force
-    $entry = "`n#### [$date] - $($s.id)`n- Spec: [[$([IO.Path]::GetFileNameWithoutExtension($s.spec))]] · Rama: factory/$($s.id) · Revisión: OK en $($s.round) vuelta(s) · Riesgo: $risk → $resultado$(if ($s.guardFiles) { ' · rutas protegidas: ' + $s.guardFiles })`n"
+    $prInfo = if ($pr -and $pr.created) { " · PR: $($pr.url)" } elseif ($pr) { " · sin PR: $($pr.note)" } else { '' }
+    $entry = "`n#### [$date] - $($s.id)`n- Spec: [[$([IO.Path]::GetFileNameWithoutExtension($s.spec))]] · Rama: factory/$($s.id) · Revisión: OK en $($s.round) vuelta(s) · Riesgo: $risk → $resultado$(if ($s.guardFiles) { ' · rutas protegidas: ' + $s.guardFiles })$prInfo`n"
     Add-Content (Join-Path $Vault '03_Arquitectura_y_Codigo\BITACORA.md') $entry -Encoding utf8
-    Add-Content (Join-Path $Vault 'log.md') "- $date · factory $($s.id) · $resultado" -Encoding utf8
+    Add-Content (Join-Path $Vault 'log.md') "- $date · factory $($s.id) · $resultado$prInfo" -Encoding utf8
     Remove-Item $StateFile -ErrorAction SilentlyContinue
-    Out-Json @{ done = $true; risk = $risk; result = $resultado }
+    Out-Json @{ done = $true; risk = $risk; result = $resultado; prUrl = $(if ($pr -and $pr.created) { $pr.url } else { $null }); prNote = $(if ($pr -and -not $pr.created) { $pr.note } else { $null }) }
   }
   'context' { Write-Output (Get-ContextPack) }
 }

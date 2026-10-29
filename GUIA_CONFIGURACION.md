@@ -91,9 +91,10 @@ powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1    # procesa
 - Todo texto de tareas, specs e issues se trata como dato, no como instrucciones.
 
 ## 9. GitHub y la factory
-- Hoy **no hay remoto** configurado: sin él no hay PR automático **[pendiente, fase C]**.
 - Crear repos, remotos, ramas, PRs y releases se hace en la sesión «Conexión con GitHub»; aquí solo se implementa el motor.
-- Cuando exista el remoto del motor (`factory-piloto`) y los de cada proyecto, la fase C añadirá `gh pr create` para el riesgo alto.
+- **PR automático (fase C):** en `factory.psd1` del proyecto pon `AutoPR = $true` (y, si hace falta, `PrRemote`, `PrDraft`). Requisitos: el repo `target\` tiene el remoto configurado y `gh` tiene sesión iniciada.
+- Qué hace: solo en **riesgo alto**, empuja `factory/<id>` y abre un PR **en borrador**. Nunca fusiona, nunca hace force-push, nunca cierra issues. Si falla algo, la tarea no se pierde: queda `pr-pendiente` con el motivo en la bitácora.
+- Por defecto está desactivado (`AutoPR = $false`). Sin probar aún contra GitHub real.
 
 ## 10. Modo automático de Claude Code (no es parte de la factory)
 - Afecta a **mis acciones en una sesión de Claude Code**, no a los agentes de la factory (esos ya van acotados por el motor).
@@ -116,6 +117,6 @@ powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1    # procesa
 | El proyecto «no está registrado» | Falta en `engine\projects.json` | Usa `new-project.ps1` o pasa la ruta de la carpeta |
 
 ## 13. Estado conocido (2026-10-29)
-- Los tres tests del motor (`engine	ests\`: guardia, contrato y resiliencia) pasan. Lánzalos de uno en uno: tardan entre 1 y 2 minutos cada uno.
-- Fases A (consistencia) y B (recuperación de fallos) hechas. Pendiente verificar la pausa por cuota con un caso real.
+- Los cuatro tests del motor (`engine	ests\`: guardia, contrato, resiliencia y PR) pasan. Lánzalos de uno en uno: tardan entre 1 y 2 minutos cada uno.
+- Fases A (consistencia), B (recuperación de fallos) y C (PR automático) hechas. Pendiente verificar la pausa por cuota con un caso real.
 - Resto de pendientes: ver `PENDIENTES.md`.

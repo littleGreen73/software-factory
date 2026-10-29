@@ -7,13 +7,21 @@
 |---|---|---|
 | ✅ **A · Consistencia de agentes** (hecha 2026-10-29) | Fijar modelo por agente; aislar entorno; `CONVENCIONES.md` + paquete de contexto; contrato de salida con un reintento | Que la factory trabaje siempre igual; poco esfuerzo |
 | ✅ **B · Recuperación de fallos** (hecha 2026-10-29) | `-Resume`, tiempo máximo por agente, detección de cuota agotada, estado «pausada» en el dashboard | El ciclo ya funciona; el mayor riesgo es que se corte a medias |
-| **C · PR automático (riesgo alto)** | Remoto GitHub + `gh pr create` | Cierra el filtro de riesgo; depende de crear el remoto |
+| ✅ **C · PR automático (riesgo alto)** (hecha 2026-10-29, sin probar contra GitHub real) | Remoto GitHub + `gh pr create` | Cierra el filtro de riesgo; depende de crear el remoto |
 | **D · Prompts versionados y regresión** | Prompts base en el motor con versión; registrar versión y modelo en logs/bitácora; `T-001`/`T-002` como tareas de referencia; más tests del motor | Cambiar prompts o modelo sin miedo |
 | **E · Guía de uso** | README + guía de usuario | Con el flujo ya estable |
 | **F · Memoria controlada** | Fase de lecciones → `wiki/lecciones/` como propuesta; las promueve la persona | Aprender sin que los agentes se desvíen |
 | **G · Coste y cuota** | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
+
+## Hecho: Fase C · PR automático (2026-10-29)
+- En riesgo alto, si el proyecto pone `AutoPR = $true` en `factory.psd1`: empuja `factory/<id>` al remoto (`PrRemote`, por defecto `origin`; nunca force) y abre un PR **en borrador** con `gh pr create` (`PrDraft`). Nunca fusiona ni cierra issues.
+- Por defecto `AutoPR = $false`: igual que antes (rama conservada, `pr-pendiente`).
+- Si no hay remoto o `gh` falla, la tarea no falla: queda `pr-pendiente` con el motivo en la bitácora; la rama se conserva.
+- El cuerpo del PR es mínimo (id, motivo del riesgo, vueltas, aviso de revisión humana); no incluye el contenido de la bóveda.
+- `engine/tests/pr.tests.ps1` (5 casos, remoto git local y gh falso): en verde.
+- **Sin probar contra GitHub real**: falta crear el remoto (sesión «Conexión con GitHub»), activar `AutoPR` y lanzar una tarea de riesgo alto.
 
 ## Hecho: Fase B · Recuperación de fallos (2026-10-29)
 - Máquina de estados: cada etapa guarda `nextStage` y `status` en `state.json`; `run.ps1` reanuda solo donde se quedó (código de salida 2 si queda pausada).

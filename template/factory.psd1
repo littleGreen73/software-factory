@@ -7,4 +7,7 @@
     MaxContextChars = 12000   # tope del paquete de contexto (convenciones, principios, glosario, DEC)
     AgentTimeoutSec = 900     # tiempo máximo por agente; al pasarse se mata y la tarea queda interrumpida
     GateTimeoutSec  = 300     # tiempo máximo del comando de tests
+    AutoPR          = $false   # true: en riesgo alto empuja la rama y abre un PR en BORRADOR (necesita remoto y gh); nunca fusiona
+    PrDraft         = $true    # abrir el PR en borrador
+    PrRemote        = 'origin' # remoto al que se empuja
 }
