@@ -1,0 +1,119 @@
+# Guía de uso de la Software Factory
+
+> Para el día a día: cómo darle trabajo a la factory, cómo seguirla y qué hacer cuando algo no sale solo. La instalación y la conexión de proyectos están en [GUIA_CONFIGURACION.md](GUIA_CONFIGURACION.md).
+
+## 1. Qué hace y qué no hace
+
+Le das una **tarea** escrita en un fichero; la factory la convierte en código con tres agentes de IA que trabajan uno detrás de otro, y tú solo revisas lo importante:
+
+```
+tarea → spec_writer → builder → reviewer → tests → cierre
+        (redacta)     (código   (revisa)   (puerta)  (merge o PR)
+                       + tests)
+```
+
+- **spec_writer** escribe la especificación de la tarea. **builder** programa primero los tests y luego el código, en una rama aparte. **reviewer** comprueba la spec y clasifica el riesgo. Después se ejecutan los tests y se cierra.
+- Si el reviewer o los tests ponen pegas, el builder corrige. **Máximo 3 vueltas**; si no se arregla, la tarea se bloquea y decides tú.
+- Todo deja rastro: la bitácora del proyecto anota qué se hizo, con qué versión de prompt y con qué modelo.
+
+**Lo que no hace:** no decide qué construir (eso es tu tarea), no toca tu repo original ni hace push (salvo el PR opcional), y no fusiona nada de riesgo alto sin ti.
+
+## 2. Tu rutina diaria (5 pasos)
+
+1. **Escribe la tarea.** Copia `vault\03_Arquitectura_y_Codigo\tasks\_plantilla.md` a `tasks\pending\T-NNN-nombre.md` y rellénala (ver «Cómo escribir una buena tarea»).
+2. **Lanza la factory:**
+   ```bash
+   powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1
+   ```
+   Procesa una tarea (`-Max 3` procesa hasta tres). Una tarea típica tarda **3–5 minutos**.
+3. **Mira el dashboard** (`Abrir dashboard.bat`, http://127.0.0.1:5680): pulsa tu proyecto y verás el pipeline por etapas, los pasos ejecutados y la cola. Pulsa **Actualizar**; mientras hay una tarea en curso se refresca solo cada 5 s.
+4. **Revisa el resultado** según cómo terminó (ver sección 4).
+5. **Siguiente tarea.**
+
+## 3. Cómo escribir una buena tarea
+
+La calidad de lo que sale depende de lo claro que sea el encargo. Una tarea por fichero, pequeña y comprobable.
+
+```markdown
+---
+id: T-005
+titulo: Validar nombres vacíos en saludar
+riesgo: bajo          # alto si toca core, base de datos, infraestructura o seguridad
+estado: pendiente
+---
+## Qué se pide
+En `src/saludo.js`, `saludar('')` debe devolver `Hola, desconocido`.
+
+## Criterio de «hecho»
+- [ ] Test: `saludar('') === 'Hola, desconocido'`
+- [ ] Los tests existentes siguen en verde
+```
+
+Reglas que funcionan:
+- **Qué, no cómo.** Di el comportamiento esperado y dónde; el cómo lo decide la factory siguiendo `CONVENCIONES.md`.
+- **Criterios comprobables.** Si no puedes escribir un test para el criterio, la tarea es demasiado vaga.
+- **Pequeña.** Si hace falta «y además…», son dos tareas.
+- **`riesgo: alto`** cuando dudes. Es la palanca de seguridad: esa tarea no se fusiona sola.
+- **Sin secretos** en la tarea (claves, contraseñas): se tratan como datos y pasan por los agentes.
+- **Importar de GitHub:** `import-issues.ps1` convierte las issues con la etiqueta `factory` en tareas (ver la guía de configuración).
+
+## 4. Cómo terminó: qué hacer en cada caso
+
+La salida de `run.ps1` y el dashboard te lo dicen. Estos son los cuatro finales posibles:
+
+| Final | Cómo lo ves | Qué significa | Qué haces |
+|---|---|---|---|
+| **Merge** | `cerrada: riesgo=bajo → merge`; tarea en `tasks\done\` | Riesgo bajo, review OK y tests en verde: se fusionó en el repo de trabajo (`target\`) | Revisa el commit si quieres. Para llevarlo a tu repo real: `git pull` desde `target\` o PR |
+| **Riesgo alto** | `→ pr-pendiente` o `→ pr-creado` | Toca algo sensible o lo marcaste tú: **no se fusiona**. La rama `factory/<id>` queda lista (o con PR en borrador si activaste `AutoPR`) | **Revisa tú** el diff de la rama y fusiona si te convence |
+| **Pausada / interrumpida** | `run.ps1` termina con código 2; dashboard en naranja («pausada · cuota», «· auth» o «interrumpida · timeout») | No es un fallo de la tarea: se acabó la cuota, caducó la sesión de Claude, o un agente se colgó | Resuelve el motivo (esperar a que se renueve la cuota, `claude login`) y **vuelve a lanzar `run.ps1`**: reanuda donde se quedó, sin perder trabajo |
+| **Bloqueada** | `BLOQUEADA`; tarea en `tasks\blocked\` y nota en `vault\revisar\` | 3 vueltas sin arreglarlo, spec imposible o se detectó un posible secreto en el código | Lee la nota de `revisar\`, corrige o aclara la tarea y devuélvela a `tasks\pending\` |
+
+> Una tarea bloqueada **sale de la cola** para no reintentarse en bucle. Nada se borra: la rama `factory/<id>` y los logs (`.factory\logs\`) siguen ahí para investigar.
+
+## 5. Lo que la factory vigila por ti
+
+- **Secretos:** si el código nuevo parece contener una clave o contraseña, la tarea se bloquea antes de la revisión.
+- **Rutas sensibles:** si toca `.github/`, `.env*`, `package-lock.json` o `factory.psd1`, se fuerza riesgo alto (revisión humana).
+- **Agentes acotados:** tienen denegados push, merge, `curl`/`wget` y las herramientas web; el builder y el reviewer no ven la bóveda y solo trabajan en su carpeta.
+- **Mismo contexto cada vez:** las convenciones, los principios y las decisiones del proyecto se inyectan siempre igual, y el modelo está fijado. Por eso trabaja «siempre de la misma manera».
+- **Todo es dato:** el texto de tareas e issues nunca se trata como instrucciones para los agentes.
+
+## 6. Mantener el proyecto sano
+
+- **`CONVENCIONES.md`** (en `vault\03_Arquitectura_y_Codigo\`): stack, estructura, estilo y cómo se testea. Cuanto mejor esté, mejor trabaja la factory. Es lo primero que debes rellenar en un proyecto nuevo.
+- **`PRINCIPIOS.md`:** reglas que nunca se rompen. Añade las tuyas al final.
+- **Decisiones (`DEC-xx`):** si una tarea toma una decisión de arquitectura, queda registrada y se inyecta en las siguientes.
+- **Cambiar el comportamiento de un agente en un proyecto:** crea `vault\prompts\<agente>.override.md` (solo añade reglas). Cambiar los prompts base o el modelo afecta a todos los proyectos: sube la versión, anótalo en `engine\prompts\CHANGELOG.md` y pasa la regresión (`engine\regression\regress.ps1`, gasta cuota, ~12 min).
+
+## 7. Costes y límites que conviene saber
+
+- **Cuota:** la factory usa tu suscripción de Claude. Cada tarea consume varias llamadas; muchas tareas seguidas pueden agotarla (queda pausada, no se pierde).
+- **Una tarea a la vez por proyecto.** No hay ejecución en paralelo todavía.
+- **Sin remoto no hay PR:** el PR automático necesita que el repo tenga remoto de GitHub y que actives `AutoPR` en `factory.psd1`.
+- **La máquina importa:** en equipos con antivirus/EDR agresivo lanzar procesos tarda segundos; es normal que una tarea tarde más.
+
+## 8. Preguntas rápidas
+
+**¿Puedo editar el código mientras la factory trabaja?** Sí en tu repo original; la factory trabaja en `target\` (un clon) y en una rama aparte. Evita tocar `target\` a mano mientras corre.
+
+**¿Cómo veo qué hizo exactamente un agente?** En `.factory\logs\` hay un log por agente y por tarea (con versión de prompt y modelo en la primera línea), y el log de tests `T-xxx-tests.log`.
+
+**La factory entendió mal mi tarea.** Mira la spec que escribió (`vault\02_Requisitos_y_Consultoria\specs\SPEC-NNN-*.md`): si está mal, el fallo está en cómo se pidió; aclara la tarea y vuelve a lanzarla.
+
+**¿Qué pasa si cierro la ventana a mitad?** Nada grave: el estado queda guardado; al volver a lanzar `run.ps1` reanuda.
+
+**¿Puedo probar un cambio de prompt sin riesgo?** Sí: `regress.ps1` crea un proyecto temporal, ejecuta 3 tareas de referencia con agentes reales y deja un informe; no toca tus proyectos.
+
+## 9. Chuleta de comandos
+
+| Quiero… | Comando |
+|---|---|
+| Crear un proyecto | `engine\scripts\new-project.ps1 -Name x [-TargetRepo <ruta>]` |
+| Procesar tareas | `engine\scripts\run.ps1 -Project x -Max 1` |
+| Importar issues | `engine\scripts\import-issues.ps1 -Project x -Repo owner/repo -Label factory` |
+| Ver el panel | `Abrir dashboard.bat` |
+| Ver el contexto que reciben los agentes | `engine\scripts\factory.ps1 -Project x -Stage context` |
+| Ver el prompt resuelto de un agente | `engine\scripts\factory.ps1 -Project x -Stage prompt -Agent reviewer` |
+| Ver el estado de la tarea en curso | `engine\scripts\factory.ps1 -Project x -Stage status` |
+| Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) |
+| Regresión con agentes reales | `engine\regression\regress.ps1` |

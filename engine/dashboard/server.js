@@ -46,6 +46,7 @@ function status(name) {
     bloqueos: (() => { try { return fs.readdirSync(path.join(vault, 'revisar')).filter(f => f.endsWith('-bloqueada.md')); } catch { return []; } })(),
     pendientes: listMd(path.join(tasks, 'pending')),
     hechas: listMd(path.join(tasks, 'done')),
+    bloqueadas: listMd(path.join(tasks, 'blocked')),
     ramas: git(target, 'branch', '--list', 'factory/*').split('\n').filter(Boolean),
     commits: git(target, 'log', '--all', '--oneline', '-n', '8').split('\n').filter(Boolean),
     bitacora: readText(path.join(vault, '03_Arquitectura_y_Codigo', 'BITACORA.md'), 1500),

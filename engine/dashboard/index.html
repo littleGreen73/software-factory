@@ -77,13 +77,17 @@ function summary(d) {
   const total = hechas + pend + (run ? 1 : 0);
   const pct = total ? hechas / total * 100 : 0;
   const bloq = d.bloqueos.length;
-  const estado = bloq ? ['bloqueada', 'warn'] : run ? ['en curso', 'wip'] : pend ? ['en cola', ''] : ['al día', 'ok'];
-  return { run, hechas, pend, pct, bloq, estado, cls: bloq ? 'ring-warn' : run ? 'ring-wip' : pct === 100 ? 'ring-ok' : 'ring-wip' };
+  const paused = run && ['pausada', 'interrumpida'].includes(d.state.status);
+  const motivo = paused ? d.state.status + (d.state.pauseReason ? ' · ' + d.state.pauseReason : '') : '';
+  const estado = paused ? [motivo, 'warn'] : bloq ? ['bloqueada', 'warn'] : run ? ['en curso', 'wip'] : pend ? ['en cola', ''] : ['al día', 'ok'];
+  return { run, paused, motivo, hechas, pend, pct, bloq, estado, cls: paused || bloq ? 'ring-warn' : run ? 'ring-wip' : pct === 100 ? 'ring-ok' : 'ring-wip' };
 }
+const STAGE_AGENT = { spec: 'spec_writer', build: 'builder', review: 'reviewer', gate: 'tests', finish: 'cierre', block: 'cierre' };
 function stage(d, s) {
   const by = {}; d.steps.forEach(x => (by[x.agent] = (by[x.agent] || 0) + 1));
   const run = !!d.state; let cur = null;
-  if (run) cur = !d.state.spec ? 'spec_writer' : (by.builder || 0) > (by.reviewer || 0) ? 'reviewer' : 'builder';
+  const paused = run && ['pausada', 'interrumpida'].includes(d.state.status);
+  if (run) cur = STAGE_AGENT[d.state.nextStage] || (!d.state.spec ? 'spec_writer' : (by.builder || 0) > (by.reviewer || 0) ? 'reviewer' : 'builder');
   const rows = [
     ['spec_writer', 'Spec', 'Redacta la especificación', by.spec_writer || 0],
     ['builder', 'Build', 'Implementa con TDD en una rama', by.builder || 0],
@@ -94,8 +98,8 @@ function stage(d, s) {
   return rows.map(([k, n, desc, count]) => {
     const bad = d.steps.some(x => x.agent === k && x.resultado.some(r => /FALLOS|BLOQUEAD/.test(r)));
     const doneAll = !run && d.hechas.length && count;
-    const state = k === cur ? ['En curso', 'wip', 'wip'] : bad ? ['Fallos', 'bad', 'bad'] : count || doneAll ? ['Hecho', 'ok', 'ok'] : ['Pendiente', '', ''];
-    return '<div class="card"><div class="phase">' + ring(state[1] === 'ok' ? 100 : state[1] === 'wip' ? 50 : 0, 64, 'ring-' + (state[1] || 'wait')) +
+    const state = k === cur ? (paused ? ['Pausada', 'warn', 'warn'] : ['En curso', 'wip', 'wip']) : bad ? ['Fallos', 'bad', 'bad'] : count || doneAll ? ['Hecho', 'ok', 'ok'] : ['Pendiente', '', ''];
+    return '<div class="card"><div class="phase">' + ring(state[1] === 'ok' ? 100 : (state[1] === 'wip' || state[1] === 'warn') ? 50 : 0, 64, 'ring-' + (state[1] || 'wait')) +
       '<div class="main"><div class="h3">' + n + '</div><div class="muted small">' + desc + '</div><div class="chips">' + chip(state[0], state[1]) + (count ? chip(count + '×') : '') + '</div></div></div></div>';
   }).join('');
 }
@@ -104,7 +108,7 @@ function render() {
     const d = data[n]; if (!d || d.error) return '';
     const s = summary(d);
     return '<a class="card project ' + (n === sel ? 'sel' : '') + '" data-n="' + E(n) + '"><div class="project-top">' + ring(s.pct, 48, s.cls) +
-      '<div class="main"><div class="h3">' + E(n) + '</div><div class="muted small">' + (s.run ? 'Tarea ' + E(d.state.id) + ' en curso' : 'Sin tarea en curso') + '</div></div></div>' +
+      '<div class="main"><div class="h3">' + E(n) + '</div><div class="muted small">' + (s.run ? 'Tarea ' + E(d.state.id) + (s.paused ? ' · ' + E(s.motivo) : ' en curso') : 'Sin tarea en curso') + '</div></div></div>' +
       '<div class="chips">' + chip(s.estado[0], s.estado[1]) + chip(s.hechas + ' hechas') + chip(s.pend + ' pendientes') + '</div></a>';
   }).join('');
   $('projects').innerHTML = cards;
@@ -119,7 +123,7 @@ function render() {
   const s = summary(d);
   const tags = a => a.map(x => chip(x.replace(/\.md$/, ''))).join('') || '<span class="muted small">—</span>';
   det.innerHTML =
-    '<div class="section-head"><div class="eyebrow">Proyecto</div><div class="h1">' + E(sel) + '</div><div class="muted">' + (s.run ? 'Tarea ' + E(d.state.id) + ' · riesgo declarado ' + E(d.state.declaredRisk) : 'Sin tarea en curso') + '</div></div>' +
+    '<div class="section-head"><div class="eyebrow">Proyecto</div><div class="h1">' + E(sel) + '</div><div class="muted">' + (s.run ? 'Tarea ' + E(d.state.id) + ' · riesgo declarado ' + E(d.state.declaredRisk) + (s.paused ? ' · ' + E(s.motivo) + ': resuelve el motivo y relanza run.ps1' : '') : 'Sin tarea en curso') + '</div></div>' +
     '<div class="grid kpi-row">' +
       '<div class="card"><div class="label">Tareas hechas</div><div class="kpi">' + s.hechas + '</div></div>' +
       '<div class="card"><div class="label">En cola</div><div class="kpi">' + s.pend + '</div></div>' +
@@ -131,7 +135,7 @@ function render() {
       '<div class="card"><div class="label">Pasos ejecutados · ' + d.steps.length + '</div><ul class="list">' + (d.steps.slice().reverse().map(x =>
         '<li><span class="dot ' + (x.resultado.some(r => /FALLOS|BLOQUEAD/.test(r)) ? 'bad' : 'ok') + '"></span><div class="main"><details><summary><b>' + E(x.agent) + '</b> <span class="muted small">' + x.hora + '</span>' +
         '<div class="chips" style="margin-top:4px">' + x.resultado.map(r => chip(r.length > 60 ? r.slice(0, 60) + '…' : r, /FALLOS|BLOQUEAD/.test(r) ? 'bad' : '')).join('') + '</div></summary><pre>' + E(x.salida) + '</pre></details></div></li>').join('') || '<li><div class="muted small">Aún no hay pasos.</div></li>') + '</ul></div>' +
-      '<div class="card"><div class="label">Cola</div><div class="small muted">Pendientes</div>' + tags(d.pendientes) + '<div class="small muted" style="margin-top:10px">Hechas</div>' + tags(d.hechas) + '</div>' +
+      '<div class="card"><div class="label">Cola</div><div class="small muted">Pendientes</div>' + tags(d.pendientes) + '<div class="small muted" style="margin-top:10px">Hechas</div>' + tags(d.hechas) + ((d.bloqueadas || []).length ? '<div class="small muted" style="margin-top:10px">Bloqueadas (revisar a mano)</div>' + tags(d.bloqueadas) : '') + '</div>' +
       '<div class="card"><div class="label">Ramas y commits (target)</div>' + (d.ramas.map(r => chip(r.trim(), 'wip')).join('') || '') + '<pre>' + E(d.commits.join('\n') || 'Sin commits') + '</pre></div>' +
       '<div class="card"><div class="label">Bitácora</div><pre>' + E(d.bitacora + '\n' + d.log) + '</pre></div></div>';
 }

@@ -9,11 +9,19 @@
 | ✅ **B · Recuperación de fallos** (hecha 2026-10-29) | `-Resume`, tiempo máximo por agente, detección de cuota agotada, estado «pausada» en el dashboard | El ciclo ya funciona; el mayor riesgo es que se corte a medias |
 | ✅ **C · PR automático (riesgo alto)** (hecha 2026-10-29, sin probar contra GitHub real) | Remoto GitHub + `gh pr create` | Cierra el filtro de riesgo; depende de crear el remoto |
 | ✅ **D · Prompts versionados y regresión** (hecha 2026-10-29) | Prompts base en el motor con versión; registrar versión y modelo en logs/bitácora; `T-001`/`T-002` como tareas de referencia; más tests del motor | Cambiar prompts o modelo sin miedo |
-| **E · Guía de uso** | README + guía de usuario | Con el flujo ya estable |
+| ✅ **E · Guía de uso** (hecha 2026-10-29) | README + guía de usuario | Con el flujo ya estable |
 | **F · Memoria controlada** | Fase de lecciones → `wiki/lecciones/` como propuesta; las promueve la persona | Aprender sin que los agentes se desvíen |
 | **G · Coste y cuota** | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
+
+## Hecho: Fase E · Guía de uso (2026-10-29)
+- `README.md` reescrito (estaba desactualizado y con rutas corruptas): empezar en 5 minutos, mapa de documentos y reglas de la casa.
+- `GUIA_DE_USO.md`: rutina diaria, cómo escribir una buena tarea, qué hacer según cómo termine (merge, riesgo alto, pausada, bloqueada), qué vigila la factory, costes y límites, preguntas rápidas y chuleta de comandos.
+- `template/vault/03_Arquitectura_y_Codigo/tasks/LEEME.md`: cómo crear tareas dentro de la cola (también copiado a `demo`).
+- Dashboard: ahora muestra el estado **pausada/interrumpida** con su motivo, la etapa pausada en naranja y las tareas **bloqueadas** (cierra un hueco de la fase B que había quedado sin hacer).
+- Verificado en el navegador con un estado simulado (retirado después).
+- `GUIA_DE_USO.md` es técnica-operativa; no hay manual de cliente final (la plantilla `GUIA_DE_USO_CLIENTE.md` de la bóveda sigue siendo la de entregables de cada proyecto).
 
 ## Hecho: Fase D · Prompts versionados y regresión (2026-10-29)
 - Prompts base de los agentes en `engine/prompts/` con `<!-- prompt-version: X.Y.Z -->` y `CHANGELOG.md`; igual para todos los proyectos. Cada proyecto solo puede **añadir** ajustes con `vault/prompts/<agente>.override.md` (nunca quitar reglas). Plantilla de bóveda sin copias de prompts de agentes; en `demo` se archivaron en `vault/archivo/prompts-agentes-v0/`.
@@ -32,6 +40,7 @@
 - **Sin probar contra GitHub real**: falta crear el remoto (sesión «Conexión con GitHub»), activar `AutoPR` y lanzar una tarea de riesgo alto.
 
 ## Hecho: Fase B · Recuperación de fallos (2026-10-29)
+- (El estado pausada/interrumpida en el dashboard se completó en la fase E.)
 - Máquina de estados: cada etapa guarda `nextStage` y `status` en `state.json`; `run.ps1` reanuda solo donde se quedó (código de salida 2 si queda pausada).
 - Tiempo máximo por agente (`AgentTimeoutSec`) y por los tests (`GateTimeoutSec`); al pasarse se mata todo el árbol de procesos (`Stop-Tree`) y la tarea queda `interrumpida`.
 - Cuota agotada o sesión caducada: se detectan por patrón (`QuotaPatterns`, `AuthPatterns`) y la tarea queda `pausada` sin gastar vueltas; el reintento de formato no se usa en estos casos.

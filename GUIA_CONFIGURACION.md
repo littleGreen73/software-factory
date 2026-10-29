@@ -120,10 +120,14 @@ powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1    # procesa
 1. Los prompts base están en `engine\prompts\` (uno por agente) con su versión en la primera línea. Edítalos ahí, **sube la versión** y anótalo en `engine\prompts\CHANGELOG.md`.
 2. Para matizar un agente solo en un proyecto: `vault\prompts\<agente>.override.md` (solo añade reglas; no puede quitar las del motor).
 3. Ver el prompt resuelto: `factory.ps1 -Project <p> -Stage prompt -Agent reviewer`.
-4. Valida con la regresión (gasta cuota, ~12 min): `powershell -File engineegressionegress.ps1`. Deja un informe en `engineegressioneports\` con versiones y modelos usados.
+4. Valida con la regresión (gasta cuota, ~12 min): `powershell -File engine
+egression
+egress.ps1`. Deja un informe en `engine
+egression
+eports\` con versiones y modelos usados.
 5. Cada tarea real anota en la bitácora qué versión de prompt y qué modelo usó cada agente.
 
 ## 13. Estado conocido (2026-10-29)
 - Los cinco tests del motor (`engine	ests\`: guardia, contrato, resiliencia, PR y núcleo) pasan. Lánzalos de uno en uno: tardan entre 1 y 2 minutos cada uno.
-- Fases A (consistencia), B (recuperación de fallos), C (PR automático) y D (prompts versionados y regresión) hechas. Pendiente verificar la pausa por cuota con un caso real.
+- Fases A (consistencia), B (recuperación de fallos), C (PR automático) D (prompts versionados y regresión) y E (guías) hechas. Para el día a día, ver `GUIA_DE_USO.md`. Pendiente verificar la pausa por cuota con un caso real.
 - Resto de pendientes: ver `PENDIENTES.md`.

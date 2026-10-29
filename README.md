@@ -1,22 +1,45 @@
 # factory-piloto · Software Factory local
 
-Pipeline repetible y auditable: **tarea → spec → build (TDD) → review → tests → merge/PR**.
-Sin n8n por ahora: `engine/scripts/run.ps1` orquesta el bucle y ejecuta los agentes con **`claude -p`** (login OAuth). `engine/workflows/factory.json` queda listo para n8n cuando se pueda instalar.
+Convierte tareas escritas en un fichero en código revisado y probado: **tarea → spec → build (TDD) → review → tests → merge/PR**, con tres agentes de IA (Claude vía `claude -p`, login OAuth), trazabilidad completa y revisión humana para lo arriesgado.
 
-- `engine/` · motor **compartido** por todos los proyectos: `scripts/` (`factory.ps1` por etapas, `run.ps1` bucle completo, `new-project.ps1`), `dashboard/` (estilo Apple, botón Actualizar) y `projects.json` (registro nombre → carpeta, no se versiona).
-- `template/` · plantilla: `vault/` (bóveda sin datos de ningún proyecto) y `factory.psd1` (comando de tests, vueltas máx., rama base).
-- Cada proyecto vive **fuera** de este repo, en `..actory-projects\<nombre>\`: `vault/` (su brain, bajo su NDA), `target/` (su repo de código), `work/` (worktrees), `.factory/` (estado y logs) y `factory.psd1`.
+## Empezar en 5 minutos
 
-## Puesta en marcha
+```bash
+claude login                                                   # una vez
+powershell -File engine\scripts\new-project.ps1 -Name mi-proyecto
+# rellena factory-projects\mi-proyecto\vault\03_Arquitectura_y_Codigo\CONVENCIONES.md
+# deja una tarea en ...\vault\03_Arquitectura_y_Codigo\tasks\pending\  (ver tasks\LEEME.md)
+powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1
 ```
-claude login                                                    # una vez, OAuth
-engine\scripts
-ew-project.ps1 -Name mi-proyecto [-TargetRepo <ruta o url>] [-TestCmd "npm test"]
-powershell -File engine\scriptsun.ps1 -Project mi-proyecto -Max 1   # procesa 1 tarea de la cola
-"Abrir dashboard.bat"                                           # http://127.0.0.1:5680
-```
-Deja una tarea en `<proyecto>ault_Arquitectura_y_Codigo	asks\pending\` (ver `_plantilla.md`). El proyecto `demo` ya incluye una tarea completada de ejemplo.
 
-## Reglas
-Máx. 3 vueltas builder↔reviewer (`config.psd1`). Riesgo bajo → merge local; alto → rama `factory/<id>` para PR con revisión humana. Si se agotan las vueltas: nota en `vault/revisar/`.
-n8n: `npm install n8n` falla con npm 12 (`EALLOWREMOTE`, dependencia `xlsx` desde cdn.sheetjs.com); pendiente de decidir (--allow-remote o Docker).
+Y abre `Abrir dashboard.bat` para seguirla (http://127.0.0.1:5680). El proyecto `demo` ya tiene cuatro tareas completadas de ejemplo.
+
+## Qué leer
+
+| Documento | Para qué |
+|---|---|
+| [GUIA_DE_USO.md](GUIA_DE_USO.md) | El día a día: escribir tareas, seguir la factory, qué hacer según cómo termine |
+| [GUIA_CONFIGURACION.md](GUIA_CONFIGURACION.md) | Instalar, conectar la IA y conectar proyectos (nuevos o con repo) |
+| [PENDIENTES.md](PENDIENTES.md) | Hoja de ruta por fases y lo que falta |
+| `engine\prompts\CHANGELOG.md` | Versiones de los prompts de los agentes |
+
+## Cómo está organizado
+
+- `engine/` · motor **compartido** por todos los proyectos: `scripts/` (`run.ps1`, `factory.ps1` por etapas, `new-project.ps1`, `import-issues.ps1`), `prompts/` (versionados), `dashboard/`, `tests/`, `regression/`. `projects.json` (registro nombre → carpeta) no se versiona.
+- `template/` · plantilla de proyecto: bóveda vacía (`vault/`) y `factory.psd1`.
+- **Cada proyecto vive fuera de este repo**, en `..\factory-projects\<nombre>\`, con su bóveda (su conocimiento, bajo su NDA), su repo de código (`target\`), sus logs y su configuración. Los proyectos no comparten datos entre sí.
+
+## Reglas de la casa
+
+- Máx. 3 vueltas builder ↔ reviewer; si no se arregla, la tarea se **bloquea** y decides tú.
+- Riesgo bajo → merge en el repo de trabajo. Riesgo alto o rutas sensibles → **no se fusiona**: rama (o PR en borrador) para revisión humana.
+- Un secreto en el código bloquea la tarea; los agentes van acotados (sin push ni merge, sin herramientas web, el builder y el reviewer sin acceso a la bóveda).
+- Si se corta (cuota, sesión, agente colgado), la tarea queda **pausada** y se reanuda sola al relanzar `run.ps1`.
+
+## Probar el motor
+
+Las suites están en `engine\tests\` (`guard`, `contract`, `resilience`, `pr`, `core`). Lánzalas **de una en una** (1–2 min cada una; no gastan cuota). La regresión con agentes reales (`engine\regression\regress.ps1`, ~12 min) sí gasta cuota: úsala al cambiar prompts, modelo o motor.
+
+## Estado
+
+Fases A–E hechas (consistencia, recuperación de fallos, PR automático, prompts versionados y regresión, guías). Pendiente verificar con casos reales la pausa por cuota y el PR contra GitHub. Detalle en [PENDIENTES.md](PENDIENTES.md). n8n queda pospuesto (`npm install n8n` falla con npm 12); el workflow de ejemplo está en `engine\workflows\factory.json`.
