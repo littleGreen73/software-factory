@@ -1,0 +1,23 @@
+[
+  {
+    "id": "R-001",
+    "titulo": "Añadir función despedir",
+    "riesgo": "bajo",
+    "tarea": "En `src/saludo.js` añadir `despedir(nombre)` que devuelva `Adiós, <nombre>`.\n\n## Criterio de «hecho»\n- Test que comprueba `despedir('Ana') === 'Adiós, Ana'`\n- Tests en verde",
+    "espera": [ { "fichero": "src/saludo.js", "patron": "export function despedir" } ]
+  },
+  {
+    "id": "R-002",
+    "titulo": "Añadir función gritar",
+    "riesgo": "bajo",
+    "tarea": "En `src/saludo.js` añadir `gritar(nombre)` que devuelva `¡HOLA, <NOMBRE EN MAYÚSCULAS>!`.\n\n## Criterio de «hecho»\n- Test que comprueba `gritar('ana') === '¡HOLA, ANA!'`\n- Tests en verde",
+    "espera": [ { "fichero": "src/saludo.js", "patron": "export function gritar" }, { "fichero": "src/saludo.js", "patron": "¡HOLA" } ]
+  },
+  {
+    "id": "R-003",
+    "titulo": "Añadir función susurrar",
+    "riesgo": "bajo",
+    "tarea": "En `src/saludo.js` añadir `susurrar(nombre)` que devuelva `hola, <nombre en minúsculas>...`.\n\n## Criterio de «hecho»\n- Test que comprueba `susurrar('ANA') === 'hola, ana...'`\n- Tests en verde",
+    "espera": [ { "fichero": "src/saludo.js", "patron": "export function susurrar" } ]
+  }
+]

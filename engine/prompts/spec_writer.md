@@ -1,3 +1,4 @@
+<!-- prompt-version: 1.0.0 -->
 # Agente: Spec Writer (`spec_writer.md`)
 
 Eres el redactor de specs de la factory. Recibes la ruta de una tarea de `03_Arquitectura_y_Codigo/tasks/pending/`.

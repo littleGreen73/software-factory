@@ -3,7 +3,8 @@
 # Cada etapa guarda en state.json la siguiente (`nextStage`) y su estado (`status`): si algo se corta, run.ps1 reanuda donde se quedó.
 param(
   [Parameter(Mandatory)][string]$Project,   # nombre registrado en engine/projects.json o ruta a la carpeta del proyecto
-  [Parameter(Mandatory)][ValidateSet('next','spec','build','review','gate','block','finish','context','status')][string]$Stage
+  [Parameter(Mandatory)][ValidateSet('next','spec','build','review','gate','block','finish','context','status','prompt')][string]$Stage,
+  [string]$Agent = ''                       # solo para -Stage prompt: muestra el prompt resuelto de ese agente
 )
 $ErrorActionPreference = 'Stop'
 $EngineDir = Split-Path $PSScriptRoot
@@ -86,6 +87,14 @@ function Get-AgentIssue($Out) {
     if ($Out -match $quota) { return 'cuota' }
     return $null
 }
+# git escribe mensajes informativos en stderr («Preparing worktree…»): con -ErrorAction Stop y una redirección 2>&1 del llamador
+# PowerShell 5.1 los convierte en error y aborta. Aquí se aíslan y solo cuenta el código de salida.
+function Invoke-Git {
+    $ErrorActionPreference = 'Continue'
+    $out = & git @args 2>&1 | Out-String
+    $script:GitExit = $LASTEXITCODE
+    return $out
+}
 # Mata un proceso y todos sus descendientes (taskkill /T no siempre alcanza a los nietos)
 function Stop-Tree([int]$RootPid) {
     $all = Get-CimInstance Win32_Process
@@ -114,15 +123,38 @@ function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName) {
             $out = if (Test-Path $of) { [IO.File]::ReadAllText($of, $utf8) } else { '' }
         }
     } finally { Remove-Item $pf, $of, $jf, "$base.stdout.tmp", "$base.stderr.tmp" -ErrorAction SilentlyContinue }
-    Set-Content "$base.log" ("[modelo: $Model]`n" + $out) -Encoding utf8
+    Set-Content "$base.log" ("[modelo: $Model · prompt: $script:CurrentMeta]`n" + $out) -Encoding utf8
     return $out
+}
+# Fase D: el prompt base vive en el motor (versionado, igual para todos los proyectos); el proyecto solo puede AÑADIR ajustes
+function Get-AgentPrompt($Name) {
+    $base = Join-Path $EngineDir "prompts\$Name.md"
+    if (-not (Test-Path $base)) { throw "No existe el prompt base del agente '$Name' en engine\prompts" }
+    $txt = Get-Content $base -Raw -Encoding UTF8
+    $ver = if ($txt -match '(?m)^<!--\s*prompt-version:\s*([\d\.]+)\s*-->') { $Matches[1] } else { '0.0.0' }
+    $txt = $txt -replace '(?m)^<!--\s*prompt-version:[^>]*-->\r?\n?', ''
+    $ov = Join-Path $Vault "prompts\$Name.override.md"
+    $hasOv = Test-Path $ov
+    if ($hasOv) { $txt += "`n`n## Ajustes del proyecto (solo añaden; no sustituyen las reglas anteriores)`n" + (Get-Content $ov -Raw -Encoding UTF8) }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $hash = ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($txt))) -replace '-', '').Substring(0, 8).ToLower()
+    [pscustomobject]@{ Text = $txt; Version = $ver; Hash = $hash; Override = $hasOv }
+}
+# Deja constancia en el estado de qué versión de prompt y qué modelo se usó (sale en la bitácora y en el log)
+function Add-AgentMeta($Name, $Model, $P) {
+    if (-not $s.PSObject.Properties['agents']) { $s | Add-Member agents ([pscustomobject]@{}) }
+    $v = "v$($P.Version) #$($P.Hash)$(if ($P.Override) { '+ajuste' }) · $Model"
+    if ($s.agents.PSObject.Properties[$Name]) { $s.agents.$Name = $v } else { $s.agents | Add-Member $Name $v }
+    $script:CurrentMeta = "$Name $v"
 }
 function Invoke-Agent($Name, $Workdir, $Extra, $Tools) {
     $script:AgentIssue = $null
     $model = Get-Model $Name
+    $ap = Get-AgentPrompt $Name
+    Add-AgentMeta $Name $model $ap
     if ($env:FACTORY_AGENT_STUB) { $out = $env:FACTORY_AGENT_STUB }   # solo para tests del motor: no llama a claude
     else {
-        $prompt = (Get-Content (Join-Path $Vault "prompts\$Name.md") -Raw -Encoding UTF8) + "`n`n---`n" + $Extra
+        $prompt = $ap.Text + "`n`n---`n" + $Extra
         $out = Invoke-Claude $prompt $Workdir $Tools $model $Name
         if ($script:AgentIssue) { return $out }
     }
@@ -204,9 +236,10 @@ switch ($Stage) {
   'build' {
     $wt = Join-Path $Work $s.id
     if (-not (Test-Path $wt)) {
-        $branchExists = [bool](git -C $Target branch --list "factory/$($s.id)")
-        if ($branchExists) { git -C $Target worktree add $wt "factory/$($s.id)" | Out-Null }
-        else { git -C $Target worktree add $wt -b "factory/$($s.id)" $Cfg.BaseBranch | Out-Null }
+        $branchExists = [bool]((Invoke-Git -C $Target branch --list "factory/$($s.id)").Trim())
+        $gitOut = if ($branchExists) { Invoke-Git -C $Target worktree add $wt "factory/$($s.id)" }
+                  else { Invoke-Git -C $Target worktree add $wt -b "factory/$($s.id)" $Cfg.BaseBranch }
+        if ($script:GitExit -ne 0) { throw "No se pudo crear el worktree de $($s.id): $($gitOut.Trim())" }
     }
     Set-Prop $s worktree $wt
     $fb = Join-Path $LogDir "$($s.id)-feedback.txt"
@@ -280,20 +313,27 @@ switch ($Stage) {
     $resultado = 'merge'
     $pr = $null
     if ($risk -eq 'bajo') {
-      git -C $Target merge --no-ff "factory/$($s.id)" -m "factory: $($s.id)" | Out-Null
-      git -C $Target worktree remove $s.worktree --force
+      $gitOut = Invoke-Git -C $Target merge --no-ff "factory/$($s.id)" -m "factory: $($s.id)"
+      if ($script:GitExit -ne 0) { throw "El merge de factory/$($s.id) falló (la tarea sigue en curso): $($gitOut.Trim())" }
+      Invoke-Git -C $Target worktree remove $s.worktree --force | Out-Null
     } else {
       $resultado = 'pr-pendiente'   # la rama factory/<id> queda para revisión humana
       $pr = New-FactoryPR $s $risk
-      if ($pr.created) { $resultado = 'pr-creado'; git -C $Target worktree remove $s.worktree --force 2>&1 | Out-Null }
+      if ($pr.created) { $resultado = 'pr-creado'; Invoke-Git -C $Target worktree remove $s.worktree --force | Out-Null }
     }
     Move-Item $s.task (Join-Path $Vault '03_Arquitectura_y_Codigo\tasks\done') -Force
+    $agentsInfo = if ($s.agents) { ' · Agentes: ' + (($s.agents.PSObject.Properties | ForEach-Object { "$($_.Name) $($_.Value)" }) -join '; ') } else { '' }
     $prInfo = if ($pr -and $pr.created) { " · PR: $($pr.url)" } elseif ($pr) { " · sin PR: $($pr.note)" } else { '' }
-    $entry = "`n#### [$date] - $($s.id)`n- Spec: [[$([IO.Path]::GetFileNameWithoutExtension($s.spec))]] · Rama: factory/$($s.id) · Revisión: OK en $($s.round) vuelta(s) · Riesgo: $risk → $resultado$(if ($s.guardFiles) { ' · rutas protegidas: ' + $s.guardFiles })$prInfo`n"
+    $entry = "`n#### [$date] - $($s.id)`n- Spec: [[$([IO.Path]::GetFileNameWithoutExtension($s.spec))]] · Rama: factory/$($s.id) · Revisión: OK en $($s.round) vuelta(s) · Riesgo: $risk → $resultado$(if ($s.guardFiles) { ' · rutas protegidas: ' + $s.guardFiles })$prInfo$agentsInfo`n"
     Add-Content (Join-Path $Vault '03_Arquitectura_y_Codigo\BITACORA.md') $entry -Encoding utf8
     Add-Content (Join-Path $Vault 'log.md') "- $date · factory $($s.id) · $resultado$prInfo" -Encoding utf8
     Remove-Item $StateFile -ErrorAction SilentlyContinue
     Out-Json @{ done = $true; risk = $risk; result = $resultado; prUrl = $(if ($pr -and $pr.created) { $pr.url } else { $null }); prNote = $(if ($pr -and -not $pr.created) { $pr.note } else { $null }) }
   }
   'context' { Write-Output (Get-ContextPack) }
+  'prompt' {
+    $ap = Get-AgentPrompt $Agent
+    Write-Output "version=$($ap.Version) hash=$($ap.Hash) override=$($ap.Override)"
+    Write-Output $ap.Text
+  }
 }

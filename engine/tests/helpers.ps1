@@ -34,11 +34,11 @@ function New-Case($name, $file, $content) {
         ConvertTo-Json | Set-Content (Join-Path $d '.factory\state.json')
     return $d
 }
-function Run-Stage($dir, $stage, $stub = "VEREDICTO: OK`nRIESGO: bajo", $stub2 = $null, [switch]$Raw) {
+function Run-Stage($dir, $stage, $stub = "VEREDICTO: OK`nRIESGO: bajo", $stub2 = $null, [switch]$Raw, [string]$Agent = '') {
     $env:FACTORY_AGENT_STUB = $stub
     if ($stub2) { $env:FACTORY_AGENT_STUB2 = $stub2 }
     try {
-        $o = & $factory -Project $dir -Stage $stage   # en proceso: mucho más rápido que lanzar un powershell por etapa
+        $o = if ($Agent) { & $factory -Project $dir -Stage $stage -Agent $Agent } else { & $factory -Project $dir -Stage $stage }   # en proceso: mucho más rápido que lanzar un powershell por etapa
         if ($Raw) { ($o -join "`n") } else { $o | ConvertFrom-Json }
     } finally { Remove-Item Env:\FACTORY_AGENT_STUB -ErrorAction SilentlyContinue; Remove-Item Env:\FACTORY_AGENT_STUB2 -ErrorAction SilentlyContinue }
 }

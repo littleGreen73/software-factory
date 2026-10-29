@@ -32,7 +32,7 @@ La bóveda es el **brain** de la factory: los agentes la leen antes de actuar y 
 El código vive en el repo del proyecto, no aquí.
 
 ## Agentes de la factory
-`prompts/spec_writer.md` → `prompts/builder.md` → `prompts/reviewer.md`. Los lanza `engine/` (n8n + `claude -p`); cada uno lee esta bóveda, hace solo su fase y deja rastro en `BITACORA.md`/`log.md`.
+spec_writer → builder → reviewer. Los lanza el motor (`engine/`, con `claude -p`); sus prompts base están **versionados en el motor** (`engine/prompts/`), no aquí. Si este proyecto necesita matizar a un agente, añade `prompts/<agente>.override.md`: se anexa al final del prompt base y **solo puede añadir** reglas, nunca quitar las del motor. Cada agente hace solo su fase y deja rastro (con versión de prompt y modelo) en `BITACORA.md`/`log.md`.
 
 ## Wiki: frontmatter obligatorio
 ```yaml

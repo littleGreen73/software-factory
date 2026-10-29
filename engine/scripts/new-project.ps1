@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$Name,
     [string]$Dir,                  # por defecto: <PROYECTOS>\factory-projects\<Name>
     [string]$TargetRepo,           # repo git existente; si se omite se crea uno vacío en <Home>\target
-    [string]$TestCmd = 'npm test'
+    [string]$TestCmd = 'npm test',
+    [switch]$NoRegister            # no lo anota en engine/projects.json (p. ej. proyectos temporales de la regresión)
 )
 $ErrorActionPreference = 'Stop'
 $EngineDir = Split-Path $PSScriptRoot
@@ -24,8 +25,10 @@ else {
     git -C $t init -q -b main
     git -C $t -c user.name=factory -c user.email=factory@local commit -q --allow-empty -m "Repo inicial"
 }
-$f = Join-Path $EngineDir 'projects.json'
-$reg = if (Test-Path $f) { Get-Content $f -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
-$reg | Add-Member -NotePropertyName $Name -NotePropertyValue $Dir -Force
-$reg | ConvertTo-Json | Set-Content $f -Encoding utf8
+if (-not $NoRegister) {
+    $f = Join-Path $EngineDir 'projects.json'
+    $reg = if (Test-Path $f) { Get-Content $f -Raw | ConvertFrom-Json } else { [pscustomobject]@{} }
+    $reg | Add-Member -NotePropertyName $Name -NotePropertyValue $Dir -Force
+    $reg | ConvertTo-Json | Set-Content $f -Encoding utf8
+}
 Write-Host "Proyecto '$Name' creado en $Dir"

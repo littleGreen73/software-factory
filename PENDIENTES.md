@@ -8,12 +8,20 @@
 | ✅ **A · Consistencia de agentes** (hecha 2026-10-29) | Fijar modelo por agente; aislar entorno; `CONVENCIONES.md` + paquete de contexto; contrato de salida con un reintento | Que la factory trabaje siempre igual; poco esfuerzo |
 | ✅ **B · Recuperación de fallos** (hecha 2026-10-29) | `-Resume`, tiempo máximo por agente, detección de cuota agotada, estado «pausada» en el dashboard | El ciclo ya funciona; el mayor riesgo es que se corte a medias |
 | ✅ **C · PR automático (riesgo alto)** (hecha 2026-10-29, sin probar contra GitHub real) | Remoto GitHub + `gh pr create` | Cierra el filtro de riesgo; depende de crear el remoto |
-| **D · Prompts versionados y regresión** | Prompts base en el motor con versión; registrar versión y modelo en logs/bitácora; `T-001`/`T-002` como tareas de referencia; más tests del motor | Cambiar prompts o modelo sin miedo |
+| ✅ **D · Prompts versionados y regresión** (hecha 2026-10-29) | Prompts base en el motor con versión; registrar versión y modelo en logs/bitácora; `T-001`/`T-002` como tareas de referencia; más tests del motor | Cambiar prompts o modelo sin miedo |
 | **E · Guía de uso** | README + guía de usuario | Con el flujo ya estable |
 | **F · Memoria controlada** | Fase de lecciones → `wiki/lecciones/` como propuesta; las promueve la persona | Aprender sin que los agentes se desvíen |
 | **G · Coste y cuota** | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
+
+## Hecho: Fase D · Prompts versionados y regresión (2026-10-29)
+- Prompts base de los agentes en `engine/prompts/` con `<!-- prompt-version: X.Y.Z -->` y `CHANGELOG.md`; igual para todos los proyectos. Cada proyecto solo puede **añadir** ajustes con `vault/prompts/<agente>.override.md` (nunca quitar reglas). Plantilla de bóveda sin copias de prompts de agentes; en `demo` se archivaron en `vault/archivo/prompts-agentes-v0/`.
+- Cada llamada registra versión, hash del prompt y modelo: en el log, en `state.json` y en la bitácora («Agentes: …»). `factory.ps1 -Stage prompt -Agent <a>` muestra el prompt resuelto.
+- Harness de regresión `engine/regression/regress.ps1` (agentes reales, proyecto temporal, 3 tareas de referencia R-001…R-003, informe en `reports/`). **Gasta cuota (~12 min)**: ejecutar al cambiar prompts, modelo o motor. Última ejecución: OK (701 s, 3/3, prompts v1.0.0).
+- `engine/tests/core.tests.ps1` (cola, prompts, versión/modelo, gate, timeout del gate, cierre) y `pr.tests.ps1` ya existentes: 5 suites en verde (core 109 s).
+- Fallo real hallado y corregido gracias a la regresión: con la salida redirigida (`2>&1`) el stderr informativo de git abortaba la tarea; ahora `Invoke-Git` lo aísla (con test).
+- Observado: lanzar un proceso tarda segundos en esta máquina (EDR/antivirus); los tests usan márgenes amplios.
 
 ## Hecho: Fase C · PR automático (2026-10-29)
 - En riesgo alto, si el proyecto pone `AutoPR = $true` en `factory.psd1`: empuja `factory/<id>` al remoto (`PrRemote`, por defecto `origin`; nunca force) y abre un PR **en borrador** con `gh pr create` (`PrDraft`). Nunca fusiona ni cierra issues.
