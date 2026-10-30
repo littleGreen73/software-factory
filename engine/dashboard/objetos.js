@@ -3,7 +3,7 @@ import { E, chip } from './ui.js';
 
 export const OBJ = { filtro: { specs: 'todas', tareas: 'todas' }, agrupar: false, q: '' };
 const EN_CURSO = ['Spec', 'Build', 'Review', 'Tests', 'Cierre'];
-const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad', Descartada: '' };
+const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad', Descartada: '', 'En espera': 'warn' };
 const chipEtapa = (t) => chip(t.pausada ? `${t.etapa} · pausada` : t.etapa, t.pausada ? 'warn' : CLS[t.etapa] || '');
 const coste = c => (c ? `$${c.toFixed(2)}` : '—');
 const prog = (a, b) => `<div class="prog"><i><b style="width:${b ? Math.round(100 * a / b) : 0}%"></b></i><span class="small">${a}/${b}</span></div>`;
@@ -11,14 +11,15 @@ const riesgo = r => (r === 'alto' ? chip('riesgo alto', 'warn') : r ? chip('bajo
 
 // Vía de la tarea: En cola ▸ Spec ▸ Build ▸ Review ▸ Tests ▸ Cierre ▸ Hecha (un chevrón por etapa)
 export function idxTarea(t, path) {
+  if (t.etapa === 'En espera') return 0;
   if (t.etapa === 'Hecha') return path.length - 1;
   if (t.etapa === 'Bloqueada') return Math.max(2, path.indexOf('Review'));
   const i = path.indexOf(t.etapa);
   return i < 0 ? -1 : i;
 }
 export function miniVia(t, path) {
-  const i = idxTarea(t, path), mal = t.etapa === 'Bloqueada', hecha = t.etapa === 'Hecha';
-  return `<span class="mr" title="${E(t.etapa)}">${path.map((_, k) => `<i class="${i < 0 ? '' : mal && k === i ? 'b' : k < i || hecha ? 'd' : k === i ? 'c' : ''}"></i>`).join('')}</span>`;
+  const i = idxTarea(t, path), mal = t.etapa === 'Bloqueada', hecha = t.etapa === 'Hecha', esp = t.etapa === 'En espera';
+  return `<span class="mr" title="${E(t.etapa)}">${path.map((_, k) => `<i class="${i < 0 ? '' : esp && k === i ? 'w' : mal && k === i ? 'b' : k < i || hecha ? 'd' : k === i ? 'c' : ''}"></i>`).join('')}</span>`;
 }
 
 const grupos = (items, fases) => {
@@ -32,7 +33,7 @@ const grupos = (items, fases) => {
 function filtros(kind, items) {
   const opts = kind === 'specs'
     ? [['todas', 'Todas', () => true], ['Borrador', 'Borrador', s => s.etapa === 'Borrador'], ['Aprobada', 'Aprobada', s => s.etapa === 'Aprobada'], ['En cola', 'En cola', s => s.etapa === 'En cola'], ['En desarrollo', 'En desarrollo', s => s.etapa === 'En desarrollo'], ['Implementada', 'Implementada', s => s.etapa === 'Implementada']]
-    : [['todas', 'Todas', t => t.etapa !== 'Descartada'], ['Sin enviar', 'Sin enviar', t => t.etapa === 'Sin enviar'], ['En cola', 'En cola', t => t.etapa === 'En cola'], ['En curso', 'En curso', t => EN_CURSO.includes(t.etapa)], ['Bloqueada', 'Bloqueada', t => t.etapa === 'Bloqueada'], ['Hecha', 'Hecha', t => t.etapa === 'Hecha'], ['Descartada', 'Descartadas', t => t.etapa === 'Descartada']];
+    : [['todas', 'Todas', t => t.etapa !== 'Descartada'], ['Sin enviar', 'Sin enviar', t => t.etapa === 'Sin enviar'], ['En cola', 'En cola', t => t.etapa === 'En cola'], ['En espera', 'En espera', t => t.etapa === 'En espera'], ['En curso', 'En curso', t => EN_CURSO.includes(t.etapa)], ['Bloqueada', 'Bloqueada', t => t.etapa === 'Bloqueada'], ['Hecha', 'Hecha', t => t.etapa === 'Hecha'], ['Descartada', 'Descartadas', t => t.etapa === 'Descartada']];
   return opts.map(([k, l, fn]) => ({ k, l, fn, n: items.filter(fn).length }));
 }
 
@@ -40,7 +41,7 @@ function filaSpec(s) {
   return `<tr data-obj="spec:${E(s.id)}" tabindex="0"><td><span class="id">${E(s.id)}</span></td><td class="t" title="${E(s.titulo)}">${E(s.titulo)}${s.autogenerada ? ` ${chip('de la factory')}` : ''}</td><td>${E(s.fase || '—')}</td><td>${E(s.rf.join(', ') || '—')}</td><td>${chip(s.etapa, CLS[s.etapa] || '')}</td><td>${s.tareas.total ? prog(s.tareas.hechas, s.tareas.total) : '<span class="muted small">sin tareas</span>'}</td><td>${coste(s.costeUSD)}</td></tr>`;
 }
 function filaTarea(t, path) {
-  return `<tr data-obj="task:${E(t.id)}" tabindex="0"><td><span class="id">${E(t.id)}</span></td><td class="t" title="${E(t.titulo)}">${E(t.titulo)}</td><td>${t.spec ? `<button class="link" type="button" data-obj="spec:${E(t.spec)}">${E(t.spec)}</button>` : '<span class="muted small">—</span>'}</td><td>${E(t.fase || '—')}</td><td><div class="proc">${t.descartada ? '' : miniVia(t, path)} ${chipEtapa(t)}${t.vuelta ? ` <span class="muted small">vuelta ${t.vuelta}</span>` : ''}</div>${t.espera ? `<div class="sub">${E(t.espera)}</div>` : ''}${t.descartada ? `<div class="sub">${E(t.motivo || 'sin motivo')}${t.fechaDescarte ? ` · ${E(t.fechaDescarte)}` : ''}</div>` : ''}</td><td>${riesgo(t.riesgo)}</td><td>${coste(t.costeUSD)}</td></tr>`;
+  return `<tr data-obj="task:${E(t.id)}" tabindex="0"><td><span class="id">${E(t.id)}</span></td><td class="t" title="${E(t.titulo)}">${E(t.titulo)}</td><td>${t.spec ? `<button class="link" type="button" data-obj="spec:${E(t.spec)}">${E(t.spec)}</button>` : '<span class="muted small">—</span>'}</td><td>${E(t.fase || '—')}</td><td><div class="proc">${t.descartada ? '' : miniVia(t, path)} ${chipEtapa(t)}${t.vuelta ? ` <span class="muted small">vuelta ${t.vuelta}</span>` : ''}</div>${t.espera ? `<div class="sub">${E(t.espera)}</div>` : ''}${t.enEspera ? `<div class="sub">${E(t.motivoEspera || 'en espera: la factory no la coge hasta que la reanudes')}</div>` : ''}${t.descartada ? `<div class="sub">${E(t.motivo || 'sin motivo')}${t.fechaDescarte ? ` · ${E(t.fechaDescarte)}` : ''}</div>` : ''}</td><td>${riesgo(t.riesgo)}</td><td>${coste(t.costeUSD)}</td></tr>`;
 }
 
 function tabla(kind, o) {
@@ -66,9 +67,12 @@ export function objetosHTML(kind, o) {
   const items = kind === 'specs' ? o.specs : o.tareas;
   const fs = filtros(kind, items);
   const nDesc = kind === 'tareas' ? o.tareas.filter(t => t.descartada).length : 0;
+  const nPausar = kind === 'tareas' && OBJ.filtro.tareas === 'En cola' ? o.tareas.filter(t => t.etapa === 'En cola' && !t.vuelta).length : 0;
+  const nReanudar = kind === 'tareas' && OBJ.filtro.tareas === 'En espera' ? o.tareas.filter(t => t.etapa === 'En espera').length : 0;
   const nCola = kind === 'tareas' && OBJ.filtro.tareas === 'En cola' ? o.tareas.filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).length : 0;
   const aviso = kind === 'tareas' && o.compartida ? `<div class="card alert"><div class="label">Bóveda compartida</div><div class="small">Se ven las tareas de este proyecto. Las tareas que no dicen de quién son (<code>proyecto:</code>) no se ejecutan en ninguno.</div></div>` : '';
   return `${aviso}<div class="otools"><div class="filters" role="group" aria-label="Filtro">${fs.map(x => `<button class="filter" type="button" data-ofiltro="${E(x.k)}" aria-pressed="${OBJ.filtro[kind] === x.k}">${E(x.l)} <span class="n">${x.n}</span></button>`).join('')}</div>
+    ${nPausar ? `<button class="btn sm sec" type="button" data-omasiva="pausar" title="La factory no cogerá estas tareas hasta que las reanudes; siguen en la cola">Poner en espera todas (${nPausar})</button>` : ''}${nReanudar ? `<button class="btn sm sec" type="button" data-omasiva="reanudar">Reanudar todas (${nReanudar})</button>` : ''}
     ${nCola ? `<button class="btn sm sec" type="button" data-odevolver-todas title="Saca de la cola todas las tareas que vienen del TEC y vuelven a «Sin enviar»">Devolver todas al backlog (${nCola})</button>` : ''}
     ${nDesc ? `<button class="btn sm sec" type="button" data-orestaurar-todas title="Devuelve a la cola o a «Enviar a Desarrollo» todas las tareas descartadas">Restaurar todas (${nDesc})</button>` : ''}
     <label class="osearch"><span aria-hidden="true">⌕</span><input id="osearch" type="search" placeholder="Buscar en ${kind === 'specs' ? 'specs' : 'tareas'}" value="${E(OBJ.q)}" aria-label="Buscar"></label>
@@ -78,8 +82,9 @@ export function objetosHTML(kind, o) {
 }
 
 // Delegación sobre #detail: filtros, búsqueda, agrupación y clic en una fila (abre su ficha)
-export function bindObjetos(root, getKind, repaint, onOpen, onRestaurarTodas = () => {}, onDevolverTodas = () => {}) {
+export function bindObjetos(root, getKind, repaint, onOpen, onRestaurarTodas = () => {}, onDevolverTodas = () => {}, onMasiva = () => {}) {
   root.addEventListener('click', e => {
+    const m = e.target.closest('[data-omasiva]'); if (m) { onMasiva(m.dataset.omasiva); return; }
     if (e.target.closest('[data-odevolver-todas]')) { onDevolverTodas(); return; }
     if (e.target.closest('[data-orestaurar-todas]')) { onRestaurarTodas(); return; }
     const f = e.target.closest('[data-ofiltro]');

@@ -100,7 +100,9 @@ export function createServer(opts = {}) {
     const dueno = (dir, f) => (readAll(path.join(dir, f)).match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '';
     const quedan = (k, estricto) => { const dir = path.join(tasks, k); return listMd(dir).filter(f => { if (!compartida) return true; const o = dueno(dir, f); return o ? o === me : !estricto; }); };
     const sinProyecto = compartida ? listMd(path.join(tasks, 'pending')).filter(f => !dueno(path.join(tasks, 'pending'), f)) : [];
-    return { pendientes: quedan('pending', true), hechas: quedan('done', false), bloqueadas: quedan('blocked', false), compartida, sinProyecto };
+    const dirP = path.join(tasks, 'pending');
+    const enEspera = listMd(dirP).filter(f => /^en_espera:\s*(true|si|sí)\b/mi.test(readAll(path.join(dirP, f))));
+    return { enEspera, pendientes: quedan('pending', true), hechas: quedan('done', false), bloqueadas: quedan('blocked', false), compartida, sinProyecto };
   }
   function statusRaw(name) {
     const home = registry()[name];
@@ -339,6 +341,29 @@ export function createServer(opts = {}) {
     estadoCache.clear(); statusCache.clear();
     return { devueltas: hechas, omitidas };
   }
+  // Poner en espera / reanudar: la tarea sigue en tasks/pending/ con `en_espera: true` en su cabecera; el motor (next) no la toma hasta que se reanude.
+  function enEspera(home, ids, poner, motivo) {
+    const pend = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks', 'pending');
+    let activa = ''; try { activa = JSON.parse(readAll(path.join(home, '.factory', 'state.json'))).id || ''; } catch { /* sin tarea en curso */ }
+    const why = oneLine(motivo, 200), hechas = [], omitidas = [];
+    for (const id of ids) {
+      if (id === activa) { omitidas.push({ id, motivo: 'se está ejecutando ahora' }); continue; }
+      const f = ls(pend).find(x => x.endsWith('.md') && !x.startsWith('_') && taskId(x) === id);
+      if (!f) { omitidas.push({ id, motivo: 'no está en la cola' }); continue; }
+      const fich = path.join(pend, f);
+      let txt = readAll(fich).replace(/\r\n/g, '\n');
+      const ya = /^en_espera:\s*(true|si|sí)\b/mi.test(txt);
+      if (poner === ya) { omitidas.push({ id, motivo: poner ? 'ya estaba en espera' : 'no estaba en espera' }); continue; }
+      if (poner) {
+        const marca = `en_espera: true\nen_espera_motivo: ${yamlStr(why)}`;
+        txt = /^---\n[\s\S]*?\n---/.test(txt) ? txt.replace(/^---\n([\s\S]*?)\n---/, (m, h) => `---\n${h}\n${marca}\n---`) : `---\nid: ${id}\n${marca}\n---\n${txt}`;
+      } else txt = txt.replace(/^en_espera(_motivo)?:.*\n?/gm, '');
+      fs.writeFileSync(fich, txt, 'utf8');
+      hechas.push({ id });
+    }
+    estadoCache.clear(); statusCache.clear();
+    return { [poner ? 'enEspera' : 'reanudadas']: hechas, omitidas };
+  }
   function restaurar(home, ids) {
     const tasksDir = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks'), dir = path.join(tasksDir, 'discarded');
     const hechas = [], omitidas = [];
@@ -479,13 +504,13 @@ export function createServer(opts = {}) {
         if (u.pathname.endsWith('/stop')) return json(res, 200, consola.stop());
         return json(res, 202, { id: consola.start(body) });
       }
-      if (req.method === 'POST' && (u.pathname === '/api/tareas/descartar' || u.pathname === '/api/tareas/restaurar' || u.pathname === '/api/tareas/devolver')) {
+      if (req.method === 'POST' && (u.pathname === '/api/tareas/descartar' || u.pathname === '/api/tareas/restaurar' || u.pathname === '/api/tareas/devolver' || u.pathname === '/api/tareas/pausar' || u.pathname === '/api/tareas/reanudar')) {
         checkWrite(req);
         const body = await readBody(req, 32 * 1024);
         const home = homeOf(body.project);
         const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).filter(i => /^T-\d+$/.test(String(i))))].slice(0, 300);
         if (!ids.length) throw new HttpError(400, 'Indica al menos una tarea (T-nnn)');
-        return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : u.pathname.endsWith('/devolver') ? devolver(home, ids) : restaurar(home, ids));
+        return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : u.pathname.endsWith('/devolver') ? devolver(home, ids) : u.pathname.endsWith('/pausar') ? enEspera(home, ids, true, body.motivo) : u.pathname.endsWith('/reanudar') ? enEspera(home, ids, false) : restaurar(home, ids));
       }
       if (req.method === 'POST' && u.pathname === '/api/estado/parte') {
         checkWrite(req);

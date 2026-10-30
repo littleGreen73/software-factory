@@ -463,7 +463,7 @@ export function objetos(home, traza, consumo, state) {
       descartadas.push({ id, titulo: campo('titulo') || id, motivo: campo('motivo'), fecha: campo('descartada'), origen: campo('origen'), stub: /^stub:\s*true/m.test(txt) });
       continue;
     }
-    cola.set(id, { k, riesgo: /^riesgo:\s*alto/m.test(txt) ? 'alto' : 'bajo', proyecto: (txt.match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '', archivo: f });
+    cola.set(id, { k, espera: /^en_espera:\s*(true|si|sí)\b/mi.test(txt), motivoEspera: ((txt.match(/^en_espera_motivo:\s*"?(.*?)"?\s*$/m) || [])[1] || '').trim(), riesgo: /^riesgo:\s*alto/m.test(txt) ? 'alto' : 'bajo', proyecto: (txt.match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '', archivo: f });
   }
   const coste = new Map((consumo?.porTarea || []).map(t => [t.task, t]));
   const nombreFase = new Map((traza?.fases || []).map(f => [f.codigo, f.nombre]));
@@ -475,7 +475,7 @@ export function objetos(home, traza, consumo, state) {
     if (t.hecha) etapa = 'Hecha';
     else if (t.cola === 'blocked') etapa = 'Bloqueada';
     else if (activa) etapa = ETAPA_MOTOR[state.nextStage] || 'Build';
-    else if (t.cola === 'pending') etapa = 'En cola';
+    else if (t.cola === 'pending') etapa = c?.espera ? 'En espera' : 'En cola';
     const specAprobada = spec ? !!specById.get(spec)?.aprobada : null;
     const u = coste.get(t.id);
     return {
@@ -483,6 +483,7 @@ export function objetos(home, traza, consumo, state) {
       spec, specs: [...new Set(t.refs.map(r => r.spec))], rf: t.rf, cola: t.cola, etapa, hecha: !!t.hecha,
       pausada: activa && ['pausada', 'interrumpida'].includes(state.status), vuelta: activa ? state.round ?? null : null,
       espera: etapa === 'En cola' && spec && specAprobada === false ? `Espera a que se apruebe ${spec}` : '',
+      enEspera: etapa === 'En espera', motivoEspera: c?.motivoEspera || '',
       riesgo: c?.riesgo || null, proyecto: c?.proyecto || '', costeUSD: u ? u.costUSD : 0, llamadas: u ? u.llamadas : 0, reintentos: u ? u.reintentos : 0,
     };
   });

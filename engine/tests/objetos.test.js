@@ -252,3 +252,26 @@ test('devolver al backlog: una tarea de la cola que viene del TEC vuelve a «Sin
   assert.match((await post('/api/tareas/devolver', { project: 'p', ids: ['T-003'] })).json.omitidas[0].motivo, /ejecutando/);
   assert.equal((await post('/api/tareas/devolver', { project: 'p', ids: ['T-101'] }, '')).status, 403);
 });
+
+test('poner en espera y reanudar: la tarea sigue en la cola con una marca, cambia de etapa y no cuenta como esperando a la factory', async () => {
+  fs.rmSync(path.join(home, '.factory', 'state.json'), { force: true });
+  await new Promise(r => setTimeout(r, 2200));
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.find(t => t.id === 'T-003').etapa, 'En cola');
+  const a = await post('/api/tareas/pausar', { project: 'p', ids: ['T-003', 'T-999', 'T-001'], motivo: 'espero a Supabase' });
+  assert.deepEqual(a.json.enEspera.map(x => x.id), ['T-003']);
+  const por = Object.fromEntries(a.json.omitidas.map(x => [x.id, x.motivo]));
+  assert.match(por['T-999'], /no está en la cola/); assert.match(por['T-001'], /no está en la cola/);
+  const fich = fs.readdirSync(colaDir('pending')).find(f => f.startsWith('T-003'));
+  const txt = fs.readFileSync(path.join(colaDir('pending'), fich), 'utf8');
+  assert.match(txt, /^en_espera: true$/m); assert.match(txt, /^en_espera_motivo: "espero a Supabase"$/m);
+  const t = (await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-003');
+  assert.equal(t.etapa, 'En espera'); assert.equal(t.enEspera, true); assert.equal(t.motivoEspera, 'espero a Supabase');
+  assert.deepEqual((await get('/api/status?project=p')).json.enEspera.filter(f => f.startsWith('T-003')).length, 1);
+  assert.match((await post('/api/tareas/pausar', { project: 'p', ids: ['T-003'] })).json.omitidas[0].motivo, /ya estaba en espera/);
+  const b = await post('/api/tareas/reanudar', { project: 'p', ids: ['T-003'] });
+  assert.deepEqual(b.json.reanudadas.map(x => x.id), ['T-003']);
+  assert.doesNotMatch(fs.readFileSync(path.join(colaDir('pending'), fich), 'utf8'), /en_espera/);
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-003').etapa, 'En cola');
+  assert.match((await post('/api/tareas/reanudar', { project: 'p', ids: ['T-003'] })).json.omitidas[0].motivo, /no estaba en espera/);
+  assert.equal((await post('/api/tareas/pausar', { project: 'p', ids: ['T-003'] }, '')).status, 403);
+});

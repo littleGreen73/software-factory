@@ -57,4 +57,18 @@ New-TaskFile $d 'T-1-x.md' 'T-1' 'cualquiera'
 $r = Run-Stage $d 'next' $null
 Check 'toma la primera como antes' ($r.id -eq 'T-1')
 
+Write-Host 'Tarea en espera: sigue en la cola pero next no la toma'
+$d = New-Case 'enespera' 'src\ok.js' 'export const a = 1;'
+Clear-Queue $d
+$q = Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\pending'
+Set-Content (Join-Path $q 'T-1-pausada.md') "---`nid: T-1`nen_espera: true`nen_espera_motivo: `"manual`"`n---`ntarea" -Encoding UTF8
+Set-Content (Join-Path $q 'T-2-libre.md') "---`nid: T-2`n---`ntarea" -Encoding UTF8
+$r = Run-Stage $d 'next' $null
+Check 'salta la que está en espera y toma la siguiente' ($r.id -eq 'T-2')
+Clear-Queue $d
+Set-Content (Join-Path $q 'T-1-pausada.md') "---`nid: T-1`nen_espera: true`n---`ntarea" -Encoding UTF8
+$r = Run-Stage $d 'next' $null
+Check 'solo con tareas en espera: cola vacía y las nombra' ($r.empty -eq $true -and @($r.enEspera) -contains 'T-1')
+Check 'no deja estado de tarea en curso' (-not (Test-Path (Join-Path $d '.factory\state.json')))
+
 if ($fail) { Write-Host "`n$fail comprobación(es) fallida(s)"; exit 1 } else { Write-Host "`nTodo OK" }

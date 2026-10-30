@@ -89,8 +89,8 @@ function groupHTML(g, i) {
 
 // La factory no arranca sola: «Enviar a Desarrollo» solo deja las tareas en la cola. Si hay tareas esperando y el motor no está en marcha, se dice y se ofrece lanzarlo.
 function colaParadaHTML(d) {
-  if (!d || d.error || d.state || !d.pendientes.length) return '';
-  const n = d.pendientes.length;
+  const n = d ? d.pendientes.length - (d.enEspera || []).length : 0;
+  if (!d || d.error || d.state || n <= 0) return '';
   return `<div class="card next-card"><div class="label">${n} tarea${n === 1 ? '' : 's'} en la cola y la factory no está en marcha</div><div class="small">Enviar tareas a Desarrollo solo las deja en la cola: el motor no arranca solo (gasta cuota). Pulsa para preparar la consola con «Ejecutar la factory»; por defecto procesa <b>una</b> tarea, súbelo en «Tareas como máximo» (hasta 5).</div><div class="actions"><button class="btn sm" type="button" data-co-accion="run">Preparar la consola para ejecutar</button></div></div>`;
 }
 function devHTML(d, s) {
@@ -282,7 +282,21 @@ async function devolverTodas() {
     await Promise.all([loadObjetos(), loadEstado()]); render();
   } catch (e) { toast(e.message, 'bad'); }
 }
-bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas, devolverTodas);
+// «Poner en espera todas» / «Reanudar todas»: la tarea sigue en la cola pero la factory no la coge mientras esté en espera
+async function masiva(accion) {
+  const etapa = accion === 'pausar' ? 'En cola' : 'En espera';
+  const ids = (objetosData[sel]?.tareas || []).filter(t => t.etapa === etapa && !t.vuelta).map(t => t.id);
+  if (!ids.length) return;
+  const motivo = accion === 'pausar' ? (prompt(`Poner ${ids.length} tarea(s) en espera. Motivo (opcional):`, '') ?? null) : '';
+  if (motivo === null) return;
+  try {
+    const r = await postJson(`/api/tareas/${accion}`, { project: sel, ids, motivo });
+    toast(`${(r.enEspera || r.reanudadas).length} ${accion === 'pausar' ? 'en espera' : 'reanudada(s)'}${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
+    OBJ.filtro.tareas = 'todas';
+    await Promise.all([loadObjetos(), loadEstado(), load()]); render();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas, devolverTodas, masiva);
 bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota), async () => { await Promise.all([loadObjetos(), loadEstado()]); render(); });
 bindPlegables($('detail'), () => `${sel}:${tab}`);
 bindConsola($('codock'), () => sel, () => load(), () => renderNav());

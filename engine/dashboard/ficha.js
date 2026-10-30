@@ -5,7 +5,7 @@ import { miniVia } from './objetos.js';
 
 const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
 const PATH_TAREA = ['En cola', 'Spec', 'Build', 'Review', 'Tests', 'Cierre', 'Hecha'];
-const CLS = { Descartada: '', Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad' };
+const CLS = { Descartada: '', 'En espera': 'warn', Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad' };
 const coste = c => (c ? `$${c.toFixed(2)}` : '—');
 const abierto = JSON.parse(store.get('accf') || '{}');
 
@@ -30,11 +30,12 @@ function fichaTarea(f) {
   const malo = f.etapa === 'Bloqueada';
   const i = f.etapa === 'Hecha' ? PATH_TAREA.length - 1 : malo ? PATH_TAREA.indexOf('Review') : Math.max(0, PATH_TAREA.indexOf(f.etapa));
   const sinEtapa = f.etapa === 'Sin enviar', descartada = f.etapa === 'Descartada';
-  const puedeDescartar = ['Sin enviar', 'En cola', 'Bloqueada'].includes(f.etapa) && !f.vuelta;
+  const puedeDescartar = ['Sin enviar', 'En cola', 'En espera', 'Bloqueada'].includes(f.etapa) && !f.vuelta;
+  const puedeEsperar = f.etapa === 'En cola' && !f.vuelta, enEspera = f.etapa === 'En espera';
   const puedeDevolver = f.etapa === 'En cola' && f.origen === 'TEC' && !f.vuelta;
   const eventos = [...f.runs.map(r => ({ ts: r.ts, texto: `${r.agente}${r.reintento ? ' (reintento)' : ''} · ${r.modelo} · ${r.seg} s · ${coste(r.costeUSD)}${r.error ? ' · con error' : ''}` })), ...f.commits.map(c => ({ ts: c.fecha, texto: `commit ${c.hash} · ${c.asunto}` }))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
-  return `${descartada ? `<div class="warnbox"><b>Descartada</b>${f.fechaDescarte ? ` el ${E(f.fechaDescarte)}` : ''}${f.motivo ? `: ${E(f.motivo)}` : ''}. No se envía a la factory ni cuenta en las specs. <button class="btn sm sec" type="button" data-restaurar="${E(f.id)}">Restaurar</button></div>` : sinEtapa ? `<div class="warnbox">Esta tarea está en el TEC pero todavía <b>no se ha enviado</b> a la cola de Desarrollo.</div>` : pathHTML(PATH_TAREA, i, malo)}
-    ${puedeDescartar ? `<div class="actions">${puedeDevolver ? `<button class="btn sm sec" type="button" data-devolver="${E(f.id)}" title="La saca de la cola y vuelve a «Sin enviar», lista para enviarla más adelante">Devolver al backlog</button>` : ''}<button class="btn sm sec" type="button" data-descartar="${E(f.id)}" title="La quita de la cola y de «Enviar a Desarrollo»; se puede restaurar">Descartar esta tarea</button></div>` : ''}
+  return `${enEspera ? `<div class="warnbox"><b>En espera.</b> Sigue en la cola, pero la factory no la coge hasta que la reanudes${f.motivoEspera ? `. Motivo: ${E(f.motivoEspera)}` : ''}. <button class="btn sm" type="button" data-reanudar="${E(f.id)}">Reanudar</button></div>` : ''}${descartada ? `<div class="warnbox"><b>Descartada</b>${f.fechaDescarte ? ` el ${E(f.fechaDescarte)}` : ''}${f.motivo ? `: ${E(f.motivo)}` : ''}. No se envía a la factory ni cuenta en las specs. <button class="btn sm sec" type="button" data-restaurar="${E(f.id)}">Restaurar</button></div>` : sinEtapa ? `<div class="warnbox">Esta tarea está en el TEC pero todavía <b>no se ha enviado</b> a la cola de Desarrollo.</div>` : pathHTML(PATH_TAREA, i, malo)}
+    ${puedeDescartar ? `<div class="actions">${puedeEsperar ? `<button class="btn sm sec" type="button" data-pausar="${E(f.id)}" title="Sigue en la cola, pero la factory no la coge hasta que la reanudes">Poner en espera</button>` : ''}${puedeDevolver ? `<button class="btn sm sec" type="button" data-devolver="${E(f.id)}" title="La saca de la cola y vuelve a «Sin enviar», lista para enviarla más adelante">Devolver al backlog</button>` : ''}<button class="btn sm sec" type="button" data-descartar="${E(f.id)}" title="La quita de la cola y de «Enviar a Desarrollo»; se puede restaurar">Descartar esta tarea</button></div>` : ''}
     ${f.espera ? `<div class="warnbox">${E(f.espera)}. ${f.spec ? `<button class="btn sm sec" type="button" data-fco="spec_revision.md" data-fnota="sobre ${E(f.spec)}">Revisar la spec con IA</button>` : ''}</div>` : ''}
     ${f.pausada ? `<div class="warnbox"><b>Pausada</b> en ${E(f.etapa)}: resuelve el motivo (cuota, sesión) y vuelve a lanzar la factory; reanuda donde se quedó.</div>` : ''}
     ${malo && f.bloqueo ? `<div class="warnbox"><b>Bloqueada.</b> <pre class="mini">${E(f.bloqueo)}</pre></div>` : ''}
@@ -113,6 +114,18 @@ export function bindFicha(getProject, onChange, onConsola, refrescar = () => {})
     if (tr) { const n = Number(tr.dataset.ftrail), x = trail[n]; trail = trail.slice(0, n + 1); return openFicha(x.kind, x.id, false); }
     const c = e.target.closest('[data-fco]');
     if (c) { closeFicha(); return onConsola(c.dataset.fco, c.dataset.fnota); }
+    const ps = e.target.closest('[data-pausar]'), rn = e.target.closest('[data-reanudar]');
+    if (ps || rn) {
+      const id = (ps || rn).dataset.pausar || (rn || ps).dataset.reanudar;
+      const motivo = ps ? (prompt('Motivo de la espera (opcional)', '') ?? '') : '';
+      try {
+        const r = await postJson(ps ? '/api/tareas/pausar' : '/api/tareas/reanudar', { project: proyecto(), ids: [id], motivo });
+        const o = (r.omitidas || [])[0];
+        if (o) toast(`${o.id}: ${o.motivo}`, 'bad'); else toast(ps ? `${id} en espera` : `${id} reanudada`);
+        await refrescar(); if (!o) openFicha(trail.at(-1).kind, trail.at(-1).id, false);
+      } catch (err) { toast(err.message, 'bad'); }
+      return;
+    }
     const dv = e.target.closest('[data-devolver]');
     if (dv) {
       const id = dv.dataset.devolver;
