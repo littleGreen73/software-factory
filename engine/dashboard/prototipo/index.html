@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Software Factory · prototipo</title>
+<script>/* tema antes de pintar */(function(){try{var m=localStorage.getItem('theme')||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light'}catch(e){}})()</script>
+<style>
+/* Prototipo navegable: estructura por OBJETOS (estilo Twenty) con «path» de estados en la ficha (estilo Salesforce). Datos de ejemplo, nada se guarda. */
+:root{--bg:#F6F7F9;--card:#FFFFFF;--elev:#F1F3F6;--text:#111827;--muted:#5B6472;--line:rgba(17,24,39,.10);--line-strong:rgba(17,24,39,.22);--track:#E6E8EC;--accent:#4F46E5;--accent-t:#3730A3;--ok:#16A34A;--ok-t:#166534;--warn:#C96A04;--warn-t:#92400E;--bad:#DC2626;--bad-t:#991B1B;--idle:#7B8494;--on-fill:#FFFFFF;--pop:0 10px 32px rgba(17,24,39,.20);--font:ui-sans-serif,system-ui,-apple-system,"Segoe UI Variable","Segoe UI",Roboto,Arial,sans-serif;--mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,monospace}
+:root[data-theme="dark"]{--bg:#0B0D12;--card:#151922;--elev:#1C2130;--text:#E8EAF0;--muted:#9AA3B2;--line:rgba(255,255,255,.09);--line-strong:rgba(255,255,255,.22);--track:#232838;--accent:#9193FF;--accent-t:#B4B6FF;--ok:#34D399;--ok-t:#6EE7B7;--warn:#FBBF24;--warn-t:#FCD34D;--bad:#F87171;--bad-t:#FCA5A5;--idle:#6B7280;--on-fill:#0B0D12;--pop:0 10px 32px rgba(0,0,0,.6)}
+*{box-sizing:border-box}html{color-scheme:light}:root[data-theme="dark"]{color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--text);font:14.5px/1.5 var(--font);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;height:100vh;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}a{color:var(--accent-t)}
+code{font:12.5px var(--mono);background:var(--track);padding:1px 6px;border-radius:6px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted)}.small{font-size:13px}.mono{font-family:var(--mono)}
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);height:100vh}
+/* barra lateral */
+.side{background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px;gap:4px;min-height:0;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 10px;font-weight:700;letter-spacing:-.01em}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--accent);color:var(--on-fill);display:grid;place-items:center;font-size:16px}
+.psw{margin:0 4px 8px;width:calc(100% - 8px);background:var(--elev);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:2px}
+.psw b{font-size:14px}.psw span{font-size:12px;color:var(--muted)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:8px;color:var(--text);text-decoration:none;border:0;background:none;text-align:left;width:100%}
+.nav a:hover{background:var(--elev)}.nav a[aria-current=page]{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent-t);font-weight:600}
+.nav .ic{width:18px;text-align:center;opacity:.85}.nav .n{margin-left:auto;font-size:12px;color:var(--muted)}
+.nav .sep{height:1px;background:var(--line);margin:8px 6px}
+.side .foot{margin-top:auto;display:flex;flex-direction:column;gap:2px}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--accent);margin-left:auto;animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent)}50%{box-shadow:0 0 0 6px transparent}}
+/* zona principal */
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.top{display:flex;align-items:center;gap:12px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--card);flex-wrap:wrap}
+.crumb{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);min-width:0}.crumb b{color:var(--text)}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--elev);border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-width:220px}
+.search input{border:0;background:none;color:var(--text);font:inherit;outline:none;width:100%}
+.btn{border:1px solid var(--line-strong);background:var(--card);border-radius:10px;padding:6px 12px;font-weight:600;font-size:13.5px}
+.btn:hover{background:var(--elev)}.btn.pri{background:var(--accent);color:var(--on-fill);border-color:transparent}.btn.sm{padding:4px 10px;font-size:13px}
+.livebar{display:flex;align-items:center;gap:10px;padding:8px 20px;background:color-mix(in srgb,var(--accent) 8%,var(--card));border-bottom:1px solid var(--line);font-size:13.5px;min-width:0}
+.livebar .t{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.content{flex:1;min-height:0;overflow:auto;padding:18px 20px 40px}
+.page-h{display:flex;align-items:flex-end;gap:12px;margin-bottom:14px;flex-wrap:wrap}.page-h h1{margin:0;font-size:22px;letter-spacing:-.01em}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:10px;overflow:hidden;background:var(--card)}
+.seg button{border:0;background:none;padding:5px 12px;font-size:13px}.seg button[aria-pressed=true]{background:var(--accent);color:var(--on-fill);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--track);color:var(--text);white-space:nowrap}
+.chip.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok-t)}.chip.wip{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent-t)}
+.chip.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn-t)}.chip.bad{background:color-mix(in srgb,var(--bad) 18%,transparent);color:var(--bad-t)}
+.filter{border:1px solid var(--line-strong);background:var(--card);border-radius:999px;padding:3px 11px;font-size:13px}.filter[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:transparent}
+/* tabla */
+.tbl{width:100%;border-collapse:separate;border-spacing:0;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tbl th{text-align:left;font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:9px 12px;border-bottom:1px solid var(--line);background:var(--card);white-space:nowrap}
+.tbl td{padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:middle;min-width:0}
+.tbl tr:last-child td{border-bottom:0}.tbl tbody tr{cursor:pointer}.tbl tbody tr:hover td{background:var(--elev)}
+.tbl tr.grp td{background:var(--elev);font-weight:700;font-size:12.5px;letter-spacing:.02em;cursor:default;color:var(--muted)}
+.tbl td.t{max-width:380px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.id{font:600 12.5px var(--mono);color:var(--accent-t)}
+.prog{display:flex;align-items:center;gap:8px;min-width:96px}.prog i{flex:1;height:6px;background:var(--track);border-radius:4px;overflow:hidden}.prog i b{display:block;height:100%;background:var(--ok);border-radius:4px}
+.tblwrap{overflow-x:auto}
+/* tarjetas */
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;min-width:0}
+.card h3{margin:0 0 8px;font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.kpi{font-size:26px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.tree ul{list-style:none;margin:0;padding-left:16px;border-left:1px solid var(--line)}.tree>ul{padding-left:0;border:0}
+.tree li{padding:3px 0}.tree .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.link{background:none;border:0;padding:0;color:var(--accent-t);text-align:left;font-weight:600}.link:hover{text-decoration:underline}
+/* ficha (panel lateral) + path */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}.scrim.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(640px,100%);background:var(--bg);border-left:1px solid var(--line-strong);box-shadow:var(--pop);transform:translateX(105%);transition:transform .25s;z-index:40;display:flex;flex-direction:column}
+.drawer.on{transform:none}
+.dh{padding:14px 18px 10px;background:var(--card);border-bottom:1px solid var(--line)}
+.dh .trail{display:flex;gap:6px;font-size:12.5px;color:var(--muted);flex-wrap:wrap;margin-bottom:6px}
+.dh h2{margin:0;font-size:19px;letter-spacing:-.01em;line-height:1.25}
+.db{flex:1;overflow:auto;padding:14px 18px 40px;display:flex;flex-direction:column;gap:14px}
+.path{display:flex;gap:0;overflow-x:auto;padding:2px 0}
+.path .st{position:relative;flex:1 0 auto;min-width:86px;text-align:center;font-size:12.5px;font-weight:600;padding:8px 18px 8px 22px;background:var(--track);color:var(--muted);clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%,12px 50%);margin-left:-6px}
+.path .st:first-child{margin-left:0;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 50%,calc(100% - 12px) 100%,0 100%)}
+.path .st.done{background:color-mix(in srgb,var(--ok) 26%,var(--card));color:var(--ok-t)}.path .st.cur{background:var(--accent);color:var(--on-fill)}.path .st.bad{background:var(--bad);color:var(--on-fill)}
+.fields{display:grid;grid-template-columns:130px 1fr;gap:6px 12px;font-size:13.5px}.fields dt{color:var(--muted)}.fields dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.rel h3{display:flex;align-items:center;gap:8px}.rel h3 .n{font-weight:500;color:var(--muted);letter-spacing:0;text-transform:none}
+.rel table{width:100%;border-collapse:collapse}.rel td{padding:7px 4px;border-top:1px solid var(--line);font-size:13.5px}.rel tr:first-child td{border-top:0}.rel tr[data-go]{cursor:pointer}.rel tr[data-go]:hover td{background:var(--elev)}
+.tl{list-style:none;margin:0;padding:0}.tl li{display:flex;gap:10px;padding:5px 0;font-size:13.5px}.tl .tm{color:var(--muted);font:12px var(--mono);min-width:54px}
+.warnbox{background:color-mix(in srgb,var(--warn) 14%,var(--card));border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:12px;padding:10px 14px;font-size:13.5px}
+/* consola acoplada */
+.dock{border-top:1px solid var(--line-strong);background:var(--card);display:none;flex-direction:column;height:300px}.dock.on{display:flex}
+.dock .dh2{display:flex;gap:10px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dock select,.dock input{font:inherit;background:var(--bg);color:var(--text);border:1px solid var(--line-strong);border-radius:8px;padding:5px 8px;max-width:100%}
+.dock pre{flex:1;margin:0;padding:10px 14px;overflow:auto;font:12.5px/1.5 var(--mono);white-space:pre-wrap;background:var(--bg)}
+.ribbon{position:fixed;right:14px;bottom:14px;background:var(--text);color:var(--bg);font-size:12px;padding:5px 10px;border-radius:999px;opacity:.85;z-index:50;pointer-events:none}
+@media (max-width:900px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.top .btn.pri{display:none}.side{flex-direction:row;overflow-x:auto;padding:8px;border-right:0;border-bottom:1px solid var(--line);align-items:center}.brand,.psw,.nav .sep,.side .foot{display:none}.nav{flex-direction:row}.nav a{white-space:nowrap}.search{min-width:0;flex:1}.fields{grid-template-columns:100px 1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head>
+<body>
+<div class="app">
+  <aside class="side" aria-label="Navegación">
+    <div class="brand"><div class="logo" aria-hidden="true">⚙</div>Software Factory</div>
+    <button class="psw" id="psw" type="button" title="Cambiar de proyecto"><b id="pname">hodie</b><span id="pmeta"></span></button>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot nav">
+      <a href="#" id="b-console"><span class="ic">›_</span>Consola</a>
+      <a href="#" id="b-theme"><span class="ic">◐</span>Tema</a>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="top"><div class="crumb" id="crumb"></div>
+      <label class="search"><span aria-hidden="true">⌕</span><input id="q" placeholder="Buscar en esta lista  ( / )" aria-label="Buscar"></label>
+      <button class="btn pri" id="b-new" type="button">+ Nueva tarea</button></div>
+    <div class="livebar" id="live" role="status"></div>
+    <div class="content" id="content"></div>
+    <section class="dock" id="dock" aria-label="Consola">
+      <div class="dh2"><b>Consola</b>
+        <select id="c-act" aria-label="Acción"></select><input id="c-note" placeholder="Indicación opcional (p. ej. sobre SPEC-004)" size="34">
+        <button class="btn sm pri" id="c-run" type="button">Ejecutar</button><button class="btn sm" id="c-stop" type="button" disabled>Parar</button>
+        <button class="btn sm" id="c-close" type="button" style="margin-left:auto">Cerrar</button></div>
+      <pre id="c-out">La salida aparecerá aquí.</pre></section>
+  </div>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-hidden="true"><div class="dh" id="dh"></div><div class="db" id="db"></div></aside>
+<div class="ribbon">Prototipo · datos de ejemplo</div>
+
+<script>
+// ---------- datos de ejemplo (forma real: Hodie con SPEC-900 y T-900/T-901) ----------
+const PROJECTS = { hodie: { vault: 'Hodie-vault', compartida: false, repo: 'Hodie' }, criba: { vault: 'Criba-vault', compartida: true, repo: 'criba' }, cribaengine: { vault: 'Criba-vault', compartida: true, repo: 'cribaengine' } };
+const FASES = ['F0 · Base', 'F1 · MVP', 'F2 · Estándar'];
+const SPECS = [
+  { id: 'SPEC-001', t: 'Ciclos de entreno ligados a la comida', fase: 'F1 · MVP', rf: 'RF-03', estado: 'Aprobada', fr: 6, up: '26/10' },
+  { id: 'SPEC-002', t: 'Recetas con escalado y macros', fase: 'F2 · Estándar', rf: 'RF-05', estado: 'Borrador', fr: 5, up: '26/10' },
+  { id: 'SPEC-003', t: 'Fichas de ejercicio', fase: 'F2 · Estándar', rf: 'RF-06', estado: 'Borrador', fr: 4, up: '21/10' },
+  { id: 'SPEC-004', t: 'UX simple: cinco pestañas y dos toques', fase: 'F1 · MVP', rf: 'RF-01', estado: 'Aprobada', fr: 7, up: '26/10' },
+  { id: 'SPEC-900', t: 'Infraestructura mínima de tests', fase: 'F0 · Base', rf: 'infra', estado: 'Implementada', fr: 3, up: '30/10' },
+];
+const T = (id, t, spec, fase, estado, riesgo, extra = {}) => ({ id, t, spec, fase, estado, riesgo, proyecto: 'hodie', vueltas: 1, coste: 0, ...extra });
+const TASKS = [
+  T('T-900', 'Infraestructura mínima de tests (node --test)', 'SPEC-900', 'F0 · Base', 'Hecha', 'bajo', { coste: 0.30, commits: ['06794c6 chore(T-900): añade node --test…', 'dacf823 factory: T-900'], runs: [['builder', 'sonnet-5-5', 52, 0.22], ['reviewer', 'sonnet-5-5', 29, 0.08]] }),
+  T('T-901', 'Test de humo de package.json y .gitignore', 'SPEC-900', 'F0 · Base', 'Hecha', 'bajo', { coste: 0.17, commits: ['33051e5 test(T-901): comprueba package.json…', '2539af2 factory: T-901'], runs: [['builder', 'sonnet-5-5', 78, 0.08], ['reviewer', 'sonnet-5-5', 45, 0.09]] }),
+  T('T-202', 'Corregir grasa mínima 0,8 g/kg en el ciclado', 'SPEC-001', 'F1 · MVP', 'Review', 'bajo', { vueltas: 2, coste: 0.21, runs: [['builder', 'sonnet-5-5', 61, 0.10], ['reviewer', 'sonnet-5-5', 38, 0.07]] }),
+  T('T-204', 'Cambiar de bloque cambia el objetivo de Comida', 'SPEC-001', 'F1 · MVP', 'En cola', 'bajo'),
+  T('T-205', 'Semana de descarga: -40 % de series', 'SPEC-001', 'F1 · MVP', 'En cola', 'bajo'),
+  T('T-206', 'Sugerencia de ±125 kcal solo con confirmación', 'SPEC-001', 'F1 · MVP', 'En cola', 'alto'),
+  T('T-108', 'Hábito automático con dato del día', 'SPEC-004', 'F1 · MVP', 'Build', 'bajo', { coste: 0.05, runs: [['builder', 'sonnet-5-5', 34, 0.05]] }),
+  T('T-109', 'Pestaña Hoy cabe en 1,5 alturas', 'SPEC-004', 'F1 · MVP', 'En cola', 'bajo'),
+  T('T-190', 'Cierre de fase F1: pruebas de aceptación', 'SPEC-004', 'F1 · MVP', 'Bloqueada', 'alto', { motivo: 'Tests en rojo tras 3 vueltas: TC-401 no cabe a 390 px' }),
+  T('T-301', 'Escalado de raciones de una receta', 'SPEC-002', 'F2 · Estándar', 'En cola', 'bajo', { sinSpecAprobada: true }),
+  { id: 'T-31', t: 'Pipeline de ingesta de partículas', spec: 'SPEC-020', fase: 'F1 · MVP', estado: 'En cola', riesgo: 'bajo', proyecto: 'cribaengine', vueltas: 0, coste: 0 },
+  { id: 'T-32', t: 'Pantalla de resultados del análisis', spec: 'SPEC-020', fase: 'F1 · MVP', estado: 'Build', riesgo: 'bajo', proyecto: 'criba', vueltas: 1, coste: 0.04, runs: [['builder', 'sonnet-5-5', 40, 0.04]] },
+];
+const DOCS = [['REQ-01-Hodie-Requisitos', 'Requisitos', 'F0–F3'], ['TEC-01-Hodie-Planificacion', 'Planificación', '12 tareas'], ['TEC-02-Hodie-Plan-de-Pruebas', 'Plan de pruebas', '25 casos'], ['PRINCIPIOS', 'Principios', ''], ['CONVENCIONES', 'Convenciones', '3.1 kB'], ['BITACORA', 'Bitácora', '147 líneas']];
+const LIVE = ['Leyendo CONVENCIONES.md', 'Leyendo test/humo.test.js', 'Escribiendo test/package.test.js', 'Ejecutando node --test', 'Editando test/package.test.js', 'Ejecutando node --test', 'Razonando: los 18 tests pasan'];
+const PROMPTS = ['status_update.md', 'wiki_compilar.md', 'req_analisis.md', 'spec_revision.md', 'tec_arquitectura.md', 'test_plan.md'];
+
+// ---------- estado ----------
+const S = { proj: 'hodie', view: 'resumen', q: '', filtro: 'todas', agrupar: false, trail: [], liveI: 0, t0: Date.now() };
+const $ = id => document.getElementById(id);
+const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tasksOf = () => TASKS.filter(t => t.proyecto === S.proj);
+const specsOf = () => SPECS.filter(s => S.proj === 'hodie' ? true : false);
+const tareasDe = id => TASKS.filter(t => t.spec === id);
+const hecha = t => t.estado === 'Hecha';
+const chipEstado = e => `<span class="chip ${({ Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Build: 'wip', Review: 'wip', 'En cola': '', Borrador: 'warn', Bloqueada: 'bad' })[e] || ''}">${E(e)}</span>`;
+const riesgo = r => r === 'alto' ? '<span class="chip warn">riesgo alto</span>' : '<span class="chip">bajo</span>';
+const prog = (a, b) => `<div class="prog"><i><b style="width:${b ? Math.round(100 * a / b) : 0}%"></b></i><span class="small">${a}/${b}</span></div>`;
+const coste = c => c ? `$${c.toFixed(2)}` : '—';
+
+// ---------- path de estados (Salesforce): la ficha dice dónde está y qué falta ----------
+const PATH_TASK = ['En cola', 'Build', 'Review', 'Tests', 'Cierre', 'Hecha'];
+const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
+function pathHTML(etapas, actual, malo) {
+  const i = etapas.indexOf(actual);
+  return `<div class="path" role="list" aria-label="Estado">${etapas.map((e, k) => `<div class="st ${malo && k === i ? 'bad' : k < i ? 'done' : k === i ? 'cur' : ''}" role="listitem">${k < i ? '✓ ' : ''}${E(e)}</div>`).join('')}</div>`;
+}
+const taskStage = t => t.estado === 'Bloqueada' ? 'Review' : t.estado;
+function specStage(s) {
+  if (s.estado === 'Borrador') return 'Borrador';
+  const ts = tareasDe(s.id);
+  if (s.estado === 'Implementada' || (ts.length && ts.every(hecha))) return 'Implementada';
+  if (ts.some(t => ['Build', 'Review', 'Hecha'].includes(t.estado))) return 'En desarrollo';
+  return ts.length ? 'En cola' : 'Aprobada';
+}
+
+// ---------- vistas ----------
+const NAV = [['resumen', '▦', 'Resumen'], ['specs', '❖', 'Specs'], ['tareas', '☑', 'Tareas'], ['docs', '▤', 'Documentos'], ['actividad', '◉', 'Actividad'], ['consumo', '$', 'Consumo'], ['wiki', '✎', 'Wiki']];
+function renderNav() {
+  const n = { specs: specsOf().length, tareas: tasksOf().length, docs: DOCS.length };
+  $('nav').innerHTML = NAV.map(([k, ic, l]) => `<a href="#${k}" data-view="${k}" ${S.view === k ? 'aria-current="page"' : ''}><span class="ic">${ic}</span>${l}${k === 'actividad' ? '<span class="live-dot" title="En marcha"></span>' : n[k] != null ? `<span class="n">${n[k]}</span>` : ''}</a>`).join('');
+  const p = PROJECTS[S.proj];
+  $('pname').textContent = S.proj; $('pmeta').textContent = `${p.repo} · ${p.vault}${p.compartida ? ' (compartida)' : ''}`;
+}
+function renderCrumb() {
+  const lab = NAV.find(x => x[0] === S.view)[2];
+  $('crumb').innerHTML = `<span>${E(S.proj)}</span><span>/</span><b>${lab}</b>`;
+}
+const match = (...xs) => !S.q || xs.join(' ').toLowerCase().includes(S.q.toLowerCase());
+
+function viewResumen() {
+  const ts = tasksOf(), done = ts.filter(hecha).length, ss = specsOf();
+  const fase = f => { const fs = ss.filter(s => s.fase === f), ft = ts.filter(t => t.fase === f); return { fs, ft }; };
+  const tree = FASES.map(f => { const { fs, ft } = fase(f); if (!fs.length && !ft.length) return ''; return `<li><div class="row"><b>${f}</b> ${prog(ft.filter(hecha).length, ft.length)}</div><ul>${fs.map(s => `<li><div class="row"><button class="link" data-go="spec:${s.id}">${s.id}</button><span class="small muted">${E(s.t)}</span>${chipEstado(specStage(s))}</div><ul>${tareasDe(s.id).filter(t => t.proyecto === S.proj).map(t => `<li><div class="row"><button class="link" data-go="task:${t.id}">${t.id}</button><span class="small">${E(t.t)}</span>${chipEstado(t.estado)}</div></li>`).join('')}</ul></li>`).join('')}</ul></li>`; }).join('');
+  const bloq = ts.filter(t => t.estado === 'Bloqueada');
+  return `<div class="page-h"><h1>Resumen</h1><span class="muted">${PROJECTS[S.proj].compartida ? 'Bóveda compartida: solo se ven las tareas de este proyecto.' : 'Tu proyecto de un vistazo.'}</span></div>
+  ${bloq.length ? `<div class="warnbox" style="margin-bottom:14px"><b>${bloq.length} tarea bloqueada:</b> ${bloq.map(t => `<button class="link" data-go="task:${t.id}">${t.id}</button> ${E(t.motivo || '')}`).join(' · ')}</div>` : ''}
+  <div class="grid" style="margin-bottom:14px">
+    <div class="card"><h3>Tareas hechas</h3><div class="kpi">${done}<span class="muted" style="font-size:16px"> / ${ts.length}</span></div>${prog(done, ts.length)}</div>
+    <div class="card"><h3>Specs aprobadas</h3><div class="kpi">${ss.filter(s => s.estado !== 'Borrador').length}<span class="muted" style="font-size:16px"> / ${ss.length}</span></div><span class="small muted">${ss.filter(s => s.estado === 'Borrador').length} en borrador esperan aprobación</span></div>
+    <div class="card"><h3>Consumo (precio de lista)</h3><div class="kpi">${coste(ts.reduce((a, t) => a + t.coste, 0))}</div><span class="small muted">cuota semanal <b>87 %</b></span></div>
+    <div class="card"><h3>Ahora</h3><div class="small"><span class="chip wip">builder</span> T-108 · <span id="live-short">…</span></div></div></div>
+  <div class="card tree"><h3>Trazabilidad · fase → spec → tareas</h3><ul>${tree}</ul></div>`;
+}
+
+function viewSpecs() {
+  const ss = specsOf().filter(s => (S.filtro === 'todas' || s.estado === S.filtro) && match(s.id, s.t, s.fase, s.rf));
+  const fila = s => { const ts = tareasDe(s.id); const stg = specStage(s); return `<tr data-go="spec:${s.id}"><td><span class="id">${s.id}</span></td><td class="t">${E(s.t)}</td><td>${E(s.fase)}</td><td>${E(s.rf)}</td><td>${chipEstado(stg)}</td><td>${prog(ts.filter(hecha).length, ts.length)}</td><td class="muted">${s.up}</td></tr>`; };
+  const cuerpo = S.agrupar ? FASES.map(f => { const xs = ss.filter(s => s.fase === f); return xs.length ? `<tr class="grp"><td colspan="7">${f} · ${xs.length}</td></tr>${xs.map(fila).join('')}` : ''; }).join('') : ss.map(fila).join('');
+  return `<div class="page-h"><h1>Specs</h1>${toolbar(['todas', 'Borrador', 'Aprobada', 'Implementada'])}</div>
+  <div class="tblwrap"><table class="tbl"><thead><tr><th>ID</th><th>Título</th><th>Fase</th><th>RF</th><th>Estado</th><th>Tareas</th><th>Actualizada</th></tr></thead><tbody>${cuerpo || '<tr><td colspan="7" class="muted">Nada con ese filtro.</td></tr>'}</tbody></table></div>
+  <p class="small muted">Pulsa una fila para abrir su ficha: estado (path), tareas, documentos y commits relacionados.</p>`;
+}
+function toolbar(filtros) {
+  return `<div class="chips">${filtros.map(f => `<button class="filter" data-filtro="${f}" aria-pressed="${S.filtro === f}">${f[0].toUpperCase() + f.slice(1)}</button>`).join('')}</div>
+  <div class="seg" style="margin-left:auto"><button data-agrupar="0" aria-pressed="${!S.agrupar}">Lista</button><button data-agrupar="1" aria-pressed="${S.agrupar}">Agrupar por fase</button></div>`;
+}
+function viewTareas() {
+  const ts = tasksOf().filter(t => (S.filtro === 'todas' || t.estado === S.filtro) && match(t.id, t.t, t.spec, t.fase));
+  const fila = t => `<tr data-go="task:${t.id}"><td><span class="id">${t.id}</span></td><td class="t">${E(t.t)}</td><td><button class="link" data-go="spec:${t.spec}">${t.spec}</button></td><td>${E(t.fase)}</td><td>${chipEstado(t.estado)}</td><td>${riesgo(t.riesgo)}</td><td>${t.vueltas}</td><td>${coste(t.coste)}</td></tr>`;
+  const cuerpo = S.agrupar ? FASES.map(f => { const xs = ts.filter(t => t.fase === f); return xs.length ? `<tr class="grp"><td colspan="8">${f} · ${xs.length}</td></tr>${xs.map(fila).join('')}` : ''; }).join('') : ts.map(fila).join('');
+  return `<div class="page-h"><h1>Tareas</h1>${toolbar(['todas', 'En cola', 'Build', 'Review', 'Bloqueada', 'Hecha'])}</div>
+  <div class="tblwrap"><table class="tbl"><thead><tr><th>ID</th><th>Título</th><th>Spec</th><th>Fase</th><th>Estado</th><th>Riesgo</th><th>Vueltas</th><th>Coste*</th></tr></thead><tbody>${cuerpo || '<tr><td colspan="8" class="muted">Nada con ese filtro.</td></tr>'}</tbody></table></div>
+  <p class="small muted">* Precio de lista de la API; con suscripción es una medida relativa.</p>`;
+}
+function viewDocs() {
+  return `<div class="page-h"><h1>Documentos</h1><span class="muted">Bóveda ${PROJECTS[S.proj].vault}</span></div>
+  <div class="tblwrap"><table class="tbl"><thead><tr><th>Documento</th><th>Tipo</th><th>Detalle</th><th></th></tr></thead><tbody>${DOCS.filter(d => match(...d)).map(d => `<tr><td><b>${E(d[0])}</b></td><td>${E(d[1])}</td><td class="muted">${E(d[2])}</td><td><button class="btn sm" type="button">Abrir en Obsidian</button></td></tr>`).join('')}</tbody></table></div>`;
+}
+function viewActividad() {
+  const ev = LIVE.slice(0, S.liveI + 1).reverse();
+  return `<div class="page-h"><h1>Actividad</h1><span class="muted">En directo: lo que hace el agente ahora y lo que hizo antes.</span></div>
+  <div class="card"><h3>T-108 · builder · claude-sonnet-5-5</h3><ul class="tl">${ev.map((e, i) => `<li><span class="tm">${i === 0 ? 'ahora' : `-${i * 3}s`}</span><span>${E(e)}</span></li>`).join('')}</ul></div>`;
+}
+function viewConsumo() {
+  const filas = [['builder', 'sonnet-5-5', 5, 0.57, 264], ['reviewer', 'sonnet-5-5', 4, 0.23, 141], ['reviewer (reintento)', 'haiku-5-5', 1, 0.01, 4]];
+  return `<div class="page-h"><h1>Consumo</h1><span class="muted">Tokens, coste y tiempo por agente, modelo y tarea.</span></div>
+  <div class="grid"><div class="card"><h3>Cuota semanal</h3><div class="kpi">87 %</div><div class="prog" style="margin-top:8px"><i><b style="width:87%;background:var(--warn)"></b></i></div><span class="small muted">En ámbar desde el 75 %, en rojo desde el 90 %.</span></div>
+  <div class="card"><h3>Total del proyecto</h3><div class="kpi">${coste(tasksOf().reduce((a, t) => a + t.coste, 0))}</div><span class="small muted">${tasksOf().filter(t => t.coste).length} tareas con consumo</span></div></div>
+  <div class="tblwrap" style="margin-top:14px"><table class="tbl"><thead><tr><th>Agente</th><th>Modelo</th><th>Llamadas</th><th>Coste*</th><th>Tiempo</th></tr></thead><tbody>${filas.map(f => `<tr><td>${f[0]}</td><td>${f[1]}</td><td>${f[2]}</td><td>$${f[3].toFixed(2)}</td><td>${f[4]} s</td></tr>`).join('')}</tbody></table></div>`;
+}
+function viewWiki() {
+  return `<div class="page-h"><h1>Wiki</h1><span class="muted">Bóveda de conocimiento (solo lectura).</span></div>
+  <div class="grid">${[['Glosario', '24 términos'], ['Temas', '9 notas'], ['Contexto', '4 notas'], ['Lecciones', '2 notas'], ['Reuniones', '6 notas']].map(([a, b]) => `<div class="card"><h3>${a}</h3><div class="kpi" style="font-size:20px">${b}</div><button class="btn sm" type="button" style="margin-top:8px">Leer</button></div>`).join('')}</div>`;
+}
+const VIEWS = { resumen: viewResumen, specs: viewSpecs, tareas: viewTareas, docs: viewDocs, actividad: viewActividad, consumo: viewConsumo, wiki: viewWiki };
+
+// ---------- fichas ----------
+const rel = (titulo, n, cuerpo) => `<section class="card rel"><h3>${titulo}${n != null ? `<span class="n">${n}</span>` : ''}</h3>${cuerpo}</section>`;
+function fichaSpec(s) {
+  const ts = tareasDe(s.id), stg = specStage(s);
+  const frCub = Math.min(s.fr, ts.length + 1);
+  return { titulo: s.t, id: s.id, estado: chipEstado(stg), html: `
+    ${pathHTML(PATH_SPEC, stg)}
+    <section class="card"><dl class="fields"><dt>Fase</dt><dd>${E(s.fase)}</dd><dt>Requisito</dt><dd>${E(s.rf)} <span class="muted">(REQ-01)</span></dd><dt>Estado en Diseño</dt><dd>${E(s.estado)} · revisada ${s.up}</dd><dt>Cobertura</dt><dd>${frCub}/${s.fr} FR con tarea</dd><dt>Fichero</dt><dd><code>02_Requisitos_y_Consultoria/specs/${s.id}.md</code> <button class="link" type="button">Abrir en Obsidian</button></dd></dl></section>
+    ${s.estado === 'Borrador' ? `<div class="warnbox">Esta spec está en <b>Borrador</b>: sus tareas esperan en la cola hasta que se apruebe. <button class="btn sm" type="button" data-co="spec_revision.md" data-nota="sobre ${s.id}">Revisar con IA en la consola</button></div>` : ''}
+    ${rel('Tareas', ts.length, ts.length ? `<table>${ts.map(t => `<tr data-go="task:${t.id}"><td><span class="id">${t.id}</span></td><td>${E(t.t)}</td><td>${chipEstado(t.estado)}</td><td class="muted">${coste(t.coste)}</td></tr>`).join('')}</table>` : '<span class="muted small">Sin tareas todavía.</span>')}
+    ${rel('Documentos relacionados', 3, `<table><tr><td>REQ-01-Hodie-Requisitos</td><td class="muted">${E(s.rf)}</td></tr><tr><td>TEC-01-Hodie-Planificacion</td><td class="muted">${ts.length} tareas</td></tr><tr><td>TEC-02-Hodie-Plan-de-Pruebas</td><td class="muted">${s.fr} SC</td></tr></table>`)}` };
+}
+function fichaTask(t) {
+  const s = SPECS.find(x => x.id === t.spec);
+  const runs = t.runs || [], malo = t.estado === 'Bloqueada';
+  return { titulo: t.t, id: t.id, estado: chipEstado(t.estado), html: `
+    ${pathHTML(PATH_TASK, taskStage(t), malo)}
+    ${malo ? `<div class="warnbox"><b>Bloqueada:</b> ${E(t.motivo)} <button class="btn sm" type="button">Ver nota en revisar/</button></div>` : ''}
+    <section class="card"><dl class="fields"><dt>Spec</dt><dd>${s ? `<button class="link" data-go="spec:${s.id}">${s.id}</button> ${E(s.t)}` : `<span class="chip warn">${E(t.spec)} sin ficha en esta bóveda</span>`}</dd><dt>Fase</dt><dd>${E(t.fase)}</dd><dt>Proyecto</dt><dd>${E(t.proyecto)}${PROJECTS[t.proyecto]?.compartida ? ' <span class="chip">bóveda compartida</span>' : ''}</dd><dt>Riesgo</dt><dd>${riesgo(t.riesgo)}</dd><dt>Vueltas</dt><dd>${t.vueltas}</dd><dt>Coste*</dt><dd>${coste(t.coste)}</dd></dl>${t.sinSpecAprobada ? '<p class="small muted" style="margin:8px 0 0">Espera: su spec no está aprobada.</p>' : ''}</section>
+    ${rel('Ejecuciones de agentes', runs.length, runs.length ? `<table>${runs.map(r => `<tr><td><b>${r[0]}</b></td><td class="muted">${r[1]}</td><td>${r[2]} s</td><td>$${r[3].toFixed(2)}</td></tr>`).join('')}</table>` : '<span class="muted small">Todavía no ha pasado por ningún agente.</span>')}
+    ${rel('Commits y PR', (t.commits || []).length, (t.commits || []).length ? `<ul class="tl">${t.commits.map(c => `<li><span class="tm">${c.slice(0, 7)}</span><span>${E(c.slice(8))}</span></li>`).join('')}</ul>` : '<span class="muted small">Sin commits todavía.</span>')}
+    ${rel('Línea de tiempo', 4, `<ul class="tl"><li><span class="tm">01:34</span><span>builder: tarea construida (${t.id})</span></li><li><span class="tm">01:35</span><span>reviewer: VEREDICTO OK · riesgo ${t.riesgo}</span></li><li><span class="tm">01:36</span><span>tests en verde</span></li><li><span class="tm">01:36</span><span>fusionada en main</span></li></ul>`)}` };
+}
+function openRecord(kind, id, push = true) {
+  const rec = kind === 'spec' ? fichaSpec(SPECS.find(s => s.id === id) || SPECS[0]) : fichaTask(TASKS.find(t => t.id === id) || TASKS[0]);
+  if (push) S.trail = S.trail.filter(x => !(x.kind === kind && x.id === id)).concat({ kind, id });
+  const trail = S.trail.map((x, i) => `<button class="link" data-trail="${i}">${x.id}</button>`).join('<span>›</span>');
+  $('dh').innerHTML = `<div class="trail"><span>${E(S.proj)}</span><span>/</span>${trail}</div><div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><div class="id">${rec.id}</div><h2>${E(rec.titulo)}</h2></div>${rec.estado}<button class="btn sm" id="d-close" type="button" aria-label="Cerrar">✕</button></div>`;
+  $('db').innerHTML = rec.html; $('db').scrollTop = 0;
+  $('drawer').classList.add('on'); $('scrim').classList.add('on'); $('drawer').setAttribute('aria-hidden', 'false');
+  history.replaceState(null, '', `#${kind === 'spec' ? 'specs' : 'tareas'}/${id}`);
+}
+function closeRecord() { $('drawer').classList.remove('on'); $('scrim').classList.remove('on'); $('drawer').setAttribute('aria-hidden', 'true'); S.trail = []; history.replaceState(null, '', '#' + S.view); }
+
+// ---------- pintado ----------
+function render() { renderNav(); renderCrumb(); $('content').innerHTML = VIEWS[S.view](); $('q').placeholder = S.view === 'specs' || S.view === 'tareas' || S.view === 'docs' ? 'Buscar en esta lista  ( / )' : 'Buscar  ( / )'; }
+function setView(v) { S.view = v; S.filtro = 'todas'; S.q = ''; $('q').value = ''; render(); history.replaceState(null, '', '#' + v); }
+function tickLive() {
+  const i = S.liveI % LIVE.length, el = Math.floor((Date.now() - S.t0) / 1000);
+  $('live').innerHTML = `<span class="live-dot" style="margin:0"></span><span class="t"><b>builder</b> · ${E(LIVE[i])}</span><span class="chip wip">${Math.floor(el / 60)}:${String(el % 60).padStart(2, '0')}</span><span class="chip">T-108 · vuelta 1</span><span class="chip">${i + 2} herramientas</span><span class="chip warn">cuota semanal 87 %</span>`;
+  const sh = $('live-short'); if (sh) sh.textContent = LIVE[i];
+}
+setInterval(() => { S.liveI = (S.liveI + 1) % LIVE.length; tickLive(); if (S.view === 'actividad') $('content').innerHTML = viewActividad(); }, 2800);
+setInterval(tickLive, 1000);
+
+// ---------- eventos (delegación) ----------
+document.addEventListener('click', e => {
+  const go = e.target.closest('[data-go]');
+  if (go) { e.stopPropagation(); const [k, id] = go.dataset.go.split(':'); if (k === 'spec' && !SPECS.find(s => s.id === id)) return; openRecord(k, id); return; }
+  const v = e.target.closest('[data-view]'); if (v) { e.preventDefault(); setView(v.dataset.view); return; }
+  const f = e.target.closest('[data-filtro]'); if (f) { S.filtro = f.dataset.filtro; render(); return; }
+  const g = e.target.closest('[data-agrupar]'); if (g) { S.agrupar = g.dataset.agrupar === '1'; render(); return; }
+  const tr = e.target.closest('[data-trail]'); if (tr) { const i = Number(tr.dataset.trail); const x = S.trail[i]; S.trail = S.trail.slice(0, i + 1); openRecord(x.kind, x.id, false); return; }
+  const co = e.target.closest('[data-co]'); if (co) { openConsole(co.dataset.co, co.dataset.nota); return; }
+  if (e.target.closest('#d-close') || e.target.id === 'scrim') closeRecord();
+});
+$('q').addEventListener('input', e => { S.q = e.target.value; const c = $('content'), top = c.scrollTop; render(); c.scrollTop = top; });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if ($('drawer').classList.contains('on')) closeRecord(); else $('dock').classList.remove('on'); }
+  if (e.key === '/' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); $('q').focus(); }
+});
+$('psw').addEventListener('click', () => { const ks = Object.keys(PROJECTS); S.proj = ks[(ks.indexOf(S.proj) + 1) % ks.length]; closeRecord(); render(); });
+$('b-theme').addEventListener('click', e => { e.preventDefault(); const d = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = d; try { localStorage.setItem('theme', d); } catch {} });
+$('b-new').addEventListener('click', () => alert('Prototipo: aquí se abriría el formulario de «Nueva tarea» (con spec, fase y proyecto).'));
+
+// ---------- consola acoplada (simulada) ----------
+let runTimer = null;
+function openConsole(file, nota) { $('dock').classList.add('on'); if (file) $('c-act').value = file; if (nota != null) $('c-note').value = nota; $('c-out').textContent = 'Consola preparada. Pulsa Ejecutar (gasta cuota).'; }
+$('c-act').innerHTML = `<optgroup label="Prompts de la bóveda">${PROMPTS.map(p => `<option>${p}</option>`).join('')}</optgroup><optgroup label="Factory"><option>Ejecutar la factory (1 tarea)</option><option>Estado del motor</option><option>Tests del proyecto</option></optgroup>`;
+$('b-console').addEventListener('click', e => { e.preventDefault(); $('dock').classList.toggle('on'); });
+$('c-close').addEventListener('click', () => $('dock').classList.remove('on'));
+$('c-run').addEventListener('click', () => {
+  const act = $('c-act').value;
+  if (/\.md$|Ejecutar la factory/.test(act) && !confirm('Esto usa agentes reales y gasta cuota de tu suscripción.\n\n¿Lanzar «' + act + '»? (en el prototipo solo se simula)')) return;
+  const out = $('c-out'), lines = [`$ ${act}${$('c-note').value ? ' · ' + $('c-note').value : ''}`, 'Leyendo prompts/' + act, 'Leyendo 00_STATUS_CLIENTE.md', 'Escribiendo 00_STATUS_CLIENTE.md', 'Resumen: STATUS actualizado (2 fases, 3 specs).', '[terminada bien]'];
+  out.textContent = ''; $('c-run').disabled = true; $('c-stop').disabled = false; let i = 0;
+  runTimer = setInterval(() => { out.textContent += lines[i++] + '\n'; out.scrollTop = out.scrollHeight; if (i >= lines.length) stop(); }, 700);
+});
+function stop() { clearInterval(runTimer); $('c-run').disabled = false; $('c-stop').disabled = true; }
+$('c-stop').addEventListener('click', () => { stop(); $('c-out').textContent += '[parada]\n'; });
+
+// ---------- arranque (enlaces profundos: #specs/SPEC-900, #tareas/T-901) ----------
+(function init() {
+  const [v, id] = location.hash.slice(1).split('/');
+  if (VIEWS[v]) S.view = v;
+  render(); tickLive();
+  if (id) openRecord(v === 'specs' ? 'spec' : 'task', id);
+})();
+</script></body></html>

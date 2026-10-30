@@ -10,4 +10,6 @@
     AutoPR          = $false   # true: en riesgo alto empuja la rama y abre un PR en BORRADOR (necesita remoto y gh); nunca fusiona
     PrDraft         = $true    # abrir el PR en borrador
     PrRemote        = 'origin' # remoto al que se empuja
+    ProjectName     = ''       # nombre del proyecto (lo escribe new-project.ps1): las tareas con «proyecto: <nombre>» son suyas
+    SharedVault     = $false   # $true: la bóveda la comparten varios proyectos; una tarea sin «proyecto:» no se ejecuta en ninguno
 }

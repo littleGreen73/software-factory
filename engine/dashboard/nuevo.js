@@ -23,7 +23,8 @@ export function openNuevo(onCreated) {
     <label for="np-vk">Bóveda de conocimiento</label>
     <select id="np-vk" name="vaultKind"><option value="nueva">Nueva, desde la plantilla</option><option value="existente">Adoptar una existente</option></select>
     <div id="np-vault-box" hidden><input id="np-vault" name="vault" autocomplete="off" placeholder="C:\\ruta\\a\\la\\boveda" style="margin-top:8px">
-      <div class="sub" style="margin-top:6px">No se modifica nada de lo que ya hay: solo se crea lo que falte (carpetas de tareas, specs…).</div></div>
+      <div class="sub" style="margin-top:6px">No se modifica nada de lo que ya hay: solo se crea lo que falte (carpetas de tareas, specs…).</div>
+      <label class="chk" style="margin-top:10px!important"><input type="checkbox" name="sharedVault" id="np-shared"> Bóveda compartida con otro proyecto (p. ej. un engine y su app: dos repos, una bóveda). Cada tarea llevará <code>proyecto: nombre</code>.</label></div>
     <label for="np-test">Comando de tests</label><input id="np-test" name="testCmd" value="npm test" maxlength="200">
     <label for="np-base">Rama base</label><input id="np-base" name="baseBranch" value="main" maxlength="60">
     <label class="chk" style="margin-top:12px!important"><input type="checkbox" name="runTests" id="np-run"> Probar los tests ahora (línea base; solo con repo local, puede tardar)</label>
@@ -43,6 +44,7 @@ export function openNuevo(onCreated) {
       testCmd: String(f.get('testCmd') || '').trim() || 'npm test',
       baseBranch: String(f.get('baseBranch') || '').trim() || 'main',
       runTests: f.get('runTests') === 'on',
+      sharedVault: f.get('vaultKind') === 'existente' && f.get('sharedVault') === 'on',
     };
   };
   const reset = () => { $('np-create').disabled = true; };

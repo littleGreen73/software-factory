@@ -19,7 +19,7 @@ const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
-  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/consola.js': ['consola.js', JS],
+  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/consola.js': ['consola.js', JS], '/prototipo': ['prototipo/index.html', 'text/html; charset=utf-8'],
 };
 const DOCS = {
   bitacora: ['03_Arquitectura_y_Codigo/BITACORA.md', 'Bitácora'],
@@ -92,6 +92,16 @@ export function createServer(opts = {}) {
     statusCache.set(name, { t: Date.now(), v });
     return v;
   }
+  // En una bóveda compartida cada proyecto ve en su cola solo sus tareas (`proyecto: <nombre>`); las que no dicen de quién son se cuentan aparte
+  function colaDe(home, tasks) {
+    const cfg = readAll(path.join(home, 'factory.psd1'));
+    const me = (cfg.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '';
+    const compartida = /SharedVault\s*=\s*\$true/.test(cfg) && !!me;
+    const dueno = (dir, f) => (readAll(path.join(dir, f)).match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '';
+    const quedan = (k, estricto) => { const dir = path.join(tasks, k); return listMd(dir).filter(f => { if (!compartida) return true; const o = dueno(dir, f); return o ? o === me : !estricto; }); };
+    const sinProyecto = compartida ? listMd(path.join(tasks, 'pending')).filter(f => !dueno(path.join(tasks, 'pending'), f)) : [];
+    return { pendientes: quedan('pending', true), hechas: quedan('done', false), bloqueadas: quedan('blocked', false), compartida, sinProyecto };
+  }
   function statusRaw(name) {
     const home = registry()[name];
     if (!home) return { error: 'Proyecto no registrado' };
@@ -112,9 +122,7 @@ export function createServer(opts = {}) {
       state, steps, vault: vaultReal,
       tests: ls(logs).filter(f => f.endsWith('-tests.log')),
       bloqueos: ls(path.join(vault, 'revisar')).filter(f => f.endsWith('-bloqueada.md')),
-      pendientes: listMd(path.join(tasks, 'pending')),
-      hechas: listMd(path.join(tasks, 'done')),
-      bloqueadas: listMd(path.join(tasks, 'blocked')),
+      ...colaDe(home, tasks),
       ramas: git(target, 'branch', '--list', 'factory/*').split('\n').filter(Boolean),
       commits: git(target, 'log', '--all', '--oneline', '-n', '8').split('\n').filter(Boolean),
       bitacora: readText(path.join(vault, '03_Arquitectura_y_Codigo', 'BITACORA.md'), 1500),
@@ -261,7 +269,7 @@ export function createServer(opts = {}) {
     throw new HttpError(400, 'Tipo de documento desconocido');
   }
 
-  function handoff(home, ids, altos) {
+  function handoff(home, ids, altos, proyecto = '') {
     const vault = path.join(home, 'vault');
     const tec = parseTec(vault);
     const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
@@ -271,7 +279,7 @@ export function createServer(opts = {}) {
       const t = tec.find(x => x.id === id);
       if (!t) { omitidas.push({ id, motivo: 'no está en el TEC' }); continue; }
       if (enCola.has(id)) { omitidas.push({ id, motivo: 'ya está en la cola' }); continue; }
-      const body = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nriesgo: ${altos.includes(id) ? 'alto' : 'bajo'}\n${t.spec ? `spec: ${t.spec}\n` : ''}estado: pendiente\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\n## Qué se pide\n${oneLine(t.titulo, 300)}\n\n(Etiquetas: ${oneLine(t.labels, 80) || '—'} · Depende de: ${oneLine(t.depende, 80) || '—'} · RF: ${oneLine(t.rf, 80) || '—'})\n\n## Criterio de «hecho»\n- [ ] ${oneLine(t.hecho, 300) || 'Tests en verde'}\n`;
+      const body = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nriesgo: ${altos.includes(id) ? 'alto' : 'bajo'}\n${proyecto ? `proyecto: ${proyecto}\n` : ''}${t.spec ? `spec: ${t.spec}\n` : ''}estado: pendiente\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\n## Qué se pide\n${oneLine(t.titulo, 300)}\n\n(Etiquetas: ${oneLine(t.labels, 80) || '—'} · Depende de: ${oneLine(t.depende, 80) || '—'} · RF: ${oneLine(t.rf, 80) || '—'})\n\n## Criterio de «hecho»\n- [ ] ${oneLine(t.hecho, 300) || 'Tests en verde'}\n`;
       creadas.push(rel(home, writeNew(path.join(tasksDir, 'pending'), `${t.id}-${slug(t.titulo)}`, '.md', body)));
       enCola.add(id);
     }
@@ -401,7 +409,10 @@ export function createServer(opts = {}) {
         }
         if (action === 'handoff') {
           const only = a => (Array.isArray(a) ? a : []).filter(i => /^T-\d+$/.test(i)).slice(0, 200);
-          return json(res, 201, handoff(home, only(body.ids), only(body.altos)));
+          {
+          const quien = String(body.proyecto || body.project || '');
+          return json(res, 201, handoff(home, only(body.ids), only(body.altos), NAME_OK.test(quien) && registry()[quien] ? quien : ''));
+        }
         }
         throw new HttpError(404, 'Acción desconocida');
       }

@@ -12,6 +12,8 @@ for ($i = 0; $i -lt $Max; $i++) {
         if ($t.empty) {
             Write-Host 'Cola vacía.'
             if ($t.waiting) { Write-Host "Esperando que se apruebe su spec en Diseño: $($t.waiting -join ', ')" }
+            if ($t.sinProyecto) { Write-Host "Bóveda compartida: estas tareas no dicen de qué proyecto son y no se ejecutan; añade «proyecto: <nombre>»: $($t.sinProyecto -join ', ')" }
+            if ($t.ajenas) { Write-Host "$($t.ajenas) tarea(s) de otros proyectos que comparten la bóveda (no se tocan)." }
             break
         }
         Write-Host "== $($t.id) (riesgo declarado: $($t.risk))$(if ($t.spec) { ' · spec aprobada de Diseño, sin spec_writer' })"

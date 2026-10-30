@@ -93,9 +93,15 @@ export function checkNew(opts, ctx) {
   else if (!path.isAbsolute(vault) || !isDir(vault)) add('bad', 'boveda', 'La bóveda no existe', 'Indica la carpeta de la bóveda con ruta absoluta.');
   else {
     const rv = real(vault);
-    const dueño = Object.entries(ctx.registry).find(([, h]) => real(path.join(h, 'vault')) === rv);
-    if (dueño) add('bad', 'boveda', `Esa bóveda ya la usa el proyecto «${dueño[0]}»`, 'Una bóveda pertenece a un solo proyecto.');
+    const duenos = Object.entries(ctx.registry).filter(([, h]) => real(path.join(h, 'vault')) === rv).map(([n]) => n);
+    const compartida = !!opts.sharedVault;
+    if (duenos.length && !compartida) add('bad', 'boveda', `Esa bóveda ya la usa el proyecto «${duenos[0]}»`, 'Si es a propósito (dos repos, una bóveda), marca «Bóveda compartida».');
+    else if (compartida && !duenos.length) add('bad', 'boveda', 'No hay ningún otro proyecto con esa bóveda', 'Desmarca «Bóveda compartida»: solo se usa para compartir una bóveda que ya tiene dueño.');
     else {
+      if (duenos.length) {
+        add('warn', 'compartida', `Bóveda compartida con: ${duenos.join(', ')}`, `Cada tarea llevará «proyecto: <nombre>»; las que no lo digan no se ejecutan en ninguno. Si ${duenos[0]} tiene tareas pendientes sin «proyecto:», se le anotan. No lances las dos factories a la vez.`);
+        plan.push(`Compartir la bóveda con ${duenos.join(', ')} (tareas separadas por «proyecto:»)`);
+      }
       const mds = (() => { let n = 0; const walk = (d, depth) => { if (depth > 4 || n > 500) return; let es = []; try { es = fs.readdirSync(d, { withFileTypes: true }); } catch { return; } for (const e of es) { if (e.name.startsWith('.')) continue; if (e.isDirectory()) walk(path.join(d, e.name), depth + 1); else if (e.name.endsWith('.md')) n++; } }; walk(vault, 0); return n; })();
       add('ok', 'boveda', 'Bóveda existente: se adopta', `${vault} · ${mds >= 500 ? '500+' : mds} notas. No se modifica nada de lo que ya hay.`);
       const falta = vaultFaltante(vault, ctx.required);
@@ -132,6 +138,7 @@ export function createProject(opts, ctx) {
   if (opts.repo) args.push('-TargetRepo', String(opts.repo).trim());
   if (opts.repoMode === 'enlazar') args.push('-LinkRepo');
   if (opts.vault) args.push('-Vault', String(opts.vault).trim());
+  if (opts.sharedVault) args.push('-SharedVault');
   return new Promise((resolve, reject) => {
     execFile('powershell', args, { encoding: 'utf8', timeout: 180000, env: { ...process.env, FACTORY_REGISTRY: ctx.registryFile } }, (err, stdout, stderr) => {
       if (err) { const e = new Error(`new-project.ps1 falló: ${String(stderr || err.message).trim().split('\n').slice(0, 3).join(' ')}`); e.status = 500; return reject(e); }

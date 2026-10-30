@@ -174,3 +174,32 @@ test('crear de verdad: adopta la bóveda y el repo, completa lo que falta sin to
   const dup = await post('/api/projects/new', { name: 'hodie' });
   assert.equal(dup.status, 409);
 });
+
+test('bóveda compartida: sin marcarlo se rechaza; marcado, se crea el segundo proyecto y se reparten las tareas', async () => {
+  const pend = path.join(vaultExistente, '03_Arquitectura_y_Codigo', 'tasks', 'pending');
+  w(path.join(pend, 'T-1-antigua.md'), '---\nid: T-1\ntitulo: "Antigua"\n---\ntarea');           // pendiente de «hodie» sin proyecto: (anterior a compartir)
+  const sin = await post('/api/projects/check', { name: 'hodie2', repo, vault: vaultExistente });
+  assert.equal(sin.json.ok, false); assert.equal(nivel(sin.json, 'boveda'), 'bad');
+  const rechazado = await post('/api/projects/new', { name: 'hodie2', repo, vault: vaultExistente });
+  assert.equal(rechazado.status, 409);
+  const hueco = await post('/api/projects/check', { name: 'hodie2', repo, vault: vaultExistente, sharedVault: true });
+  assert.equal(hueco.json.ok, true); assert.equal(nivel(hueco.json, 'compartida'), 'warn');
+  assert.ok(hueco.json.checks.find(c => c.id === 'compartida').titulo.includes('hodie'));
+  const solo = await post('/api/projects/check', { name: 'otro', vault: path.join(tmp, 'boveda-nueva-xyz'), sharedVault: true });
+  assert.equal(solo.json.ok, false, 'compartir exige una bóveda que ya tenga dueño');
+
+  const r = await post('/api/projects/new', { name: 'hodie2', repo, repoMode: 'clonar', vault: vaultExistente, sharedVault: true, testCmd: 'node --test', baseBranch: 'main' });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  const cfg = n => fs.readFileSync(path.join(projectsRoot, n, 'factory.psd1'), 'utf8');
+  assert.match(cfg('hodie2'), /ProjectName\s*=\s*'hodie2'/); assert.match(cfg('hodie2'), /SharedVault\s*=\s*\$true/);
+  assert.match(cfg('hodie'), /SharedVault\s*=\s*\$true/, 'el proyecto que ya existía pasa a compartida');
+  assert.match(cfg('hodie'), /ProjectName\s*=\s*'hodie'/);
+  assert.match(fs.readFileSync(path.join(pend, 'T-1-antigua.md'), 'utf8'), /^proyecto: hodie$/m, 'su tarea pendiente sin proyecto se le anota');
+
+  w(path.join(pend, 'T-2-nueva.md'), '---\nid: T-2\nproyecto: hodie2\n---\ntarea');
+  w(path.join(pend, 'T-3-huerfana.md'), '---\nid: T-3\n---\ntarea');
+  const a = (await request('GET', '/api/status?project=hodie')).json, b = (await request('GET', '/api/status?project=hodie2')).json;
+  assert.deepEqual(a.pendientes, ['T-1-antigua.md']);
+  assert.deepEqual(b.pendientes, ['T-2-nueva.md']);
+  assert.equal(a.compartida, true); assert.deepEqual(b.sinProyecto, ['T-3-huerfana.md']);
+});
