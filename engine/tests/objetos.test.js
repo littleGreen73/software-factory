@@ -233,3 +233,22 @@ test('restaurar varias a la vez (el botón «Restaurar todas»): las de la cola 
   assert.ok((await get('/api/design?project=p')).json.handoff.some(h => h.id === 'T-102'));
   assert.equal((await get('/api/objetos?project=p')).json.tareas.find(t => t.id === 'T-002').etapa, 'En cola');
 });
+
+test('devolver al backlog: una tarea de la cola que viene del TEC vuelve a «Sin enviar» y se vuelve a ofrecer; el fichero se archiva', async () => {
+  fs.rmSync(path.join(home, '.factory', 'state.json'), { force: true });
+  w(path.join(colaDir('pending'), 'T-201-extra.md'), '---\nid: T-201\n---\nsin TEC');
+  await new Promise(r => setTimeout(r, 2200));
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.find(t => t.id === 'T-002').etapa, 'En cola');
+  const r = await post('/api/tareas/devolver', { project: 'p', ids: ['T-002', 'T-201', 'T-001', 'T-999'] });
+  assert.deepEqual(r.json.devueltas.map(x => x.id), ['T-002']);
+  const por = Object.fromEntries(r.json.omitidas.map(x => [x.id, x.motivo]));
+  assert.match(por['T-201'], /no viene del TEC/); assert.match(por['T-001'], /no está en la cola/); assert.match(por['T-999'], /no está en la cola/);
+  assert.ok(!fs.readdirSync(colaDir('pending')).some(f => f.startsWith('T-002')), 'sale de la cola');
+  assert.ok(fs.readdirSync(path.join(home, 'vault', 'archivo')).some(f => /^\d{4}-\d{2}-\d{2}-T-002/.test(f)), 'se archiva con la fecha, no se borra');
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.find(t => t.id === 'T-002').etapa, 'Sin enviar');
+  assert.ok((await get('/api/design?project=p')).json.handoff.some(h => h.id === 'T-002'), 'vuelve a salir en Enviar a Desarrollo');
+  fs.writeFileSync(path.join(home, '.factory', 'state.json'), JSON.stringify({ id: 'T-003', status: 'en curso', nextStage: 'build', round: 1 }));
+  await new Promise(r => setTimeout(r, 2200));
+  assert.match((await post('/api/tareas/devolver', { project: 'p', ids: ['T-003'] })).json.omitidas[0].motivo, /ejecutando/);
+  assert.equal((await post('/api/tareas/devolver', { project: 'p', ids: ['T-101'] }, '')).status, 403);
+});

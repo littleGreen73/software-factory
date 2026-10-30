@@ -270,7 +270,19 @@ async function restaurarTodas() {
     await Promise.all([loadObjetos(), loadEstado()]); render();
   } catch (e) { toast(e.message, 'bad'); }
 }
-bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas);
+// «Devolver todas al backlog»: saca de la cola las tareas del TEC que aún no se han ejecutado (vuelven a «Sin enviar»)
+async function devolverTodas() {
+  const ids = (objetosData[sel]?.tareas || []).filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).map(t => t.id);
+  if (!ids.length) return;
+  if (!confirm(`¿Devolver ${ids.length} tarea(s) al backlog? Salen de la cola y vuelven a «Sin enviar»; podrás enviarlas más adelante desde Diseño → Enviar a Desarrollo.`)) return;
+  try {
+    const r = await postJson('/api/tareas/devolver', { project: sel, ids });
+    toast(`${r.devueltas.length} devuelta(s) al backlog${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
+    OBJ.filtro.tareas = 'todas';
+    await Promise.all([loadObjetos(), loadEstado()]); render();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas, devolverTodas);
 bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota), async () => { await Promise.all([loadObjetos(), loadEstado()]); render(); });
 bindPlegables($('detail'), () => `${sel}:${tab}`);
 bindConsola($('codock'), () => sel, () => load(), () => renderNav());

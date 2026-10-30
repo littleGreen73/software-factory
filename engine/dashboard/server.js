@@ -319,6 +319,26 @@ export function createServer(opts = {}) {
     estadoCache.clear(); statusCache.clear();
     return { descartadas: hechas, omitidas };
   }
+  // Devolver al backlog: saca de la cola una tarea que viene del TEC y que aún no se ha ejecutado; vuelve a «Sin enviar» y a la lista de «Enviar a Desarrollo».
+  // El fichero de la cola no se borra: se guarda en vault/archivo/ con la fecha (las notas sustituidas nunca se borran).
+  function devolver(home, ids) {
+    const vault = path.join(home, 'vault'), pend = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks', 'pending'), dest = path.join(vault, 'archivo');
+    let activa = ''; try { activa = JSON.parse(readAll(path.join(home, '.factory', 'state.json'))).id || ''; } catch { /* sin tarea en curso */ }
+    const enTec = new Set(parseTec(vault).map(t => t.id));
+    const hechas = [], omitidas = [];
+    for (const id of ids) {
+      if (id === activa) { omitidas.push({ id, motivo: 'se está ejecutando ahora' }); continue; }
+      const f = ls(pend).find(x => x.endsWith('.md') && !x.startsWith('_') && taskId(x) === id);
+      if (!f) { omitidas.push({ id, motivo: 'no está en la cola' }); continue; }
+      if (!enTec.has(id)) { omitidas.push({ id, motivo: 'no viene del TEC (no se podría volver a enviar): usa «Descartar»' }); continue; }
+      fs.mkdirSync(dest, { recursive: true });
+      const guardada = writeNew(dest, `${today()}-${f.replace(/\.md$/, '')}`, '.md', readAll(path.join(pend, f)));
+      fs.unlinkSync(path.join(pend, f));
+      hechas.push({ id, archivo: rel(home, guardada) });
+    }
+    estadoCache.clear(); statusCache.clear();
+    return { devueltas: hechas, omitidas };
+  }
   function restaurar(home, ids) {
     const tasksDir = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks'), dir = path.join(tasksDir, 'discarded');
     const hechas = [], omitidas = [];
@@ -459,13 +479,13 @@ export function createServer(opts = {}) {
         if (u.pathname.endsWith('/stop')) return json(res, 200, consola.stop());
         return json(res, 202, { id: consola.start(body) });
       }
-      if (req.method === 'POST' && (u.pathname === '/api/tareas/descartar' || u.pathname === '/api/tareas/restaurar')) {
+      if (req.method === 'POST' && (u.pathname === '/api/tareas/descartar' || u.pathname === '/api/tareas/restaurar' || u.pathname === '/api/tareas/devolver')) {
         checkWrite(req);
         const body = await readBody(req, 32 * 1024);
         const home = homeOf(body.project);
         const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).filter(i => /^T-\d+$/.test(String(i))))].slice(0, 300);
         if (!ids.length) throw new HttpError(400, 'Indica al menos una tarea (T-nnn)');
-        return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : restaurar(home, ids));
+        return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : u.pathname.endsWith('/devolver') ? devolver(home, ids) : restaurar(home, ids));
       }
       if (req.method === 'POST' && u.pathname === '/api/estado/parte') {
         checkWrite(req);
