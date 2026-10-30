@@ -67,11 +67,29 @@ export function estadoHTML(lineas) {
   return `<div class="co-t"><div class="co-th"><b>${E(o.id || 'Tarea en curso')}</b> ${chip(o.status || 'en curso', o.status === 'en curso' ? 'wip' : 'warn')}</div><dl class="fields">${filas.map(([k, v]) => `<dt>${E(k)}</dt><dd>${E(String(v))}</dd>`).join('')}</dl></div>`;
 }
 
+// Publicar en GitHub (publish.ps1): una fila por tarea con su rama, su PR y su base; solo se aceptan enlaces de github.com
+export function publicarHTML(lineas) {
+  const filas = [], cab = [];
+  for (const l of lineas) {
+    let m;
+    if (/^(SIMULACIÓN|PUBLICANDO)/.test(l)) cab.push(l);
+    else if ((m = l.match(/^PR (T-\d+) → (https:\/\/github\.com\/\S+) \(borrador, base ([^,)]+)(?:, Closes #(\d+))?\)/))) filas.push({ id: m[1], cls: 'ok', texto: 'PR en borrador abierto', url: m[2], base: m[3], issue: m[4] });
+    else if ((m = l.match(/^Se publicaría (T-\d+): rama (\S+) → PR en borrador sobre (\S+?)(?: \(Closes #(\d+)\))?$/))) filas.push({ id: m[1], cls: 'wip', texto: 'Se abriría un PR en borrador', base: m[3], issue: m[4] });
+    else if ((m = l.match(/^Rama (\S+) empujada/))) filas.push({ id: m[1].replace('factory/', ''), cls: 'ok', texto: 'Rama empujada' });
+    else if ((m = l.match(/^Omitida (T-\d+): (.*)$/))) filas.push({ id: m[1], cls: '', texto: `Omitida: ${m[2]}` });
+    else if ((m = l.match(/^ERROR (T-\d+): (.*)$/))) filas.push({ id: m[1], cls: 'bad', texto: m[2] });
+    else if (l.trim()) cab.push(l.trim());
+  }
+  const fila = f => `<li><span class="dot ${f.cls === 'ok' ? 'ok' : f.cls === 'bad' ? 'bad' : f.cls === 'wip' ? 'wip' : ''}"></span><div class="main"><b>${E(f.id)}</b> · ${E(f.texto)}${f.url ? ` · <a href="${E(f.url)}" target="_blank" rel="noopener noreferrer">abrir PR</a>` : ''}${f.base ? `<div class="sub">sobre ${E(f.base)}${f.issue ? ` · cierra la issue #${E(f.issue)}` : ''}</div>` : ''}</div></li>`;
+  return `<div class="co-t">${cab.length ? `<div class="co-th"><b>${E(cab[0])}</b></div>` : ''}${filas.length ? `<ul class="list">${filas.map(fila).join('')}</ul>` : ''}${cab.slice(1).map(c => `<div class="sub">${E(c)}</div>`).join('')}</div>`;
+}
+
 // Elige cómo mostrar la salida según la acción; null = texto en bruto
 export function salidaHTML(accion, lineas) {
   if (!lineas.length) return null;
   if (accion === 'run') return runHTML(lineas);
   if (accion === 'status') return estadoHTML(lineas);
+  if (accion === 'publicar') return publicarHTML(lineas);
   if (accion === 'vault-prompt') return `<div class="md co-md">${mdToHtml(lineas.join('\n'))}</div>`;
   return null;
 }

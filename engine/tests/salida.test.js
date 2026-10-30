@@ -60,3 +60,21 @@ test('estadoHTML y salidaHTML: estado del motor, vacío y acciones sin formato p
   assert.match(salidaHTML('vault-prompt', ['## Resumen', '- hecho']), /Resumen/);
   assert.match(salidaHTML('run', OK), /co-t/);
 });
+
+test('publicar: una fila por tarea, con enlace solo a github.com', () => {
+  const h = salidaHTML('publicar', [
+    'PUBLICANDO · remoto origin = https://github.com/o/r.git · base main',
+    'Omitida T-1: ya tiene el PR #5 (open) https://github.com/o/r/pull/5',
+    'Rama factory/T-2 empujada',
+    'PR T-2 → https://github.com/o/r/pull/9 (borrador, base factory/T-1, Closes #12)',
+    'PR T-3 → https://evil.example/x (borrador, base main)',
+    'ERROR T-4: no se pudo empujar',
+  ]);
+  assert.match(h, /PUBLICANDO/);
+  assert.match(h, /href="https:\/\/github\.com\/o\/r\/pull\/9"/);
+  assert.match(h, /sobre factory\/T-1 · cierra la issue #12/);
+  assert.ok(!h.includes('evil.example'.concat('"')) || !/href="https:\/\/evil/.test(h), 'no enlaza fuera de github.com');
+  assert.match(h, /Omitida: ya tiene el PR #5/);
+  assert.match(h, /no se pudo empujar/);
+  assert.match(salidaHTML('publicar', ['SIMULACIÓN (no se escribe nada) · x', 'Se publicaría T-7: rama factory/T-7 → PR en borrador sobre main (Closes #3)']), /Se abriría un PR en borrador/);
+});

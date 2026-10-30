@@ -42,6 +42,12 @@ export const ACTIONS = {
     ],
     build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('factory.ps1'), '-Project', c.name, '-Stage', 'vaultprompt', '-Agent', a.prompt, ...(a.nota ? ['-Note', a.nota] : [])] }),
   },
+  publicar: {
+    label: 'Publicar en GitHub', publica: true,
+    ayuda: 'Empuja las ramas factory/T-xxx de las tareas hechas y abre un PR en borrador por tarea (apilados), con «Closes #N» si hay issue. Nunca fusiona ni fuerza el push. En «simular» solo cuenta lo que haría.',
+    campos: [{ name: 'modo', tipo: 'opciones', etiqueta: 'Modo', opciones: ['simular', 'publicar'], defecto: 'simular' }],
+    build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('publish.ps1'), '-Project', c.name, ...(a.modo === 'publicar' ? ['-Publicar'] : [])] }),
+  },
   tests: {
     label: 'Tests del proyecto', ayuda: 'Ejecuta el comando de tests del proyecto (factory.psd1) en su repo de trabajo.', campos: [],
     build: c => {
@@ -80,7 +86,7 @@ function cleanArgs(def, raw = {}, home = '') {
   return out;
 }
 
-export const listActions = home => Object.entries(ACTIONS).map(([id, a]) => ({ id, label: a.label, ayuda: a.ayuda, cuesta: !!a.cuesta, campos: a.campos.map(c => (c.dinamica === 'prompts' ? { ...c, opciones: home ? vaultPrompts(home) : [] } : c)) }));
+export const listActions = home => Object.entries(ACTIONS).map(([id, a]) => ({ id, label: a.label, ayuda: a.ayuda, cuesta: !!a.cuesta, publica: !!a.publica, campos: a.campos.map(c => (c.dinamica === 'prompts' ? { ...c, opciones: home ? vaultPrompts(home) : [] } : c)) }));
 
 // opts: { engineDir, homeOf(name) -> carpeta del proyecto, build?: sustituye la construcción del comando (solo tests) }
 export function createConsole(opts) {
@@ -97,6 +103,7 @@ export function createConsole(opts) {
     if (def.cuesta && confirmar !== true) throw new ConsoleError(400, 'Esta acción gasta cuota: hay que confirmarla');
     if (running) throw new ConsoleError(409, `Ya hay un trabajo en marcha (${running.label}); espera o páralo`);
     const a = cleanArgs(def, args, home);
+    if (def.publica && a.modo === 'publicar' && confirmar !== true) throw new ConsoleError(400, 'Publicar escribe en GitHub: hay que confirmarlo');
     const ctx = { name: project, home, script: f => path.join(opts.engineDir, 'scripts', f) };
     const plan = (opts.build || ((d, c, x) => d.build(c, x)))(def, ctx, a);
     const job = { id: String(++seq), project, action, label: def.label, args: a, startedAt: new Date().toISOString(), status: 'running', exit: null, base: 0, lines: [], pid: null, stopped: false };

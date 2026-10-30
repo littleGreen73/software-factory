@@ -136,3 +136,15 @@ test('parar sin nada en marcha y trabajo desconocido', async () => {
   assert.equal((await post('/api/console/stop', {})).json.parado, false);
   assert.equal((await request('GET', '/api/console/job?id=999')).status, 404);
 });
+
+test('publicar: simular no pide confirmación; publicar de verdad sí, y el comando lleva -Publicar solo entonces', async () => {
+  const ctx = { name: 'hodie', home, script: f => path.join('E', 'scripts', f) };
+  assert.ok(!ACTIONS.publicar.build(ctx, { modo: 'simular' }).args.includes('-Publicar'));
+  assert.ok(ACTIONS.publicar.build(ctx, { modo: 'publicar' }).args.includes('-Publicar'));
+  assert.equal((await request('GET', '/api/console/actions')).json.acciones.find(a => a.id === 'publicar').publica, true);
+  assert.equal((await post('/api/console/start', { project: 'p', action: 'publicar', args: { modo: 'publicar' } })).status, 400, 'escribe en GitHub: exige confirmar');
+  assert.equal((await post('/api/console/start', { project: 'p', action: 'publicar', args: { modo: 'otro' } })).status, 400);
+  script = "console.log('ok');";
+  assert.equal((await post('/api/console/start', { project: 'p', action: 'publicar', args: { modo: 'simular' } })).status, 202);
+  await esperar(async () => (await request('GET', '/api/console/actions')).json.actual === null);
+});

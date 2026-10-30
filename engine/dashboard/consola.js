@@ -33,7 +33,7 @@ function html() {
   const cuerpo = !st.acciones
     ? `<div class="muted small co-load">${st.err ? E(st.err) : 'Cargando acciones…'}</div>`
     : `<div class="co-form">
-        <label class="co-f" for="co-action"><span>Acción</span><select id="co-action" ${corriendo ? 'disabled' : ''}>${st.acciones.map(x => `<option value="${E(x.id)}"${x.id === st.action ? ' selected' : ''}>${E(x.label)}${x.cuesta ? ' · gasta cuota' : ''}</option>`).join('')}</select></label>
+        <label class="co-f" for="co-action"><span>Acción</span><select id="co-action" ${corriendo ? 'disabled' : ''}>${st.acciones.map(x => `<option value="${E(x.id)}"${x.id === st.action ? ' selected' : ''}>${E(x.label)}${x.cuesta ? ' · gasta cuota' : x.publica ? ' · escribe en GitHub' : ''}</option>`).join('')}</select></label>
         ${a ? camposHTML(a) : ''}
         <div class="co-b"><button class="btn sm" type="button" data-co="run" ${corriendo ? 'disabled' : ''}>Ejecutar</button><button class="btn sec sm" type="button" data-co="stop" ${corriendo ? '' : 'disabled'}>Parar</button><button class="btn sec sm" type="button" data-co="clear" ${st.lines.length && !corriendo ? '' : 'disabled'}>Limpiar</button></div>
       </div>
@@ -94,8 +94,10 @@ async function ejecutar() {
   if (!a || !p) return;
   if (a.cuesta && !confirm(`«${a.label}» usa agentes reales y gasta cuota de tu suscripción.\n\n¿Lanzar en el proyecto ${p}?`)) return;
   const args = Object.fromEntries(a.campos.map(c => [c.name, c.tipo === 'numero' ? Number(val(c, c.name)) : val(c, c.name)]));
+  const publica = a.publica && args.modo === 'publicar';
+  if (publica && !confirm(`Vas a PUBLICAR en GitHub (proyecto ${p}): se empujan las ramas factory/T-xxx y se abre un PR en borrador por tarea. No se fusiona nada ni se fuerza el push.\n\n¿Seguir? (Para ver antes qué haría, usa el modo «simular».)`)) return;
   try {
-    const r = await postJson('/api/console/start', { project: p, action: a.id, args, confirmar: a.cuesta ? true : undefined });
+    const r = await postJson('/api/console/start', { project: p, action: a.id, args, confirmar: a.cuesta || publica ? true : undefined });
     Object.assign(st, { id: r.id, lines: [], desde: 0, status: 'running', label: a.label, jobAction: a.id }); paint(); tick();
     setTimeout(onStart, 1500);                                   // el motor tarda un instante en crear su estado: el panel se refresca para que las ruedas se muevan
   } catch (e) { toast(e.message, 'bad'); }
