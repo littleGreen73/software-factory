@@ -95,6 +95,13 @@ async function ejecutar() {
 
 // Botón «Ejecutar en la consola» de los textos que decían «ejecuta prompts/x.md»: abre la consola con ese prompt preparado (no lanza nada: gasta cuota)
 export const coBtn = (file, nota = '') => `<button class="lnk" type="button" data-co-prompt="${E(file)}"${nota ? ` data-co-nota="${E(nota)}"` : ''} title="Abre la consola con este prompt; tú pulsas Ejecutar">Ejecutar en la consola</button>`;
+// Abre la consola con una acción concreta preparada (p. ej. «run»); no la lanza
+export async function prepararAccion(id) {
+  Object.assign(st, { open: true, action: id });
+  paint();
+  await cargarAcciones();
+  paint();
+}
 export async function prepararPrompt(file, nota) {
   Object.assign(st, { open: true, action: 'vault-prompt' });
   st.vals['vault-prompt.prompt'] = file; st.vals['vault-prompt.nota'] = nota || '';
@@ -120,7 +127,10 @@ export function bindConsola(dockEl, getProject, finished, toggled) {
     else if (b.dataset.co === 'clear') { st.lines = []; st.status = ''; st.id = null; paint(); }
   });
   // Botones «Ejecutar en la consola» repartidos por el panel y las fichas
-  document.addEventListener('click', e => { const pb = e.target.closest('[data-co-prompt]'); if (pb) prepararPrompt(pb.dataset.coPrompt, pb.dataset.coNota); });
+  document.addEventListener('click', e => {
+    const pb = e.target.closest('[data-co-prompt]'); if (pb) prepararPrompt(pb.dataset.coPrompt, pb.dataset.coNota);
+    const ac = e.target.closest('[data-co-accion]'); if (ac) prepararAccion(ac.dataset.coAccion);
+  });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && st.open && dock.contains(document.activeElement)) toggleConsola(false); });
   // Si el servidor ya tenía un trabajo en marcha (otra pestaña, recarga), se engancha a él
   getJson('/api/console/actions').then(r => { if (r.actual && !st.id) { st.id = r.actual.id; st.status = 'running'; st.label = r.actual.label; st.open = true; st.acciones = r.acciones; paint(); tick(); } }).catch(() => {});

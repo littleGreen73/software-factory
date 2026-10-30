@@ -15,6 +15,11 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Aviso «la factory no está en marcha» (2026-10-30)
+- **Qué pasaba:** «Enviar a Desarrollo» solo deja las tareas en `tasks/pending/`; el motor no arranca solo y el panel no lo decía (con 4 tareas en la cola parecía que «no arrancaba el desarrollo»).
+- **Ahora:** en Desarrollo y en Tareas, si hay tareas en la cola y no hay estado de motor, sale un aviso con el botón «Preparar la consola para ejecutar» (abre la consola con «Ejecutar la factory» seleccionada; por defecto procesa 1 tarea, hasta 5). No la lanza: gasta cuota.
+- **Pendiente:** decidir si debe haber una opción de arranque automático por proyecto (hoy no, por la cuota) y que `next` respete «Depende» al elegir la siguiente tarea (hoy solo ordena por nombre de fichero). Las tareas de infraestructura manual (p. ej. «crear el proyecto Supabase») no deberían ir a un agente: marcarlas como manuales.
+
 ## Hecho: Enviar a Desarrollo con prioridad, consola acoplada y tarjetas plegables (2026-10-30)
 - **Enviar a Desarrollo** (`design.js`, `ordenPrioridad()` en `status-lib.js`): lista agrupada por fase con casillas «Seleccionar todas» (estado intermedio y contador), «solo con spec aprobada o sin spec» y una casilla por fase; orden de ejecución sugerido (fase, luego dependencias por topología, luego número; los ciclos se rompen por el número menor) con `#n` y «depende de…»; las tareas con spec sin aprobar vienen sin marcar; «Enviar» se desactiva sin selección. Título y detalle ya no salen pegados.
 - **Consola acoplada** (`consola.js`, `#codock`): panel fijo abajo que ya no flota en cada vista; entrada «Consola» en la barra lateral; los botones «Ejecutar en la consola» la abren con el prompt preparado; el estado sobrevive a los repintados y al cambio de vista; `Esc` o ✕ la cierran.

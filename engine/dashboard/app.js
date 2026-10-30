@@ -87,6 +87,12 @@ function groupHTML(g, i) {
     <ul class="list">${g.steps.map(x => `<li><span class="dot ${x.resultado.some(r => /FALLOS|BLOQUEAD/.test(r)) ? 'bad' : 'ok'}"></span><div class="main"><details><summary><b>${E(x.agent)}</b> <span class="muted small">${x.hora}</span> ${stepChip(x)}</summary><pre>${E(x.salida)}</pre></details></div></li>`).join('')}</ul></details>`;
 }
 
+// La factory no arranca sola: «Enviar a Desarrollo» solo deja las tareas en la cola. Si hay tareas esperando y el motor no está en marcha, se dice y se ofrece lanzarlo.
+function colaParadaHTML(d) {
+  if (!d || d.error || d.state || !d.pendientes.length) return '';
+  const n = d.pendientes.length;
+  return `<div class="card next-card"><div class="label">${n} tarea${n === 1 ? '' : 's'} en la cola y la factory no está en marcha</div><div class="small">Enviar tareas a Desarrollo solo las deja en la cola: el motor no arranca solo (gasta cuota). Pulsa para preparar la consola con «Ejecutar la factory»; por defecto procesa <b>una</b> tarea, súbelo en «Tareas como máximo» (hasta 5).</div><div class="actions"><button class="btn sm" type="button" data-co-accion="run">Preparar la consola para ejecutar</button></div></div>`;
+}
 function devHTML(d, s) {
   const rows = (a, cls, mono = false) => a.length
     ? `<ul class="list tasks">${a.map(x => { const n = x.replace(/\.md$/, ''); return `<li><span class="dot ${cls}"></span><div class="main"><div class="tname${mono ? ' mono' : ''}" title="${E(n)}">${E(n)}</div></div></li>`; }).join('')}</ul>`
@@ -96,6 +102,7 @@ function devHTML(d, s) {
   const ramas = (sin || d.ramas).map(r => r.replace(/^[*+\s]+/, '').trim());
   return `<div id="asm-slot"></div>
     <div id="live-bar" class="card live" aria-label="Actividad en vivo">${liveState() ? liveHTML(liveState()) : '<div class="muted small">Leyendo la actividad…</div>'}</div>
+    ${colaParadaHTML(d)}
     ${s.paused ? `<div class="card alert"><div class="label">Tarea pausada</div><div class="small">${E(s.motivo)}: resuelve el motivo (cuota, <code>claude login</code>…) y vuelve a lanzar <code>run.ps1</code>; reanuda donde se quedó.</div></div>` : ''}
     ${d.bloqueos.length ? `<div class="card alert"><div class="label">Bloqueos</div><ul class="list">${d.bloqueos.map(b => `<li><span class="dot warn"></span><div class="main">${E(b)}<div class="sub">Ver <code>vault/revisar/</code></div></div></li>`).join('')}</ul></div>` : ''}
     <div class="grid cols3 fill">
@@ -133,7 +140,7 @@ function renderInner() {
   const titulo = { specs: 'Specs', tareas: 'Tareas', diseno: 'Diseño', desarrollo: 'Desarrollo', estado: 'Estado' }[tab];
   const tabs = `<div class="h1s">${titulo}<span class="muted small"> · ${E(sel)}</span></div>`;
   const body = tab === 'specs' || tab === 'tareas'
-    ? `${tab === 'tareas' ? '<div id="asm-slot"></div>' : ''}<div class="oview">${objetosData[sel] ? objetosHTML(tab, objetosData[sel]) : skeleton(3)}</div>`
+    ? `${tab === 'tareas' ? colaParadaHTML(d) + '<div id="asm-slot"></div>' : ''}<div class="oview">${objetosData[sel] ? objetosHTML(tab, objetosData[sel]) : skeleton(3)}</div>`
     : tab === 'diseno'
     ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : skeleton(3)}</div>`
     : tab === 'estado'
