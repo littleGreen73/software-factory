@@ -19,7 +19,7 @@ const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
-  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/objetos.js': ['objetos.js', JS], '/ficha.js': ['ficha.js', JS], '/plegables.js': ['plegables.js', JS], '/consola.js': ['consola.js', JS], '/prototipo': ['prototipo/index.html', 'text/html; charset=utf-8'],
+  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/objetos.js': ['objetos.js', JS], '/ficha.js': ['ficha.js', JS], '/plegables.js': ['plegables.js', JS], '/consola.js': ['consola.js', JS], '/salida.js': ['salida.js', JS], '/prototipo': ['prototipo/index.html', 'text/html; charset=utf-8'],
 };
 const DOCS = {
   bitacora: ['03_Arquitectura_y_Codigo/BITACORA.md', 'Bitácora'],

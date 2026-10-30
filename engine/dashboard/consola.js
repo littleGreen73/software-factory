@@ -1,9 +1,10 @@
 // Consola del panel: lista cerrada de acciones de la factory con la salida en directo, en un panel ACOPLADO abajo (no flota ni se mueve con la vista).
 // Se abre desde la barra lateral o con los botones «Ejecutar en la consola». El estado vive aquí, así que sobrevive a los repintados del panel.
 import { $, E, chip, getJson, postJson, toast } from './ui.js';
+import { salidaHTML } from './salida.js';
 
-const st = { proj: '', acciones: null, cargando: false, open: false, action: 'status', vals: {}, id: null, lines: [], desde: 0, status: '', label: '', err: '', timer: null };
-let dock = null, onFinish = () => {}, project = () => '', onToggle = () => {};
+const st = { proj: '', acciones: null, cargando: false, open: false, action: 'status', vals: {}, id: null, lines: [], desde: 0, status: '', label: '', err: '', timer: null, jobAction: '', raw: false };
+let dock = null, onFinish = () => {}, onStart = () => {}, project = () => '', onToggle = () => {};
 
 const def = () => (st.acciones || []).find(a => a.id === st.action);
 const val = (c, nombre) => st.vals[`${st.action}.${nombre}`] ?? (c.tipo === 'opciones' && c.opciones?.length && !c.opciones.includes(c.defecto) ? c.opciones[0] : c.defecto);
@@ -20,6 +21,12 @@ function camposHTML(a) {
   }).join('');
 }
 
+// La salida se presenta como panel (por tarea y etapa, estado del motor o documento) y, si no hay formato propio o se pide, como texto en bruto
+function salidaBloque() {
+  const panel = st.raw ? null : salidaHTML(st.jobAction, st.lines);
+  if (panel) return panel;
+  return st.lines.length ? `<pre class="co-raw">${E(st.lines.join('\n'))}</pre>` : '<div class="muted small">La salida aparecerá aquí.</div>';
+}
 function html() {
   const a = def(), corriendo = st.status === 'running';
   const estado = st.status ? chip(corriendo ? `en marcha · ${st.label}` : st.status === 'ok' ? 'terminada bien' : st.status === 'parado' ? 'parada' : 'terminó con error', corriendo ? 'wip' : st.status === 'ok' ? 'ok' : st.status === 'parado' ? 'warn' : 'bad') : '';
@@ -30,8 +37,8 @@ function html() {
         ${a ? camposHTML(a) : ''}
         <div class="co-b"><button class="btn sm" type="button" data-co="run" ${corriendo ? 'disabled' : ''}>Ejecutar</button><button class="btn sec sm" type="button" data-co="stop" ${corriendo ? '' : 'disabled'}>Parar</button><button class="btn sec sm" type="button" data-co="clear" ${st.lines.length && !corriendo ? '' : 'disabled'}>Limpiar</button></div>
       </div>
-      ${a ? `<div class="sub co-help">${E(a.ayuda)}</div>` : ''}
-      <pre id="co-out" class="co-out" tabindex="0" aria-live="off">${E(st.lines.join('\n')) || 'La salida aparecerá aquí.'}</pre>`;
+      ${a ? `<div class="sub co-help">${E(a.ayuda)}${st.lines.length && salidaHTML(st.jobAction, st.lines) ? ` <button class="lnk" type="button" data-co="raw">${st.raw ? 'Ver como panel' : 'Ver salida en bruto'}</button>` : ''}</div>` : ''}
+      <div id="co-out" class="co-out" tabindex="0" aria-live="off">${salidaBloque()}</div>`;
   return `<div class="co-head"><b>Consola</b><span class="muted small">acciones de la factory, sin escribir comandos</span>${estado}<button class="iconbtn" type="button" data-co="close" aria-label="Cerrar la consola" title="Cerrar la consola">✕</button></div><div class="co-body">${cuerpo}</div>`;
 }
 
@@ -66,7 +73,7 @@ function pintarSalida() {
   const o = $('co-out');
   if (!o) return;
   const abajo = o.scrollHeight - o.scrollTop - o.clientHeight < 40;
-  o.textContent = st.lines.join('\n') || 'La salida aparecerá aquí.';
+  o.innerHTML = salidaBloque();
   if (abajo) o.scrollTop = o.scrollHeight;
 }
 async function tick() {
@@ -74,7 +81,7 @@ async function tick() {
   if (!st.id) return;
   try {
     const r = await getJson(`/api/console/job?id=${encodeURIComponent(st.id)}&desde=${st.desde}`);
-    st.lines.push(...r.lineas); st.desde = r.total; st.status = r.status; st.label = r.label;
+    st.lines.push(...r.lineas); st.desde = r.total; st.status = r.status; st.label = r.label; st.jobAction = r.action;
     pintarSalida();
     if (r.status === 'running') { st.timer = setTimeout(tick, 1000); return; }
     toast(r.status === 'ok' ? `${r.label}: terminada` : r.status === 'parado' ? `${r.label}: parada` : `${r.label}: terminó con error`, r.status === 'ok' ? 'ok' : 'bad');
@@ -89,7 +96,8 @@ async function ejecutar() {
   const args = Object.fromEntries(a.campos.map(c => [c.name, c.tipo === 'numero' ? Number(val(c, c.name)) : val(c, c.name)]));
   try {
     const r = await postJson('/api/console/start', { project: p, action: a.id, args, confirmar: a.cuesta ? true : undefined });
-    Object.assign(st, { id: r.id, lines: [], desde: 0, status: 'running', label: a.label }); paint(); tick();
+    Object.assign(st, { id: r.id, lines: [], desde: 0, status: 'running', label: a.label, jobAction: a.id }); paint(); tick();
+    setTimeout(onStart, 1500);                                   // el motor tarda un instante en crear su estado: el panel se refresca para que las ruedas se muevan
   } catch (e) { toast(e.message, 'bad'); }
 }
 
@@ -111,8 +119,8 @@ export async function prepararPrompt(file, nota) {
 }
 
 // dockEl: el panel acoplado · getProject: proyecto actual · finished: al terminar un trabajo · toggled(abierta): para marcar el botón de la barra lateral
-export function bindConsola(dockEl, getProject, finished, toggled) {
-  dock = dockEl; onFinish = finished || (() => {}); project = getProject; onToggle = toggled || (() => {});
+export function bindConsola(dockEl, getProject, finished, toggled, started) {
+  dock = dockEl; onFinish = finished || (() => {}); onStart = started || (() => {}); project = getProject; onToggle = toggled || (() => {});
   dock.addEventListener('change', e => {
     if (e.target.id === 'co-action') { st.action = e.target.value; paint(); }
     else if (e.target.dataset.coField) st.vals[`${st.action}.${e.target.dataset.coField}`] = e.target.value;
@@ -124,6 +132,7 @@ export function bindConsola(dockEl, getProject, finished, toggled) {
     if (b.dataset.co === 'run') ejecutar();
     else if (b.dataset.co === 'close') toggleConsola(false);
     else if (b.dataset.co === 'stop') { try { await postJson('/api/console/stop', {}); } catch (err) { toast(err.message, 'bad'); } }
+    else if (b.dataset.co === 'raw') { st.raw = !st.raw; paint(); }
     else if (b.dataset.co === 'clear') { st.lines = []; st.status = ''; st.id = null; paint(); }
   });
   // Botones «Ejecutar en la consola» repartidos por el panel y las fichas

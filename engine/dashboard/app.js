@@ -218,7 +218,7 @@ async function load() {
   }
   btn.disabled = false; btn.classList.remove('spin');
   clearTimeout(timer);
-  if (Object.values(data).some(x => x && x.state && !['pausada', 'interrumpida'].includes(x.state.status))) timer = setTimeout(load, 5000);
+  if (hayEnMarcha()) timer = setTimeout(load, 5000);
 }
 
 function setHash() { history.replaceState(null, '', sel ? `#${encodeURIComponent(sel)}/${tab}${fichaId ? '/' + fichaId : ''}` : location.pathname); }
@@ -299,7 +299,18 @@ async function masiva(accion) {
 bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas, devolverTodas, masiva);
 bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota), async () => { await Promise.all([loadObjetos(), loadEstado()]); render(); });
 bindPlegables($('detail'), () => `${sel}:${tab}`);
-bindConsola($('codock'), () => sel, () => load(), () => renderNav());
+// Mientras algo corre se refresca cada 5 s; y si alguien lanza la factory (desde la consola, run.ps1 a mano o un hueco entre refrescos)
+// se detecta aquí con una consulta ligera, para que las ruedas y la barra de actividad empiecen a moverse sin recargar la página.
+const hayEnMarcha = () => Object.values(data).some(x => x && x.state && !['pausada', 'interrumpida'].includes(x.state.status));
+async function vigilar() {
+  if (document.hidden || !sel || hayEnMarcha()) return;
+  try {
+    const s = await getJson(`/api/status?project=${encodeURIComponent(sel)}`), antes = data[sel];
+    if (!antes || !!s.state !== !!antes.state || s.pendientes.length !== antes.pendientes.length || s.hechas.length !== antes.hechas.length) load();
+  } catch { /* sin conexión: el indicador de arriba ya lo dice en el siguiente refresco */ }
+}
+setInterval(vigilar, 8000);
+bindConsola($('codock'), () => sel, () => load(), () => renderNav(), () => load());
 $('nav').addEventListener('click', e => { if (e.target.closest('[data-consola]')) { e.preventDefault(); toggleConsola(); } });
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
 $('refresh').addEventListener('click', load);

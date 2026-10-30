@@ -347,3 +347,12 @@ pre.mini{margin:6px 0 0;max-height:140px}
 .hdesc{border-top:0;padding-top:0}.hdesc input{flex:1;min-width:160px;font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line-strong);border-radius:10px;padding:7px 10px}
 
 .mr i.w{background:var(--warn)}
+
+/* salida de la consola como panel: una tarjeta por tarea con sus etapas, o el documento de un prompt */
+.co-body .co-out{display:flex;flex-direction:column;gap:10px}
+.co-t{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.co-th{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}.co-fin{margin-left:auto}.co-fin .chip{margin:0}
+.co-t .list li{padding:6px 0}.co-t .list li .dot{margin-top:5px}
+.co-av{margin-top:2px}.co-av li{padding:4px 0;color:var(--muted);font-size:13px}
+.co-raw{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px;max-height:none}
+.co-md{padding:2px 4px}.co-md h2,.co-md h3{margin-top:10px}
