@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createConsole } from './console.js';
 import { checkNew, createProject, loadRequired } from './newproject.js';
-import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary, liveSummary, objetos } from './status-lib.js';
+import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary, liveSummary, objetos, ficha } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FACTORY_PORT) || 5680;
@@ -19,7 +19,7 @@ const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
-  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/objetos.js': ['objetos.js', JS], '/consola.js': ['consola.js', JS], '/prototipo': ['prototipo/index.html', 'text/html; charset=utf-8'],
+  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/objetos.js': ['objetos.js', JS], '/ficha.js': ['ficha.js', JS], '/consola.js': ['consola.js', JS], '/prototipo': ['prototipo/index.html', 'text/html; charset=utf-8'],
 };
 const DOCS = {
   bitacora: ['03_Arquitectura_y_Codigo/BITACORA.md', 'Bitácora'],
@@ -360,6 +360,14 @@ export function createServer(opts = {}) {
           o.compartida = /SharedVault\s*=\s*\$true/.test(cfg) && !!yo;
           if (o.compartida) o.tareas = o.tareas.filter(t => !t.proyecto || t.proyecto === yo);   // bóveda compartida: solo las de este proyecto (y las que aún no dicen de quién son, avisadas)
           return json(res, 200, realRutas(o, h));
+        }
+        if (u.pathname === '/api/ficha') {
+          const h = homeOf(u.searchParams.get('project')), kind = u.searchParams.get('kind'), id = u.searchParams.get('id') || '';
+          if (!['task', 'spec'].includes(kind) || !(kind === 'task' ? /^T-\d+$/ : /^SPEC-\d+$/).test(id)) throw new HttpError(400, 'Registro no válido');
+          const e = estado(h);
+          const f = ficha(h, kind, id, objetos(h, e.traza, e.consumo, (() => { try { return JSON.parse(readAll(path.join(h, '.factory', 'state.json'))); } catch { return null; } })()), e.traza);
+          if (!f) throw new HttpError(404, 'No existe ese registro');
+          return json(res, 200, realRutas(f, h));
         }
         if (u.pathname === '/api/live') return json(res, 200, liveSummary(homeOf(u.searchParams.get('project'))));
         if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(designStatus(h), h)); }

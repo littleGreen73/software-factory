@@ -78,7 +78,7 @@ async function ejecutar() {
 
 // Botón «Ejecutar en la consola» de los textos que decían «ejecuta prompts/x.md»: deja la consola preparada (no lanza nada: gasta cuota)
 export const coBtn = (file, nota = '') => `<button class="lnk" type="button" data-co-prompt="${E(file)}"${nota ? ` data-co-nota="${E(nota)}"` : ''} title="Prepara la consola con este prompt; tú pulsas Ejecutar">Ejecutar en la consola</button>`;
-async function prepararPrompt(file, nota) {
+export async function prepararPrompt(file, nota) {
   Object.assign(st, { open: true, action: 'vault-prompt' });
   st.vals['vault-prompt.prompt'] = file; st.vals['vault-prompt.nota'] = nota || '';
   await cargarAcciones();

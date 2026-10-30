@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import { execFileSync } from 'node:child_process';
 import { createServer } from '../dashboard/server.js';
 
 let tmp, home, app, port;
@@ -56,6 +57,12 @@ before(async () => {
   w(path.join(t, 'pending', 'T-101-notas.md'), '---\nid: T-101\n---\nx');
   w(path.join(home, '.factory', 'state.json'), JSON.stringify({ id: 'T-003', status: 'en curso', nextStage: 'review', round: 2 }));
   w(path.join(home, '.factory', 'usage.jsonl'), [{ task: 'T-001', agent: 'builder', model: 'm', measured: true, input: 1, output: 1, cacheRead: 0, cacheWrite: 0, costUSD: 0.5, retry: false, wallMs: 1000 }, { task: 'T-001', agent: 'reviewer', model: 'm', measured: true, input: 1, output: 1, cacheRead: 0, cacheWrite: 0, costUSD: 0.25, retry: false, wallMs: 1000 }].map(o => JSON.stringify(o)).join('\n') + '\n');
+  // repo de trabajo con commits que citan tareas (T-0012 no debe contar como T-001), bitácora y una nota de bloqueo
+  const target = path.join(home, 'target'); fs.mkdirSync(target, { recursive: true });
+  const g = (...a) => execFileSync('git', ['-C', target, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { stdio: 'ignore' });
+  g('init', '-q', '-b', 'main'); g('commit', '-q', '--allow-empty', '-m', 'feat(T-001): alta de alumnos'); g('commit', '-q', '--allow-empty', '-m', 'chore(T-0012): otra cosa');
+  w(V('03_Arquitectura_y_Codigo', 'BITACORA.md'), '# bitacora\n\n#### [2026-10-30] - T-001\n- Spec: [[SPEC-001-uno]] · Revisión: OK en 1 vuelta(s)\n\n#### [2026-10-30] - T-002\n- otra\n');
+  w(V('revisar', '2026-10-30-T-004-bloqueada.md'), '# Tarea T-004 bloqueada\n\nTests en rojo tras las vueltas permitidas.');
   const registryFile = path.join(tmp, 'projects.json');
   fs.writeFileSync(registryFile, JSON.stringify({ p: home }));
   app = createServer({ registryFile, token: 't' });
@@ -110,4 +117,31 @@ test('bóveda compartida: solo las tareas de este proyecto (y las que no dicen d
   const r = (await get('/api/objetos?project=p')).json;
   assert.equal(r.compartida, true);
   assert.ok(!r.tareas.some(t => t.id === 'T-101' && t.etapa === 'En cola'), 'la tarea del otro proyecto no aparece como suya');
+});
+
+test('ficha de una tarea: ejecuciones, commits exactos, bitácora, bloqueo y fichero', async () => {
+  const f = (await get('/api/ficha?project=p&kind=task&id=T-001')).json;
+  assert.equal(f.etapa, 'Hecha'); assert.equal(f.specTitulo, 'Primera');
+  assert.deepEqual(f.runs.map(r => r.agente), ['builder', 'reviewer']);
+  assert.equal(f.runs[0].costeUSD, 0.5);
+  assert.deepEqual(f.commits.map(c => c.asunto), ['feat(T-001): alta de alumnos'], 'T-0012 no cuenta como T-001');
+  assert.equal(f.bitacora.length, 1); assert.match(f.bitacora[0], /Revisión: OK/);
+  assert.match(f.ruta, /T-001-alta\.md$/);
+  const b = (await get('/api/ficha?project=p&kind=task&id=T-004')).json;
+  assert.match(b.bloqueo, /Tests en rojo/); assert.equal(b.etapa, 'Bloqueada');
+});
+
+test('ficha de una spec: tareas, requisitos con y sin tarea, documentos y fichero', async () => {
+  const f = (await get('/api/ficha?project=p&kind=spec&id=SPEC-001')).json;
+  assert.equal(f.titulo, 'Primera'); assert.equal(f.tareas.length, 4);
+  assert.deepEqual(f.requisitos, [{ id: 'FR-001', cubierto: true }]);
+  assert.ok(f.docs.includes('TEC-01-x-Planificacion'));
+  assert.match(f.ruta, /SPEC-001-uno\.md$/);
+});
+
+test('ficha: identificadores no válidos y registros inexistentes', async () => {
+  assert.equal((await get('/api/ficha?project=p&kind=task&id=../x')).status, 400);
+  assert.equal((await get('/api/ficha?project=p&kind=otra&id=T-001')).status, 400);
+  assert.equal((await get('/api/ficha?project=p&kind=task&id=T-999')).status, 404);
+  assert.equal((await get('/api/ficha?project=nada&kind=task&id=T-001')).status, 404);
 });

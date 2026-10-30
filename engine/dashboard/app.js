@@ -6,12 +6,15 @@ import { designHTML, designStates, designDetails, designNextIndex, bindDesign } 
 import { openGuide, openDocs, openWiki } from './guide.js';
 import { openNuevo } from './nuevo.js';
 import { startLive, liveHTML, liveState } from './live.js';
-import { consolaHTML, bindConsola } from './consola.js';
+import { consolaHTML, bindConsola, prepararPrompt } from './consola.js';
 import { objetosHTML, bindObjetos } from './objetos.js';
+import { openFicha, bindFicha } from './ficha.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, objetosData = {}, timer = null;
-const [h0, h1] = location.hash.slice(1).split('/');
+const [h0, h1, h2] = location.hash.slice(1).split('/');
+let fichaPendiente = /^(T|SPEC)-\d+$/.test(h2 || '') ? h2 : '';
+let fichaId = '';
 let sel = decodeURIComponent(h0 || '') || store.get('proj') || '';
 const TABS = ['specs', 'tareas', 'diseno', 'desarrollo', 'estado'];
 const NAV = [['Objetos', [['specs', '❖', 'Specs'], ['tareas', '☑', 'Tareas']]], ['Vistas actuales', [['diseno', '✎', 'Diseño'], ['desarrollo', '⚙', 'Desarrollo'], ['estado', '◉', 'Estado']]]];
@@ -192,7 +195,10 @@ async function load() {
     $('stamp').textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES');
     $('live').classList.remove('off');
     render();
-    if (sel && (tab === 'specs' || tab === 'tareas')) { await loadObjetos(); render(); }
+    if (sel && (tab === 'specs' || tab === 'tareas')) {
+      await loadObjetos(); render();
+      if (fichaPendiente) { const id = fichaPendiente; fichaPendiente = ''; openFicha(id.startsWith('SPEC') ? 'spec' : 'task', id); }
+    }
     if (sel) { await loadEstado(); render(); }
     if (sel && tab === 'diseno') { await loadDesign(); render(); }
   } catch (err) {
@@ -205,7 +211,7 @@ async function load() {
   if (Object.values(data).some(x => x && x.state && !['pausada', 'interrumpida'].includes(x.state.status))) timer = setTimeout(load, 5000);
 }
 
-function setHash() { history.replaceState(null, '', sel ? `#${encodeURIComponent(sel)}/${tab}` : location.pathname); }
+function setHash() { history.replaceState(null, '', sel ? `#${encodeURIComponent(sel)}/${tab}${fichaId ? '/' + fichaId : ''}` : location.pathname); }
 
 $('proj').addEventListener('change', e => {
   sel = e.target.value; store.set('proj', sel); setHash(); hideTip(); render();
@@ -241,7 +247,8 @@ function toggleSide(force) { const c = force ?? !$('app').classList.contains('co
 $('collapse').addEventListener('click', () => toggleSide());
 document.addEventListener('keydown', e => { if (e.key === '[' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) toggleSide(); });
 if (store.get('side') === '1') toggleSide(true);
-bindObjetos($('detail'), () => tab, () => render(), (k, id) => toast(`Ficha de ${id}: llega en la etapa 2 del rediseño`));
+bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id));
+bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota));
 bindConsola($('detail'), () => sel, () => render(), () => load());
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
 $('refresh').addEventListener('click', load);

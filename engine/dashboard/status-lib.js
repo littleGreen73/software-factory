@@ -479,3 +479,39 @@ export function objetos(home, traza, consumo, state) {
   const fases = (traza?.fases || []).map(f => ({ codigo: f.codigo, nombre: f.nombre }));
   return { specs, tareas, fases, pathTarea: PATH_TAREA, pathSpec: PATH_SPEC, compartida: false };
 }
+
+// ---------- fichas (panel lateral de una spec o una tarea) ----------
+const gitLines = (cwd, args) => { try { return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).filter(Boolean); } catch { return []; } };
+const citaId = (texto, id) => new RegExp(`(^|[^0-9A-Za-z-])${id}(?![0-9])`).test(texto);
+
+export function ficha(home, kind, id, o, traza) {
+  const vault = path.join(home, 'vault');
+  const arq = path.join(vault, '03_Arquitectura_y_Codigo');
+  if (kind === 'task') {
+    const t = o.tareas.find(x => x.id === id);
+    if (!t) return null;
+    const runs = [];
+    for (const l of readAll(path.join(home, '.factory', 'usage.jsonl')).split(/\r?\n/)) {
+      if (!l.trim()) continue;
+      try { const r = JSON.parse(l); if (r.task === id) runs.push({ ts: r.ts, agente: r.agent, modelo: r.model, reintento: !!r.retry, seg: Math.round((r.wallMs || 0) / 1000), costeUSD: r.costUSD || 0, entrada: (r.input || 0) + (r.cacheRead || 0) + (r.cacheWrite || 0), salida: r.output || 0, error: !!(r.isError || r.timedOut), medido: r.measured !== false }); } catch { /* línea cortada */ }
+    }
+    const commits = gitLines(path.join(home, 'target'), ['log', '--all', '--date=short', '--format=%h\t%ad\t%s', `--grep=${id}`, '-n', '200'])
+      .map(l => { const [hash, fecha, ...s] = l.split('\t'); return { hash, fecha, asunto: s.join('\t') }; }).filter(c => citaId(c.asunto, id)).slice(0, 12);
+    const bit = readAll(path.join(arq, 'BITACORA.md')).split(/\r?\n/);
+    const i0 = bit.findIndex(l => new RegExp(String.raw`^####\s*\[[^\]]*\]\s*-\s*${id}\b`).test(l));
+    const bitacora = i0 < 0 ? [] : bit.slice(i0 + 1).filter((l, k, a) => !a.slice(0, k).some(x => x.startsWith('####')) && !l.startsWith('####') && l.trim()).slice(0, 6).map(l => l.trim());
+    const nota = ls(path.join(vault, 'revisar')).find(f => f.includes(`-${id}-bloqueada`));
+    const archivo = ['pending', 'done', 'blocked'].flatMap(k => ls(path.join(arq, 'tasks', k)).filter(f => f.startsWith(id + '-') || f === `${id}.md`).map(f => path.join(arq, 'tasks', k, f)))[0] || '';
+    const spec = t.spec ? o.specs.find(s => s.id === t.spec) : null;
+    return { kind, ...t, specTitulo: spec?.titulo || '', specEtapa: spec?.etapa || '', runs, commits, bitacora, bloqueo: nota ? readAll(path.join(vault, 'revisar', nota)).trim().slice(0, 700) : '', ruta: archivo };
+  }
+  const s = o.specs.find(x => x.id === id);
+  if (!s) return null;
+  const z = (traza?.specs || []).find(x => x.id === id) || { frs: [], frSinTarea: [] };
+  const specDir = path.join(vault, '02_Requisitos_y_Consultoria', 'specs');
+  const fichero = ls(specDir).find(f => f.startsWith(id + '-') || f === `${id}.md`) || '';
+  const txt = fichero ? readAll(path.join(specDir, fichero)) : '';
+  const porque = (txt.match(/^##\s+Por qué\s*\r?\n+([\s\S]*?)(?=\r?\n##\s|$)/m) || [])[1] || '';
+  const docs = [path.join(vault, '02_Requisitos_y_Consultoria'), arq].flatMap(d => ls(d).filter(f => /^(REQ|TEC)-.*\.md$/.test(f) && !/PLANTILLA/i.test(f)).map(f => ({ nombre: f.replace(/\.md$/, ''), cita: citaId(readAll(path.join(d, f)), id) || s.rf.some(r => readAll(path.join(d, f)).includes(r)) }))).filter(d => d.cita).map(d => d.nombre);
+  return { kind, ...s, resumen: porque.trim().slice(0, 600), requisitos: z.frs.map(fr => ({ id: fr, cubierto: !z.frSinTarea.includes(fr) })), tareas: o.tareas.filter(t => t.specs.includes(id)), docs, ruta: fichero ? path.join(specDir, fichero) : '' };
+}

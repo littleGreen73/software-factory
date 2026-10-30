@@ -15,6 +15,14 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Rediseño, etapa 2 · fichas de spec y tarea (2026-10-30)
+- **`/api/ficha`** (`ficha()` en `status-lib.js`): una tarea devuelve sus ejecuciones (de `usage.jsonl`), sus commits (`git log --all --grep`, filtrados para que `T-001` no coja `T-0012`), su entrada de la bitácora, la nota de bloqueo y su fichero; una spec devuelve su resumen («Por qué»), sus FR con y sin tarea, las tareas y los REQ/TEC que la citan. Los identificadores se validan (`T-nnn` / `SPEC-nnn`) y las rutas son las reales de la bóveda (Obsidian).
+- **Ficha lateral** (`ficha.js`): path de chevrones, avisos, datos y tarjetas plegables; enlaces entre registros, migas, `Esc`, foco devuelto al cerrar y enlace profundo `#proyecto/vista/ID`. Los botones «Revisar con IA» cierran la ficha y dejan la consola preparada.
+- Estilos de path, tarjetas plegables (`.acc`) y ficha en `factory.css`.
+- Tests: `objetos.test.js` (9: 6 de objetos y 3 de fichas, con un repo git temporal para los commits). Verificado en el navegador con Hodie: la ficha de T-901 muestra sus 4 ejecuciones (incluida la del cierre falso corregido), sus 2 commits y el path completo.
+- La ficha tarda unos segundos la primera vez por el cálculo de la trazabilidad (Git lento en esta máquina); luego usa la caché de 2 s.
+- **Siguiente (etapa 3):** Actividad y Consumo como vistas del menú lateral, el Resumen con tarjetas plegables por grupos (Proceso, Trabajo, Calidad, Coste y cuota, Conocimiento) y retirar las vistas actuales (Diseño, Desarrollo, Estado) cuando todo su contenido esté en objetos.
+
 ## Hecho: Rediseño, etapa 1 · estructura y tablas (2026-10-30)
 - **Barra lateral ocultable** en el panel real (`index.html`, `app.js`, `factory.css`): selector de proyecto, grupo «Objetos» (Specs, Tareas) y «Vistas actuales» (Diseño, Desarrollo, Estado); `[` o el botón `«` la oculta; en móvil pasa a franja horizontal.
 - **`/api/objetos`** (`objetos()` en `status-lib.js`): Specs y Tareas unidas desde la trazabilidad, la cola, el estado del motor y el consumo: etapa del proceso (En cola, Spec, Build, Review, Tests, Cierre, Hecha, Bloqueada, Sin enviar), pausada, vuelta, riesgo, coste, espera por spec sin aprobar y filtrado por proyecto en bóvedas compartidas.
