@@ -1,4 +1,4 @@
-// Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
+﻿// Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
 import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme, toast, postJson } from './ui.js';
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
 import { getAssembly, hideTip } from './assembly.js';
@@ -11,14 +11,26 @@ import { objetosHTML, bindObjetos, OBJ } from './objetos.js';
 import { openFicha, bindFicha } from './ficha.js';
 import { aplicarPlegables, bindPlegables } from './plegables.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
+import { proveedoresHTML, loadCuota, loadConfig, provCfg } from './proveedores.js';
+import { configHTML, bindConfig } from './provconfig.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, objetosData = {}, timer = null;
 const [h0, h1, h2] = location.hash.slice(1).split('/');
 let fichaPendiente = /^(T|SPEC)-\d+$/.test(h2 || '') ? h2 : '';
 let fichaId = '';
 let sel = decodeURIComponent(h0 || '') || store.get('proj') || '';
-const TABS = ['specs', 'tareas', 'diseno', 'desarrollo', 'estado'];
-const NAV = [['Objetos', [['specs', '❖', 'Specs'], ['tareas', '☑', 'Tareas']]], ['Vistas actuales', [['diseno', '✎', 'Diseño'], ['desarrollo', '⚙', 'Desarrollo'], ['estado', '◉', 'Estado']]]];
+const TABS = ['specs', 'tareas', 'diseno', 'desarrollo', 'estado', 'proveedores', 'provconfig'];
+const IC = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICONS = {
+  config: IC('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+  specs: IC('<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'),
+  tareas: IC('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>'),
+  diseno: IC('<path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z"/>'),
+  desarrollo: IC('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
+  estado: IC('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),
+  proveedores: IC('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v4.5"/>'),
+};
+const NAV = [['Objetos', [['specs', ICONS.specs, 'Specs'], ['tareas', ICONS.tareas, 'Tareas']]], ['Vistas actuales', [['diseno', ICONS.diseno, 'Diseño'], ['desarrollo', ICONS.desarrollo, 'Desarrollo'], ['estado', ICONS.estado, 'Estado']]], ['IA', [['proveedores', ICONS.proveedores, 'Proveedores'], ['provconfig', ICONS.config, 'Configuración']]]];
 let tab = TABS.includes(h1) ? h1 : TABS.includes(store.get('tab')) ? store.get('tab') : 'desarrollo';
 
 const IDX = { spec: 0, build: 1, review: 2, gate: 3, finish: 4 };
@@ -100,7 +112,15 @@ function devHTML(d, s) {
   const grupos = groupSteps(d.steps);
   const sin = estadoData[sel]?.auditoria?.ramasSinFusionar;
   const ramas = (sin || d.ramas).map(r => r.replace(/^[*+\s]+/, '').trim());
-  return `<div id="asm-slot"></div>
+  const sig = (cls, txt, val) => `<span class="sig ${cls}"><i></i>${txt} <b>${val}</b></span>`;
+  const prov = (estadoData[sel]?.consumo?.porProveedor || [])[0];
+  const signals = `<div class="card signals" role="status" aria-label="Señales del proyecto">
+    ${sig(s.paused ? 'warn' : s.run ? 'ok' : 'idle', 'Motor', s.paused ? 'pausado' : s.run ? 'en marcha' : 'parado')}
+    ${sig(d.pendientes.length ? 'warn' : 'ok', 'Cola', d.pendientes.length)}
+    ${sig(s.bloq ? 'bad' : 'ok', 'Bloqueos', s.bloq)}
+    ${sig(ramas.length ? 'warn' : 'ok', 'Ramas por revisar', ramas.length)}
+    ${prov ? sig('ok', 'Proveedor', E(prov.proveedor)) : ''}</div>`;
+  return `${signals}<div id="asm-slot"></div>
     <div id="live-bar" class="card live" aria-label="Actividad en vivo">${liveState() ? liveHTML(liveState()) : '<div class="muted small">Leyendo la actividad…</div>'}</div>
     ${colaParadaHTML(d)}
     ${s.paused ? `<div class="card alert"><div class="label">Tarea pausada</div><div class="small">${E(s.motivo)}: resuelve el motivo (cuota, <code>claude login</code>…) y vuelve a lanzar <code>run.ps1</code>; reanuda donde se quedó.</div></div>` : ''}
@@ -117,6 +137,7 @@ function devHTML(d, s) {
 }
 
 function render() {
+  if (tab === 'provconfig' && $('detail').contains(document.activeElement) && document.activeElement.matches('input,select')) return;   // no pisar lo que se está escribiendo
   renderInner();
   syncConsola();
   aplicarPlegables($('detail'), `${sel}:${tab}`);
@@ -137,16 +158,20 @@ function renderInner() {
   if (!names.length) { det.innerHTML = ''; return; }
   if (!d || d.error) { det.innerHTML = skeleton(3); return; }
   const s = summary(d);
-  const titulo = { specs: 'Specs', tareas: 'Tareas', diseno: 'Diseño', desarrollo: 'Desarrollo', estado: 'Estado' }[tab];
+  const titulo = { specs: 'Specs', tareas: 'Tareas', diseno: 'Diseño', desarrollo: 'Desarrollo', estado: 'Estado', proveedores: 'Proveedores de IA', provconfig: 'Configuración de proveedores' }[tab];
   const tabs = `<div class="h1s">${titulo}<span class="muted small"> · ${E(sel)}</span></div>`;
   const body = tab === 'specs' || tab === 'tareas'
     ? `${tab === 'tareas' ? colaParadaHTML(d) + '<div id="asm-slot"></div>' : ''}<div class="oview">${objetosData[sel] ? objetosHTML(tab, objetosData[sel]) : skeleton(3)}</div>`
     : tab === 'diseno'
     ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : skeleton(3)}</div>`
-    : tab === 'estado'
+    : tab === 'provconfig'
+      ? (provCfg[sel] ? configHTML(provCfg[sel]) : skeleton(3))
+    : tab === 'proveedores'
+      ? (estadoData[sel] ? proveedoresHTML(estadoData[sel].consumo, sel) : skeleton(3))
+      : tab === 'estado'
       ? (estadoData[sel] ? estadoHTML(estadoData[sel]) : skeleton(3))
       : devHTML(d, s);
-  const strip = tab === 'specs' || tab === 'tareas' ? '' : estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
+  const strip = tab === 'specs' || tab === 'tareas' || tab === 'proveedores' || tab === 'provconfig' ? '' : estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
   const docBtn = (k, label) => `<button class="btn sec sm" type="button" data-doc="${k}">${label}</button>`;
   const obs = d.vault ? `<a class="btn sec sm" href="obsidian://open?path=${encodeURIComponent(d.vault)}" title="Abrir la bóveda de conocimiento en Obsidian">Obsidian</a>` : '';
   const wikiBtn = `<button class="btn sec sm" type="button" data-wiki="indice" title="Leer el wiki de la bóveda de conocimiento">Wiki</button>`;
@@ -231,6 +256,13 @@ $('proj').addEventListener('change', e => {
 });
 $('detail').addEventListener('click', e => {
   const dd = e.target.closest('[data-doc]');
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    e.preventDefault();
+    const d = go.dataset;
+    if (d.go === 'scroll') { const el = document.getElementById(d.to); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } return; }
+    OBJ.fase = d.fase || ''; OBJ.q = ''; OBJ.filtro[d.go] = 'todas'; irA(d.go); return;
+  }
   if (dd) { openDocs(sel, dd.dataset.doc); return; }
   const wk = e.target.closest('[data-wiki]');
   if (wk) { openWiki(sel, wk.dataset.wiki); return; }
@@ -251,6 +283,8 @@ function irA(k) {
   tab = k; store.set('tab', tab); setHash(); hideTip(); render();
   if (tab === 'diseno') loadDesign().then(render);
   if (tab === 'estado') loadEstado().then(render);
+  if (tab === 'provconfig') loadConfig(sel).then(render);
+  if (tab === 'proveedores') Promise.all([loadEstado(), loadCuota(sel)]).then(render);
   if (tab === 'specs' || tab === 'tareas') loadObjetos().then(render);
 }
 $('nav').addEventListener('click', e => { const a = e.target.closest('[data-tab]'); if (a) { e.preventDefault(); irA(a.dataset.tab); } });
@@ -299,6 +333,7 @@ async function masiva(accion) {
 bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas, devolverTodas, masiva);
 bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota), async () => { await Promise.all([loadObjetos(), loadEstado()]); render(); });
 bindPlegables($('detail'), () => `${sel}:${tab}`);
+bindConfig($('detail'), () => sel, () => { document.activeElement?.blur?.(); render(); });
 // Mientras algo corre se refresca cada 5 s; y si alguien lanza la factory (desde la consola, run.ps1 a mano o un hueco entre refrescos)
 // se detecta aquí con una consulta ligera, para que las ruedas y la barra de actividad empiecen a moverse sin recargar la página.
 const hayEnMarcha = () => Object.values(data).some(x => x && x.state && !['pausada', 'interrumpida'].includes(x.state.status));
@@ -317,5 +352,12 @@ $('refresh').addEventListener('click', load);
 $('guide').addEventListener('click', () => openGuide('uso'));
 $('newproj').addEventListener('click', () => openNuevo(async nombre => { sel = nombre; store.set('proj', sel); tab = 'desarrollo'; setHash(); await load(); }));
 $('theme').addEventListener('click', cycleTheme);
+// Menú «Más»: Tema, Nuevo proyecto y Guía
+{
+  const more = $('more'), pop = $('pop'), abre = o => { pop.classList.toggle('open', o); more.setAttribute('aria-expanded', String(o)); };
+  more.addEventListener('click', e => { e.stopPropagation(); abre(!pop.classList.contains('open')); });
+  document.addEventListener('click', e => { if (!e.target.closest('#theme')) abre(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop.classList.contains('open')) { abre(false); more.focus(); } });
+}
 applyTheme(); watchTheme();
 load();

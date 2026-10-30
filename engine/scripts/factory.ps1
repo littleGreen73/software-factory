@@ -3,7 +3,7 @@
 # Cada etapa guarda en state.json la siguiente (`nextStage`) y su estado (`status`): si algo se corta, run.ps1 reanuda donde se quedó.
 param(
   [Parameter(Mandatory)][string]$Project,   # nombre registrado en engine/projects.json o ruta a la carpeta del proyecto
-  [Parameter(Mandatory)][ValidateSet('next','spec','build','review','gate','block','finish','context','status','prompt','vaultprompt')][string]$Stage,
+  [Parameter(Mandatory)][ValidateSet('next','spec','build','review','gate','block','finish','context','status','prompt','vaultprompt','ask','gendoc')][string]$Stage,
   [string]$Agent = '',                      # -Stage prompt: agente cuyo prompt se muestra · -Stage vaultprompt: fichero de vault/prompts a ejecutar
   [string]$Note = ''                        # solo -Stage vaultprompt: indicación opcional de la persona (p. ej. «sobre SPEC-004»)
 )
@@ -45,6 +45,38 @@ function Get-Model($Name) {
     if ($Cfg.ContainsKey('Models') -and $Cfg.Models.ContainsKey($Name)) { return $Cfg.Models[$Name] }
     if ($Cfg.ContainsKey('Model')) { return $Cfg.Model }
     return $DefaultModel
+}
+# Proveedores de IA (adaptadores en agent-runner.ps1): 'claude' (por defecto), 'copilot' (GitHub Copilot CLI) o 'codex'. Providers = rol -> proveedor; Provider = el de todos los roles.
+# ProviderFallback: proveedores a probar, en orden, cuando el agente se queda sin cuota. ProviderModels: modelo de cada proveedor cuando entra como respaldo.
+$KnownProviders = @('claude', 'copilot', 'codex')
+# Proveedores propios dados de alta en el panel (engine\providers.json, fuera de Git): alias de un adaptador con modelo y variables de entorno (claves, URL base)
+$CustomProviders = @{}
+$provFile = if ($env:FACTORY_PROVIDERS) { $env:FACTORY_PROVIDERS } else { Join-Path $EngineDir 'providers.json' }
+if (Test-Path $provFile) {
+    try {
+        $pj = Get-Content $provFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        foreach ($pp in $pj.PSObject.Properties) { $CustomProviders[$pp.Name] = $pp.Value; $KnownProviders += $pp.Name }
+    } catch { Write-Warning "No se pudo leer providers.json: $($_.Exception.Message)" }
+}
+function Get-Adapter($Provider) { if ($CustomProviders.ContainsKey($Provider)) { return [string]$CustomProviders[$Provider].adaptador } return $Provider }
+function Get-Provider($Name) {
+    $p = 'claude'
+    if ($Cfg.ContainsKey('Providers') -and $Cfg.Providers.ContainsKey($Name)) { $p = [string]$Cfg.Providers[$Name] }
+    elseif ($Cfg.ContainsKey('Provider')) { $p = [string]$Cfg.Provider }
+    if ($KnownProviders -notcontains $p) { throw "Proveedor de IA desconocido '$p' (usa: $($KnownProviders -join ', '))" }
+    return $p
+}
+function Get-ProviderChain($Name) {
+    $chain = @(Get-Provider $Name)
+    if ($Cfg.ContainsKey('ProviderFallback')) { foreach ($f in @($Cfg.ProviderFallback)) { if ($KnownProviders -contains $f -and $chain -notcontains $f) { $chain += $f } } }
+    return $chain
+}
+function Get-ProviderModel($Provider, $Name) {
+    if ($CustomProviders.ContainsKey($Provider) -and $CustomProviders[$Provider].modelo) { return [string]$CustomProviders[$Provider].modelo }
+    if ($Provider -eq (Get-Provider $Name)) { return (Get-Model $Name) }
+    if ($Cfg.ContainsKey('ProviderModels') -and $Cfg.ProviderModels.ContainsKey($Provider)) { return [string]$Cfg.ProviderModels[$Provider] }
+    if ($CustomProviders.ContainsKey($Provider) -and $CustomProviders[$Provider].modelo) { return [string]$CustomProviders[$Provider].modelo }
+    return (Get-Model $Name)
 }
 # Cada agente debe terminar con estas líneas; si no, un único reintento pidiendo solo el formato (con valor seguro por defecto)
 $Contracts = @{
@@ -111,13 +143,13 @@ function Stop-Tree([int]$RootPid) {
 }
 # Fase G: una línea por llamada en .factory/usage.jsonl (tarea, agente, modelo, tokens, coste de lista y duración).
 # Con suscripción el coste en dólares es una medida relativa (precio de lista), lo útil es comparar modelos y tareas.
-function Add-Usage($UsageFile, $LogName, $Model, $T0, $TimedOut) {
+function Add-Usage($UsageFile, $LogName, $Model, $T0, $TimedOut, $Provider = 'claude') {
     try {
         $u = if (Test-Path $UsageFile) { Get-Content $UsageFile -Raw -Encoding UTF8 | ConvertFrom-Json } else { $null }
         $tid = if ($s -and $s.PSObject.Properties['id']) { [string]$s.id } else { '' }
         $agent = $LogName -replace '-reintento$', ''
         $rec = [ordered]@{
-            ts = (Get-Date -Format 's'); task = $tid; agent = $agent; retry = ($LogName -like '*-reintento'); model = $Model
+            ts = (Get-Date -Format 's'); task = $tid; agent = $agent; retry = ($LogName -like '*-reintento'); provider = $Provider; model = $Model
             wallMs = [int]((Get-Date) - $T0).TotalMilliseconds; timedOut = [bool]$TimedOut
             measured = [bool]$u
         }
@@ -126,6 +158,7 @@ function Add-Usage($UsageFile, $LogName, $Model, $T0, $TimedOut) {
             foreach ($m in $u.models.PSObject.Properties) { $in += $m.Value.input; $out += $m.Value.output; $cr += $m.Value.cacheRead; $cw += $m.Value.cacheWrite }   # ojo: no llamar $p a la variable, PowerShell no distingue $P del proyecto
             $rec.input = $in; $rec.output = $out; $rec.cacheRead = $cr; $rec.cacheWrite = $cw
             $rec.costUSD = [math]::Round([double]$u.costUSD, 5); $rec.apiMs = $u.apiMs; $rec.turns = $u.turns; $rec.isError = $u.isError
+            if ($u.PSObject.Properties['premiumRequests']) { $rec.premiumRequests = $u.premiumRequests }
         }
         Add-Content (Join-Path $P.FDir 'usage.jsonl') ($rec | ConvertTo-Json -Compress) -Encoding utf8
     } catch { try { Add-Content (Join-Path $P.FDir 'usage.err') "$(Get-Date -Format s) $_" -Encoding utf8 } catch { } }   # medir nunca debe romper una tarea
@@ -142,7 +175,7 @@ function Write-Live($Text, [switch]$Reset, $Kind = 'step') {
     } catch { }   # el panel nunca debe romper una tarea
 }
 # Llamada a claude en un proceso aparte (agent-runner.ps1) con tiempo máximo; si se pasa, se mata el árbol de procesos
-function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName) {
+function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName, $Provider = 'claude') {
     $base = Join-Path $LogDir ("{0:yyyyMMdd-HHmmss}-{1}" -f (Get-Date), $LogName)
     $pf = "$base.prompt.tmp"; $of = "$base.out.tmp"; $jf = "$base.job.json"; $uf = "$base.usage.tmp"
     $utf8 = [Text.UTF8Encoding]::new($false)
@@ -150,12 +183,17 @@ function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName) {
     $liveFile = Join-Path $P.FDir 'live.jsonl'
     try { [IO.File]::WriteAllText($liveFile, '', $utf8) } catch { }
     $tid = if ($s -and $s.PSObject.Properties['id']) { [string]$s.id } else { '' }
-    [pscustomobject]@{ PromptFile = $pf; OutFile = $of; UsageFile = $uf; LiveFile = $liveFile; Agent = ($LogName -replace '-reintento$', ''); Task = $tid; Workdir = $Workdir; Model = $Model; Tools = $Tools; Deny = $DenyTools } |
+    [pscustomobject]@{ PromptFile = $pf; OutFile = $of; UsageFile = $uf; LiveFile = $liveFile;     Agent = ($LogName -replace '-reintento$', ''); Task = $tid; Workdir = $Workdir; Provider = (Get-Adapter $Provider); Label = $Provider; Model = $Model; Tools = $Tools; Deny = $DenyTools } |
         ConvertTo-Json | Set-Content $jf -Encoding utf8
     $t0 = Get-Date
     $timeout = [int](Get-Cfg 'AgentTimeoutSec' 900)
     $runner = Join-Path $PSScriptRoot 'agent-runner.ps1'
-    try {
+        # Las claves del proveedor propio solo existen en el entorno de este agente (el proceso hijo las hereda) y se retiran al terminar
+        $envSet = @{}
+        if ($CustomProviders.ContainsKey($Provider) -and $CustomProviders[$Provider].env) {
+            foreach ($ev in $CustomProviders[$Provider].env.PSObject.Properties) { $envSet[$ev.Name] = [Environment]::GetEnvironmentVariable($ev.Name, 'Process'); [Environment]::SetEnvironmentVariable($ev.Name, [string]$ev.Value, 'Process') }
+        }
+        try {
         # stdout/stderr a fichero: el proceso no hereda la tubería del llamador (si no, un huérfano la mantendría abierta)
         $proc = Start-Process powershell -ArgumentList '-NoProfile', '-File', "`"$runner`"", '-Job', "`"$jf`"" -PassThru -WindowStyle Hidden `
             -RedirectStandardOutput "$base.stdout.tmp" -RedirectStandardError "$base.stderr.tmp"
@@ -166,9 +204,12 @@ function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName) {
         } else {
             $out = if (Test-Path $of) { [IO.File]::ReadAllText($of, $utf8) } else { '' }
         }
-        Add-Usage $uf $LogName $Model $t0 ($script:AgentIssue -eq 'timeout')
-    } finally { Remove-Item $pf, $of, $jf, $uf, "$base.stdout.tmp", "$base.stderr.tmp" -ErrorAction SilentlyContinue }
-    Set-Content "$base.log" ("[modelo: $Model · prompt: $script:CurrentMeta]`n" + $out) -Encoding utf8
+        Add-Usage $uf $LogName $Model $t0 ($script:AgentIssue -eq 'timeout') $Provider
+    } finally {
+        foreach ($k in $envSet.Keys) { [Environment]::SetEnvironmentVariable($k, $envSet[$k], 'Process') }
+        Remove-Item $pf, $of, $jf, $uf, "$base.stdout.tmp", "$base.stderr.tmp" -ErrorAction SilentlyContinue
+    }
+    Set-Content "$base.log" ("[proveedor: $Provider · modelo: $Model · prompt: $script:CurrentMeta]`n" + $out) -Encoding utf8
     return $out
 }
 # Fase D: el prompt base vive en el motor (versionado, igual para todos los proyectos); el proyecto solo puede AÑADIR ajustes
@@ -200,8 +241,17 @@ function Invoke-Agent($Name, $Workdir, $Extra, $Tools) {
     if ($env:FACTORY_AGENT_STUB) { $out = $env:FACTORY_AGENT_STUB }   # solo para tests del motor: no llama a claude
     else {
         $prompt = $ap.Text + "`n`n---`n" + $Extra
-        $out = Invoke-Claude $prompt $Workdir $Tools $model $Name
-        if ($script:AgentIssue) { return $out }
+        # Cadena de proveedores: si uno se queda sin cuota se prueba el siguiente (timeout y sesión caducada no cambian de proveedor)
+        $chain = @(Get-ProviderChain $Name); $i = 0
+        while ($true) {
+            $prov = $chain[$i]; $model = Get-ProviderModel $prov $Name
+            Add-AgentMeta $Name $model $ap
+            $out = Invoke-Claude $prompt $Workdir $Tools $model $Name $prov
+            $script:LastProvider = $prov; $script:LastModel = $model
+            if ($script:AgentIssue) { return $out }
+            if ($i + 1 -lt $chain.Count -and -not (Test-Contract $Name $out) -and (Get-AgentIssue $out) -eq 'cuota') { $i++; continue }
+            break
+        }
     }
     if (-not (Test-Contract $Name $out)) {
         $issue = Get-AgentIssue $out
@@ -209,7 +259,7 @@ function Invoke-Agent($Name, $Workdir, $Extra, $Tools) {
         if ($env:FACTORY_AGENT_STUB) { if ($env:FACTORY_AGENT_STUB2) { $out = $env:FACTORY_AGENT_STUB2 } }
         else {
             $retry = "Tu respuesta anterior no terminó con el formato exigido. $($Contracts[$Name].Help)`n`nRespuesta anterior:`n$out`n`nResponde ÚNICAMENTE con la(s) línea(s) final(es) exigida(s), sin más texto."
-            $out = Invoke-Claude $retry $Workdir 'Read' $model "$Name-reintento"
+            $out = Invoke-Claude $retry $Workdir 'Read' $script:LastModel "$Name-reintento" $script:LastProvider
             if ($script:AgentIssue) { return $out }
         }
     }
@@ -433,6 +483,23 @@ switch ($Stage) {
     $nota = if ($Note.Trim()) { "`n`nIndicación de la persona: $($Note.Trim())" } else { '' }
     $prompt = "Eres el asistente de la bóveda de conocimiento de este proyecto (el directorio actual). La persona te pide: «ejecuta prompts/$Agent».`nEl repositorio de código está en $Target (solo lectura: no lo modifiques). Responde en español y termina con un resumen de lo que has creado o cambiado.$nota`n`n=== prompts/$Agent ===`n" + (Get-Content $pf -Raw -Encoding UTF8)
     $out = Invoke-Claude $prompt $Vault 'Read,Write,Edit,Glob,Grep' (Get-Model 'vault_prompt') 'vaultprompt'
+    if ($script:AgentIssue) { Write-Output "[El agente no pudo terminar: $($script:AgentIssue)]" }
+    Write-Output $out
+  }
+  { $_ -in 'ask', 'gendoc' } {
+    # Asistente de IA acotado a la bóveda del proyecto: el agente SOLO LEE la bóveda (directorio actual). No escribe nada:
+    # en 'gendoc' devuelve el borrador del documento por la salida y es el panel quien lo guarda, tras confirmación, dentro de la bóveda.
+    if (-not $Note.Trim()) { throw 'Falta la pregunta o la indicación (-Note)' }
+    $script:CurrentMeta = "$Stage"
+    $ctx = Get-ContextPack
+    $nota = $Note.Trim()
+    $encargo = if ($Stage -eq 'ask') {
+      "Responde a la pregunta de la persona usando SOLO lo que figura en la bóveda del proyecto (el directorio actual: fases, requisitos, specs, tareas, STATUS, bitácora, wiki). Cita los ficheros de donde sacas cada dato. Si no está en la bóveda, dilo: no lo inventes. Responde en español, breve y claro.`n`nPregunta: $nota"
+    } else {
+      "Redacta el documento que pide la persona usando SOLO lo que figura en la bóveda del proyecto (el directorio actual). Devuelve únicamente el documento en Markdown, empezando por un título de nivel 1, sin comentarios previos ni posteriores. No escribas ficheros: el panel lo guardará.`n`nIndicación: $nota"
+    }
+    $prompt = "Eres el asistente de IA del proyecto $Project. No modifiques ningún fichero.`n`n$ctx`n`n=== Encargo ===`n$encargo"
+    $out = Invoke-Claude $prompt $Vault 'Read,Glob,Grep' (Get-Model 'assistant') 'assistant'
     if ($script:AgentIssue) { Write-Output "[El agente no pudo terminar: $($script:AgentIssue)]" }
     Write-Output $out
   }

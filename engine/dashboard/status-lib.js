@@ -240,7 +240,7 @@ export function parteMarkdown({ fecha, notas, horas, fase }, status, audit, cmp)
       ? `| Fase | Tareas hechas | % técnico |\n| :--- | :---: | :---: |\n${audit.fases.map(f => `| ${f.codigo} | ${f.hechas}/${f.total} | ${f.pct}% |`).join('\n')}`
       : '_Sin tareas que auditar._';
   const prop = cmp.fases.filter(f => f.nivel === 'warn' || f.nivel === 'bad');
-  return `---\ntipo: parte-de-avance\nfecha: ${fecha}\nhoras_anotadas: ${horas}\nfase: ${fase || ''}\n---\n# Parte de avance · ${es}\n\n## Notas de negocio\n${notas.trim() || '_Sin notas de negocio._'}\n\n## Auditoría técnica (foto automática, ${es})\n${tabla}\n\n- Commits en \`target/\`: ${audit.commits.total}${audit.commits.ultimo ? ` (último: \`${audit.commits.ultimo.hash}\` · ${audit.commits.ultimo.fecha.slice(0, 10)} · ${audit.commits.ultimo.asunto})` : ''}\n- Tareas en la cola: ${audit.cola.hechas} hechas · ${audit.cola.pendientes} pendientes · ${audit.cola.bloqueadas} bloqueadas\n- Árbol de trabajo: ${audit.limpio ? 'limpio' : 'con cambios sin commitear'}\n${audit.incoherencias.length ? audit.incoherencias.map(i => `- ⚠ ${i}`).join('\n') : '- Sin incoherencias entre tareas y commits'}\n\n## Cambios propuestos al STATUS\n${prop.length ? `| Fase | Declarado | Propuesto (técnico) | Motivo |\n| :--- | :---: | :---: | :--- |\n${prop.map(f => `| ${f.codigo || f.nombre} | ${f.pct}% | ${f.tecnico.pct}% | desvío de ${f.desvio > 0 ? '+' : ''}${f.desvio} puntos entre el STATUS y Git/tareas |`).join('\n')}` : 'Ninguno: lo declarado coincide con lo real.'}\n${cmp.desactualizado ? '\n- El STATUS es anterior a la última actividad (commits o tareas cerradas).\n' : ''}\n> Para aplicarlo al STATUS: \`ejecuta prompts/status_update.md\` (usará este parte y verificará los commits). El prompt marcará este parte como aplicado con una línea al final.\n`;
+  return `---\ntipo: parte-de-avance\nfecha: ${fecha}\nhoras_anotadas: ${horas}\nfase: ${fase || ''}\n---\n# Parte de avance · ${es}\n\n## Notas de negocio\n${notas.trim() || '_Sin notas de negocio._'}\n\n## Auditoría técnica (foto automática, ${es})\n${tabla}\n\n- Commits en \`target/\`: ${audit.commits.total}${audit.commits.ultimo ? ` (último: \`${audit.commits.ultimo.hash}\` · ${audit.commits.ultimo.fecha.slice(0, 10)} · ${audit.commits.ultimo.asunto})` : ''}\n- Tareas en la cola: ${audit.cola.hechas} hechas · ${audit.cola.pendientes} pendientes · ${audit.cola.bloqueadas} bloqueadas\n- Árbol de trabajo: ${audit.limpio ? 'limpio' : 'con cambios sin commitear'}\n${audit.incoherencias.length ? audit.incoherencias.map(i => `- ⚠ ${i}`).join('\n') : '- Sin incoherencias entre tareas y commits'}\n\n## Cambios propuestos al STATUS\n${prop.length ? `| Fase | Declarado | Propuesto (técnico) | Motivo |\n| :--- | :---: | :---: | :--- |\n${prop.map(f => `| ${f.codigo || f.nombre} | ${f.pct}% | ${f.tecnico.pct}% | desvío de ${f.desvio > 0 ? '+' : ''}${f.desvio} puntos entre el STATUS y Git/tareas |`).join('\n')}` : 'Ninguno: lo declarado coincide con lo real.'}\n${cmp.desactualizado ? '\n- El STATUS es anterior a la última actividad (commits o tareas cerradas).\n' : ''}\n> Para aplicarlo al STATUS: usa «Preguntar a la IA» con el prompt \`status_update.md\` en el panel (usará este parte y verificará los commits). El prompt marcará este parte como aplicado con una línea al final.\n`;
 }
 
 // ---------- trazabilidad por fase: Fase → RF → Spec → FR → Tarea (calculada; no hay que escribir nada nuevo) ----------
@@ -390,7 +390,13 @@ export function usageSummary(home) {
   const porAgente = [...agrupa(r => `${r.agent}\u0000${r.model}`)].map(([k, v]) => { const [agent, model] = k.split('\u0000'); return { agent, model, ...redondea(v) }; })
     .sort((a, b) => b.costUSD - a.costUSD);
   const porModelo = [...agrupa(r => r.model || '?')].map(([model, v]) => ({ model, ...redondea(v) })).sort((a, b) => b.costUSD - a.costUSD);
-  return { total: redondea(rows.reduce(sumar, vacio())), porTarea, porAgente, porModelo, hayDatos: rows.length > 0 };
+  const provs = new Map();
+  for (const r of rows) {
+    const k = r.provider || 'claude', v = provs.get(k) || { proveedor: k, premium: 0, ...vacio() };
+    sumar(v, r); v.premium += r.premiumRequests || 0; provs.set(k, v);
+  }
+  const porProveedor = [...provs.values()].map(redondea).sort((a, b) => b.llamadas - a.llamadas);
+  return { total: redondea(rows.reduce(sumar, vacio())), porTarea, porAgente, porModelo, porProveedor, hayDatos: rows.length > 0 };
 }
 
 // ---------- actividad en vivo (barra de estado): lee .factory/live.jsonl, que escriben agent-runner.ps1 y factory.ps1 ----------
@@ -413,7 +419,7 @@ export function humanizeLive(ev) {
     }
     case 'text': return `Razonando: ${ev.text || ''}`;
     case 'step': return ev.text || '';
-    case 'start': return `Arranca ${ev.agent}${ev.model ? ` (${ev.model})` : ''}`;
+    case 'start': return `Arranca ${ev.agent}${ev.model || ev.provider ? ` (${[ev.provider, ev.model].filter(Boolean).join(' · ')})` : ''}`;
     case 'end': return `${ev.agent} termina${ev.ok === false ? ' con error' : ''}`;
     case 'detail': return ev.text || '';
     default: return '';
@@ -437,7 +443,7 @@ export function liveSummary(home) {
   return {
     estado: state ? (state.status || 'en curso') : null,
     tarea: state?.id || last?.task || '', etapa: state?.nextStage || '', vuelta: state?.round ?? null, motivo: state?.pauseReason || '',
-    agente: last?.agent || '', modelo: current.find(e => e.kind === 'start')?.model || '',
+    agente: last?.agent || '', modelo: current.find(e => e.kind === 'start')?.model || '', proveedor: current.find(e => e.kind === 'start')?.provider || '',
     inicio: current[0]?.ts || null, ultimaTs: last?.ts || null, terminada: fin,
     ultima: last ? humanizeLive(last) || humanizeLive({ kind: 'detail', text: current.filter(e => e.kind === 'detail').pop()?.text }) : '',
     herramientas: tools.length,
@@ -533,7 +539,7 @@ export function ficha(home, kind, id, o, traza) {
     const runs = [];
     for (const l of readAll(path.join(home, '.factory', 'usage.jsonl')).split(/\r?\n/)) {
       if (!l.trim()) continue;
-      try { const r = JSON.parse(l); if (r.task === id) runs.push({ ts: r.ts, agente: r.agent, modelo: r.model, reintento: !!r.retry, seg: Math.round((r.wallMs || 0) / 1000), costeUSD: r.costUSD || 0, entrada: (r.input || 0) + (r.cacheRead || 0) + (r.cacheWrite || 0), salida: r.output || 0, error: !!(r.isError || r.timedOut), medido: r.measured !== false }); } catch { /* línea cortada */ }
+      try { const r = JSON.parse(l); if (r.task === id) runs.push({ ts: r.ts, agente: r.agent, modelo: r.model, proveedor: r.provider || 'claude', reintento: !!r.retry, seg: Math.round((r.wallMs || 0) / 1000), costeUSD: r.costUSD || 0, entrada: (r.input || 0) + (r.cacheRead || 0) + (r.cacheWrite || 0), salida: r.output || 0, error: !!(r.isError || r.timedOut), medido: r.measured !== false }); } catch { /* línea cortada */ }
     }
     const commits = gitLines(path.join(home, 'target'), ['log', '--all', '--date=short', '--format=%h\t%ad\t%s', `--grep=${id}`, '-n', '200'])
       .map(l => { const [hash, fecha, ...s] = l.split('\t'); return { hash, fecha, asunto: s.join('\t') }; }).filter(c => citaId(c.asunto, id)).slice(0, 12);

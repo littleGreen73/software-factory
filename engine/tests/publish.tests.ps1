@@ -80,4 +80,20 @@ $env:FACTORY_GH_BIN = (New-FakeGh $c.D)
 $err = $null; try { & $pub -Project $c.D -Publicar 6>&1 | Out-Null } catch { $err = $_.Exception.Message } finally { Remove-Item Env:\FACTORY_GH_BIN -ErrorAction SilentlyContinue }
 Check 'un remoto que no es GitHub se rechaza con el comando para arreglarlo' ($err -match 'no es GitHub' -and $err -match 'remote set-url')
 
+Write-Host 'AutoMergeBajo: riesgo bajo -> PR listo + auto-merge; riesgo alto o interruptor apagado -> borrador'
+function Run-Auto($name, $riesgo, [bool]$activo) {
+    $c = Prep $name
+    if ($activo) { (Get-Content (Join-Path $c.D 'factory.psd1') -Raw) -replace 'AutoMergeBajo\s*=\s*\$false', 'AutoMergeBajo = $true' | Set-Content (Join-Path $c.D 'factory.psd1') -Encoding UTF8 }
+    Add-Content (Join-Path $c.D 'vault\03_Arquitectura_y_Codigo\BITACORA.md') "`n#### [2026-10-30] - T-9`n- Spec: [[S]] · Rama: factory/T-9 · Revisión: OK en 1 vuelta(s) · Riesgo: $riesgo → merge`n" -Encoding UTF8
+    $o = Run-Pub $c -Publicar
+    return [pscustomobject]@{ Out = $o; Log = (Get-Content (Join-Path $c.D 'gh-log.txt') -Raw) }
+}
+$r = Run-Auto 'pub4' 'bajo' $true
+Check 'bajo + activo: PR sin --draft' ($r.Log -match 'pr create' -and $r.Log -notmatch '--draft')
+Check 'bajo + activo: activa el auto-merge squash' ($r.Log -match 'pr merge .* --auto --squash' -and $r.Out -match 'Auto-merge activado en T-9')
+$r = Run-Auto 'pub5' 'alto' $true
+Check 'alto + activo: sigue en borrador y sin auto-merge' ($r.Log -match 'pr create.*--draft' -and $r.Log -notmatch 'pr merge')
+$r = Run-Auto 'pub6' 'bajo' $false
+Check 'bajo + apagado (por defecto): borrador y sin auto-merge' ($r.Log -match 'pr create.*--draft' -and $r.Log -notmatch 'pr merge')
+
 if ($fail) { Write-Host "`n$fail comprobación(es) fallida(s)"; exit 1 } else { Write-Host "`nTodo OK" }

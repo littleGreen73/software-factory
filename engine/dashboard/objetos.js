@@ -1,7 +1,7 @@
 // Vistas por OBJETO (Specs y Tareas): tablas con filtros, búsqueda y agrupación por fase. Cada fila lleva su estado en el proceso (vía de chevrones).
 import { E, chip } from './ui.js';
 
-export const OBJ = { filtro: { specs: 'todas', tareas: 'todas' }, agrupar: false, q: '' };
+export const OBJ = { filtro: { specs: 'todas', tareas: 'todas' }, agrupar: false, q: '', fase: '' };
 const EN_CURSO = ['Spec', 'Build', 'Review', 'Tests', 'Cierre'];
 const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad', Descartada: '', 'En espera': 'warn' };
 const chipEtapa = (t) => chip(t.pausada ? `${t.etapa} · pausada` : t.etapa, t.pausada ? 'warn' : CLS[t.etapa] || '');
@@ -48,7 +48,7 @@ function tabla(kind, o) {
   const items = kind === 'specs' ? o.specs : o.tareas;
   const f = filtros(kind, items).find(x => x.k === OBJ.filtro[kind]) || filtros(kind, items)[0];
   const q = OBJ.q.trim().toLowerCase();
-  const vis = items.filter(f.fn).filter(it => !q || [it.id, it.titulo, it.fase, it.spec, it.etapa, (it.rf || []).join(' ')].join(' ').toLowerCase().includes(q));
+  const vis = items.filter(f.fn).filter(it => !OBJ.fase || it.fase === OBJ.fase).filter(it => !q || [it.id, it.titulo, it.fase, it.spec, it.etapa, (it.rf || []).join(' ')].join(' ').toLowerCase().includes(q));
   const fila = kind === 'specs' ? filaSpec : t => filaTarea(t, o.pathTarea);
   const cols = kind === 'specs' ? 7 : 7;
   const cab = kind === 'specs'
@@ -71,7 +71,7 @@ export function objetosHTML(kind, o) {
   const nReanudar = kind === 'tareas' && OBJ.filtro.tareas === 'En espera' ? o.tareas.filter(t => t.etapa === 'En espera').length : 0;
   const nCola = kind === 'tareas' && OBJ.filtro.tareas === 'En cola' ? o.tareas.filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).length : 0;
   const aviso = kind === 'tareas' && o.compartida ? `<div class="card alert"><div class="label">Bóveda compartida</div><div class="small">Se ven las tareas de este proyecto. Las tareas que no dicen de quién son (<code>proyecto:</code>) no se ejecutan en ninguno.</div></div>` : '';
-  return `${aviso}<div class="otools"><div class="filters" role="group" aria-label="Filtro">${fs.map(x => `<button class="filter" type="button" data-ofiltro="${E(x.k)}" aria-pressed="${OBJ.filtro[kind] === x.k}">${E(x.l)} <span class="n">${x.n}</span></button>`).join('')}</div>
+  return `${aviso}<div class="otools"><div class="filters" role="group" aria-label="Filtro">${OBJ.fase ? `<button class="filter" type="button" data-ofase-quitar title="Quitar el filtro de fase" aria-pressed="true">Fase: ${E(o.fases.find(f => f.codigo === OBJ.fase)?.nombre || OBJ.fase)} ✕</button>` : ''}${fs.map(x => `<button class="filter" type="button" data-ofiltro="${E(x.k)}" aria-pressed="${OBJ.filtro[kind] === x.k}">${E(x.l)} <span class="n">${x.n}</span></button>`).join('')}</div>
     ${nPausar ? `<button class="btn sm sec" type="button" data-omasiva="pausar" title="Las tareas en cola siguen en ella pero la factory no las coge; las sin enviar no se ofrecen marcadas. Se reanudan cuando quieras">Poner en espera todas (${nPausar})</button>` : ''}${nReanudar ? `<button class="btn sm sec" type="button" data-omasiva="reanudar">Reanudar todas (${nReanudar})</button>` : ''}
     ${nCola ? `<button class="btn sm sec" type="button" data-odevolver-todas title="Saca de la cola todas las tareas que vienen del TEC y vuelven a «Sin enviar»">Devolver todas al backlog (${nCola})</button>` : ''}
     ${nDesc ? `<button class="btn sm sec" type="button" data-orestaurar-todas title="Devuelve a la cola o a «Enviar a Desarrollo» todas las tareas descartadas">Restaurar todas (${nDesc})</button>` : ''}
@@ -88,6 +88,7 @@ export function bindObjetos(root, getKind, repaint, onOpen, onRestaurarTodas = (
     if (e.target.closest('[data-odevolver-todas]')) { onDevolverTodas(); return; }
     if (e.target.closest('[data-orestaurar-todas]')) { onRestaurarTodas(); return; }
     const f = e.target.closest('[data-ofiltro]');
+    if (e.target.closest('[data-ofase-quitar]')) { OBJ.fase = ''; repaint(); return; }
     if (f) { OBJ.filtro[getKind()] = f.dataset.ofiltro; repaint(); return; }
     const g = e.target.closest('[data-oagrupar]');
     if (g) { OBJ.agrupar = g.dataset.oagrupar === '1'; repaint(); return; }

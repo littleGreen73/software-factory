@@ -8,6 +8,8 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createConsole } from './console.js';
+import * as mdStore from './mdstore.js';
+import * as provStore from './proveedores-store.js';
 import { checkNew, createProject, loadRequired } from './newproject.js';
 import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary, liveSummary, objetos, ficha, ordenPrioridad, esManual } from './status-lib.js';
 
@@ -19,7 +21,7 @@ const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
-  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/objetos.js': ['objetos.js', JS], '/ficha.js': ['ficha.js', JS], '/plegables.js': ['plegables.js', JS], '/consola.js': ['consola.js', JS], '/salida.js': ['salida.js', JS], '/prototipo': ['prototipo/index.html', 'text/html; charset=utf-8'],
+  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/objetos.js': ['objetos.js', JS], '/ficha.js': ['ficha.js', JS], '/plegables.js': ['plegables.js', JS], '/consola.js': ['consola.js', JS], '/salida.js': ['salida.js', JS], '/proveedores.js': ['proveedores.js', JS], '/provconfig.js': ['provconfig.js', JS], '/editor.js': ['editor.js', JS], '/ia.js': ['ia.js', JS], '/prototipo': ['prototipo/index.html', 'text/html; charset=utf-8'], '/prototipo/apple': ['prototipo/apple.html', 'text/html; charset=utf-8'],
 };
 const DOCS = {
   bitacora: ['03_Arquitectura_y_Codigo/BITACORA.md', 'Bitácora'],
@@ -61,6 +63,7 @@ export function createServer(opts = {}) {
   const consola = createConsole({ engineDir: path.join(root, 'engine'), homeOf: name => homeOf(name), build: opts.consoleBuild });
   const projectsRoot = opts.projectsRoot ?? path.join(path.dirname(root), 'factory-projects');
   const engineDir = path.join(root, 'engine');
+const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.join(engineDir, 'providers.json');
   const projCtx = () => ({ registry: registry(), projectsRoot, engineDir, registryFile, required: loadRequired(engineDir) });
   const registry = () => { try { return JSON.parse(readAll(registryFile)); } catch { return {}; } };
   const homeOf = name => {
@@ -495,6 +498,11 @@ export function createServer(opts = {}) {
         if (u.pathname === '/api/projects') return json(res, 200, Object.keys(registry()));
         if (u.pathname === '/api/status') return json(res, 200, status(u.searchParams.get('project')));
         if (u.pathname === '/api/console/actions') return json(res, 200, { acciones: consola.actions(NAME_OK.test(u.searchParams.get('project') || '') ? u.searchParams.get('project') : ''), actual: consola.current() });
+        if (u.pathname === '/api/md' || u.pathname === '/api/md/lista') {
+          const h = homeOf(u.searchParams.get('project'));
+          try { return json(res, 200, u.pathname === '/api/md' ? mdStore.leer(h, u.searchParams.get('ruta')) : { ficheros: mdStore.listar(h) }); }
+          catch (e) { if (e instanceof mdStore.MdError) throw new HttpError(e.status, e.message); throw e; }
+        }
         if (u.pathname === '/api/console/job') return json(res, 200, consola.poll(u.searchParams.get('id'), u.searchParams.get('desde')));
         if (u.pathname === '/api/objetos') {
           const nombre = u.searchParams.get('project'), h = homeOf(nombre), e = estado(h), cfg = readAll(path.join(h, 'factory.psd1'));
@@ -512,6 +520,13 @@ export function createServer(opts = {}) {
           const f = ficha(h, kind, id, objetos(h, e.traza, e.consumo, (() => { try { return JSON.parse(readAll(path.join(h, '.factory', 'state.json'))); } catch { return null; } })()), e.traza);
           if (!f) throw new HttpError(404, 'No existe ese registro');
           return json(res, 200, realRutas(f, h));
+        }
+        if (u.pathname === '/api/proveedores/config') {
+          const cfg = readAll(path.join(homeOf(u.searchParams.get('project')), 'factory.psd1'));
+          const propios = provStore.listar(provFile);
+          const mapa = k => { const m = cfg.match(new RegExp(`^\\s*${k}\\s*=\\s*@\\{([^}]*)\\}`, 'm')); const o = {}; if (m) for (const x of m[1].matchAll(/(\w+)\s*=\s*'([^']*)'/g)) o[x[1]] = x[2]; return o; };
+          const lista = (cfg.match(/^\s*ProviderFallback\s*=\s*@\(([^)]*)\)/m) || [])[1] || '';
+          return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES });
         }
         if (u.pathname === '/api/live') return json(res, 200, liveSummary(homeOf(u.searchParams.get('project'))));
         if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(designStatus(h), h)); }
@@ -539,11 +554,26 @@ export function createServer(opts = {}) {
         }
         throw new HttpError(404, 'No encontrado');
       }
+      if (req.method === 'POST' && ['/api/proveedores/guardar', '/api/proveedores/borrar', '/api/proveedores/asignar'].includes(u.pathname)) {
+        checkWrite(req);
+        const body = await readBody(req, 16 * 1024);
+        if (u.pathname.endsWith('/guardar')) return json(res, 200, { nombre: provStore.alta(provFile, body) });
+        if (u.pathname.endsWith('/borrar')) { provStore.baja(provFile, String(body.nombre || '')); return json(res, 200, { ok: true }); }
+        provStore.asignar(path.join(homeOf(body.project), 'factory.psd1'), body, [...provStore.ADAPTADORES, ...Object.keys(provStore.leer(provFile))]);
+        return json(res, 200, { ok: true });
+      }
       if (req.method === 'POST' && (u.pathname === '/api/projects/check' || u.pathname === '/api/projects/new')) {
         checkWrite(req);
         const body = await readBody(req, 16 * 1024);
         if (u.pathname.endsWith('/check')) return json(res, 200, checkNew(body, projCtx()));
         return json(res, 201, await createProject(body, projCtx()));
+      }
+      if (req.method === 'POST' && (u.pathname === '/api/md/guardar' || u.pathname === '/api/md/crear')) {
+        checkWrite(req);
+        const body = await readBody(req, mdStore.MAX_MD * 2 + 4096);
+        const home = homeOf(body.project);
+        try { return json(res, u.pathname.endsWith('/crear') ? 201 : 200, u.pathname.endsWith('/crear') ? mdStore.crear(home, body) : mdStore.guardar(home, body)); }
+        catch (e) { if (e instanceof mdStore.MdError) throw new HttpError(e.status, e.message); throw e; }
       }
       if (req.method === 'POST' && (u.pathname === '/api/console/start' || u.pathname === '/api/console/stop')) {
         checkWrite(req);

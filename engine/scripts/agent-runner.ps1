@@ -1,4 +1,4 @@
-﻿# Ejecuta UNA llamada a claude -p en un proceso aparte para que el motor pueda matarlo si se cuelga.
+# Ejecuta UNA llamada a claude -p en un proceso aparte para que el motor pueda matarlo si se cuelga.
 # Lo lanza factory.ps1 (Invoke-Claude) con un fichero de trabajo en JSON; no se usa a mano.
 param([Parameter(Mandatory)][string]$Job)
 $ErrorActionPreference = 'Stop'
@@ -27,7 +27,98 @@ function Get-Target($in) {
     }
     return ''
 }
-Add-Live @{ kind = 'start'; model = [string]$j.Model }
+$provider = if ($j.PSObject.Properties['Provider'] -and $j.Provider) { [string]$j.Provider } else { 'claude' }
+Add-Live @{ kind = 'start'; provider = $(if ($j.PSObject.Properties['Label'] -and $j.Label) { [string]$j.Label } else { $provider }); model = [string]$j.Model }
+
+# Adaptador codex (OpenAI): `codex exec --json`. Mismas salidas que el de claude: texto final en OutFile, consumo en UsageFile y líneas en LiveFile.
+# Los permisos de Claude (Tools/Deny) se traducen al sandbox de codex: con Edit/Write/Bash se escribe solo en el workdir; si no, solo lectura.
+# El coste en dólares no lo da codex: costUSD = 0 (se cuentan tokens).
+if ($provider -eq 'codex') {
+    $cbin = if ($env:FACTORY_CODEX_BIN) { $env:FACTORY_CODEX_BIN } else { 'codex' }   # FACTORY_CODEX_BIN: solo para tests del motor
+    $sandbox = if ([string]$j.Tools -match '(?i)\b(Edit|Write|MultiEdit)\b') { 'workspace-write' } else { 'read-only' }
+    $lastMsg = "$($j.OutFile).last"
+    $ca = @('exec', '--json', '--skip-git-repo-check', '-m', [string]$j.Model, '-s', $sandbox, '-o', $lastMsg, '-')
+    $ErrorActionPreference = 'Continue'
+    $raw = [Text.StringBuilder]::new(); $st = @{ msg = $null; turns = 0 }; $tok = @{ input = 0; output = 0; cacheRead = 0 }; $t0 = Get-Date
+    $prompt | & $cbin @ca 2>&1 | ForEach-Object {
+        $line = "$_"; [void]$raw.AppendLine($line); $t = $line.Trim()
+        if (-not $t.StartsWith('{')) { return }
+        try { $e = $t | ConvertFrom-Json } catch { return }
+        switch -Wildcard ([string]$e.type) {
+            'item.completed' {
+                $it = $e.item
+                if ($it.type -eq 'agent_message') { $st.msg = [string]$it.text; if ($st.msg.Trim()) { Add-Live @{ kind = 'text'; text = (Cut $st.msg 160) } } }
+                elseif ($it.type -eq 'command_execution') { Add-Live @{ kind = 'tool'; name = 'Bash'; target = (Cut $it.command 120) } }
+                elseif ($it.type -eq 'file_change') { Add-Live @{ kind = 'tool'; name = 'Edit'; target = (Cut (@($it.changes | ForEach-Object { $_.path }) -join ', ') 120) } }
+            }
+            'turn.completed' {
+                $st.turns++
+                if ($e.usage) { $tok.input += [int]$e.usage.input_tokens; $tok.output += [int]$e.usage.output_tokens; $tok.cacheRead += [int]$e.usage.cached_input_tokens }
+            }
+        }
+    }
+    $code = $LASTEXITCODE
+    $turns = $st.turns; $msg = $st.msg
+    $out = if (Test-Path $lastMsg) { [IO.File]::ReadAllText($lastMsg, $utf8) } elseif ($msg) { $msg } else { $raw.ToString() }
+    Remove-Item $lastMsg -ErrorAction SilentlyContinue
+    $ok = ($code -eq 0 -and $turns -gt 0)
+    if ($j.UsageFile -and $turns -gt 0) {
+        $ms = [int]((Get-Date) - $t0).TotalMilliseconds
+        [pscustomobject]@{ costUSD = 0.0; durationMs = $ms; apiMs = $ms; turns = $turns; isError = (-not $ok)
+            models = @{ ([string]$j.Model) = @{ input = $tok.input; output = $tok.output; cacheRead = $tok.cacheRead; cacheWrite = 0; costUSD = 0.0 } }
+        } | ConvertTo-Json -Depth 5 -Compress | ForEach-Object { [IO.File]::WriteAllText($j.UsageFile, $_, $utf8) }
+    }
+    Add-Live @{ kind = 'end'; ok = $ok; costUSD = 0 }
+    [IO.File]::WriteAllText($j.OutFile, $out, $utf8)
+    exit $code
+}
+
+# Adaptador copilot (GitHub Copilot CLI): `copilot -p ... --output-format json` (login del propio CLI). El prompt (grande) se pasa como fichero para no chocar con
+# el límite de la línea de comandos. Tools/Deny de Claude se traducen a --allow-tool/--deny-tool: Bash(cmd:*) -> shell(cmd), Edit/Write -> write.
+# El consumo se mide en peticiones premium (usage.premiumRequests del evento final); el coste en dólares y los tokens no los da: 0.
+if ($provider -eq 'copilot') {
+    $cbin = if ($env:FACTORY_COPILOT_BIN) { $env:FACTORY_COPILOT_BIN } else { 'copilot' }   # FACTORY_COPILOT_BIN: solo para tests del motor
+    function Convert-Perm($list) {
+        $r = @()
+        foreach ($x in ([string]$list -split ',(?![^()]*\))')) {
+            $x = $x.Trim(); if (-not $x) { continue }
+            if ($x -match '^Bash\((.*?)(:\*)?\)$') { $r += "shell($($Matches[1]))" }
+            elseif ($x -eq 'Bash') { $r += 'shell' }
+            elseif ($x -match '^(Edit|Write|MultiEdit|NotebookEdit)$') { $r += 'write' }
+        }
+        return @($r | Select-Object -Unique)
+    }
+    $ca = @('-p', "Lee el fichero '$($j.PromptFile)' y cumple sus instrucciones al pie de la letra. Tu respuesta final debe terminar con las líneas de formato que ese fichero exige.",
+            '--output-format', 'json', '--model', [string]$j.Model, '--no-ask-user', '--no-auto-update', '--no-color', '--add-dir', (Split-Path $j.PromptFile))
+    foreach ($p in (Convert-Perm $j.Tools)) { $ca += @('--allow-tool', $p) }
+    foreach ($p in (Convert-Perm $j.Deny)) { $ca += @('--deny-tool', $p) }
+    $ErrorActionPreference = 'Continue'
+    $raw = [Text.StringBuilder]::new(); $st = @{ msg = $null; premium = 0; exit = $null; err = $false }; $t0 = Get-Date
+    & $cbin @ca 2>&1 | ForEach-Object {
+        $line = "$_"; [void]$raw.AppendLine($line); $t = $line.Trim()
+        if (-not $t.StartsWith('{')) { return }
+        try { $e = $t | ConvertFrom-Json } catch { return }
+        switch ([string]$e.type) {
+            'assistant.message' {
+                if ([string]$e.data.content) { $st.msg = [string]$e.data.content; Add-Live @{ kind = 'text'; text = (Cut $st.msg 160) } }
+            }
+            'tool.execution_start' { Add-Live @{ kind = 'tool'; name = [string]$e.data.toolName; target = (Get-Target $e.data.arguments) } }
+            'result' { $st.exit = [int]$e.exitCode; if ($e.usage) { $st.premium = [double]$e.usage.premiumRequests } }
+        }
+    }
+    $code = if ($null -ne $st.exit) { $st.exit } else { $LASTEXITCODE }
+    $out = if ($st.msg) { $st.msg } else { $raw.ToString() }
+    $ok = ($code -eq 0 -and [bool]$st.msg)
+    if ($j.UsageFile -and $null -ne $st.exit) {
+        $ms = [int]((Get-Date) - $t0).TotalMilliseconds
+        [pscustomobject]@{ costUSD = 0.0; premiumRequests = $st.premium; durationMs = $ms; apiMs = $ms; turns = 1; isError = (-not $ok)
+            models = @{ ([string]$j.Model) = @{ input = 0; output = 0; cacheRead = 0; cacheWrite = 0; costUSD = 0.0 } }
+        } | ConvertTo-Json -Depth 5 -Compress | ForEach-Object { [IO.File]::WriteAllText($j.UsageFile, $_, $utf8) }
+    }
+    Add-Live @{ kind = 'end'; ok = $ok; costUSD = 0 }
+    [IO.File]::WriteAllText($j.OutFile, $out, $utf8)
+    exit $code
+}
 
 $final = $null
 $raw = [Text.StringBuilder]::new()

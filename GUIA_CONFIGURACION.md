@@ -29,11 +29,26 @@ Registro de proyectos: `engine\projects.json` (nombre → carpeta). No se versio
 4. Los agentes arrancan aislados: no heredan tu CLAUDE.md global, memoria, hooks ni MCP.
 5. Si se agota la cuota o caduca la sesión, la tarea queda **pausada** (no pierde nada): resuelve el motivo y vuelve a lanzar `run.ps1` (ver 7).
 
-### Otros modelos por API (DeepSeek, Gemini, ChatGPT, Claude API) — **[pendiente, fase H]**
-Todavía no están implementados. Cuando se haga:
-- La clave irá en una **variable de entorno** o el gestor de credenciales, **nunca** en `factory.psd1` ni en el repo.
-- El proveedor se elegirá por proyecto y por agente en `factory.psd1`.
-- Habrá que decidir cómo dar herramientas (leer, escribir, tests) a modelos sin agente de código propio.
+### Otros proveedores de IA: GitHub Copilot CLI y Codex (adaptadores, fase H)
+Cada proveedor es un **adaptador** de `engine\scripts\agent-runner.ps1` que deja las mismas salidas que Claude (texto, consumo y actividad en vivo). Cada CLI usa su propio login (`copilot login` o `/login`; `codex login`), sin claves en el repo.
+
+| Proveedor | CLI | Consumo que se mide |
+|---|---|---|
+| `claude` (por defecto) | `claude -p` | tokens y coste de lista |
+| `copilot` | `copilot -p ... --output-format json` | peticiones premium (sin tokens ni dólares) |
+| `codex` | `codex exec --json` | tokens (coste 0) |
+
+En `factory.psd1`:
+```powershell
+Provider         = 'claude'                          # el de todos los roles
+Providers        = @{ reviewer = 'copilot' }         # o uno por rol
+ProviderFallback = @('copilot', 'codex')             # si un agente se queda sin cuota, se repite con el siguiente
+ProviderModels   = @{ copilot = 'claude-sonnet-5.5'; codex = 'gpt-5-codex' }   # modelo de cada proveedor cuando entra como respaldo
+```
+- `Models` fija el modelo del proveedor principal de cada rol; `ProviderModels`, el del proveedor de respaldo. Los nombres de modelo cambian según el CLI (p. ej. `claude-sonnet-5.5` en Copilot).
+- Los permisos (`Tools`/`Deny`) se traducen: `Bash(git:*)` → `--allow-tool shell(git)` y Edit/Write → `write` en Copilot; sandbox `workspace-write` o `read-only` en Codex.
+- Solo se cambia de proveedor por **cuota**; un timeout o una sesión caducada pausan la tarea. El proveedor queda en `usage.jsonl`, en los logs y en la actividad en vivo.
+- Pendiente: mostrar el proveedor en el panel, probar una tarea corta real por proveedor y la API directa con clave (DeepSeek, Gemini…).
 
 ## 4. Conectar un proyecto nuevo (sin código todavía)
 ```bash
@@ -110,6 +125,7 @@ powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1    # procesa
 - **PR automático (fase C):** en `factory.psd1` del proyecto pon `AutoPR = $true` (y, si hace falta, `PrRemote`, `PrDraft`). Requisitos: el repo `target\` tiene el remoto configurado y `gh` tiene sesión iniciada.
 - Qué hace: solo en **riesgo alto**, empuja `factory/<id>` y abre un PR **en borrador**. Nunca fusiona, nunca hace force-push, nunca cierra issues. Si falla algo, la tarea no se pierde: queda `pr-pendiente` con el motivo en la bitácora.
 - Por defecto está desactivado (`AutoPR = $false`). Sin probar aún contra GitHub real.
+- **Auto-merge en riesgo bajo (`AutoMergeBajo = $false` por defecto):** `engine\scripts\publish.ps1` lee el riesgo con el que la factory cerró la tarea (bitácora). Si es bajo y el interruptor está activo, abre el PR listo (no borrador) y ejecuta `gh pr merge --auto --squash`: GitHub lo fusiona solo cuando pasen los checks obligatorios. Riesgo alto, o riesgo desconocido, sigue en borrador. Actívalo solo tras marcar `tests` como check obligatorio de la rama base (Settings → Branches).
 
 ## 10. Modo automático de Claude Code (no es parte de la factory)
 - Afecta a **mis acciones en una sesión de Claude Code**, no a los agentes de la factory (esos ya van acotados por el motor).

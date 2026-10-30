@@ -12,8 +12,21 @@
 | ✅ **E · Guía de uso** (hecha 2026-10-29) | README + guía de usuario | Con el flujo ya estable |
 | **F · Memoria controlada** | Fase de lecciones → `wiki/lecciones/` como propuesta; las promueve la persona | Aprender sin que los agentes se desvíen |
 | ✅ **G · Coste y cuota** (medición hecha 2026-10-29; falta el tope de cuota por tarea) | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
-| **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
+| **H · LLM por API** (adaptadores `copilot` y `codex` hechos 2026-10-30; falta API directa) | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
+
+## Hecho: Capa Apple del panel y proveedor visible (2026-10-30)
+- **Diseño:** capa al final de `factory.css` (sin cambiar tokens de color, contraste AA intacto): materiales translúcidos (`saturate+blur`) en barra lateral, ficha, diálogos, consola y toast con fallback sólido (`@supports`, `prefers-contrast`, `prefers-reduced-transparency`); fuente SF primero; foco de 2 px; `:active` en botones; 44 px con puntero táctil; iconos SVG de trazo en la navegación y el logo. Prototipo completo (menú «Más», señales, anillos de cuota, desvío por cuota, vía de chevrones) en `/prototipo/apple`.
+- **Proveedor:** la actividad en vivo y la ficha de tarea muestran `proveedor · modelo` por llamada.
+- Pendiente del rediseño: panel de señales, anillos de cuota y desvío en la línea de montaje real, píldora deslizante en las pestañas, quitar los `style=` inline. (Hecho: menú «Más» en la cabecera con Tema, Nuevo proyecto y Guía.)
+
+## Hecho: Proveedores de IA intercambiables, parte B (2026-10-30)
+- Adaptadores `copilot` (GitHub Copilot CLI, el primero), `codex` y `claude` en `agent-runner.ps1`; `Provider`/`Providers` por rol, `ProviderFallback` (respaldo por cuota) y `ProviderModels` en `factory.psd1`. El proveedor se anota en `usage.jsonl` (con `premiumRequests` en Copilot), logs y actividad en vivo. Tests con CLI falsos en `engine\tests\providers.tests.ps1`. Ver `GUIA_CONFIGURACION.md` §3.
+- Pendiente: mostrar proveedor/modelo por llamada en el panel; tarea corta real por proveedor (con autorización); API directa con clave (DeepSeek, Gemini); tope de peticiones premium.
+
+## Hecho: Auto-merge en riesgo bajo (2026-10-30)
+- `publish.ps1` lee el riesgo de la bitácora (corregida la regex: cabecera y «Riesgo:» están en líneas distintas) y, con `AutoMergeBajo = $true` en `factory.psd1` (apagado por defecto), abre el PR listo y activa `gh pr merge --auto --squash`. Riesgo alto o desconocido: borrador. Tests en `publish.tests.ps1` (4 nuevos). Plan completo en `PLAN_MVP_HODIE_Y_PROVEEDORES.md`.
+- Pendiente: activarlo en Hodie tras fusionar Hodie#55 y marcar `tests` como obligatorio; decidir si `run.ps1` publica solo al cerrar; mostrar el riesgo en `console.js`/`salida.js`; **Parte B** (adaptadores de proveedor de IA: `codex` primero, `Provider` por rol, respaldo por cuota).
 
 ## Hecho: Descartar y restaurar tareas del backlog (2026-10-30)
 - **Qué faltaba:** no había forma de quitar de la lista de envío (ni de la cola) las tareas que ya no se querían mandar a la factory.

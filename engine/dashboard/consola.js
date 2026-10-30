@@ -31,7 +31,7 @@ function html() {
   const a = def(), corriendo = st.status === 'running';
   const estado = st.status ? chip(corriendo ? `en marcha · ${st.label}` : st.status === 'ok' ? 'terminada bien' : st.status === 'parado' ? 'parada' : 'terminó con error', corriendo ? 'wip' : st.status === 'ok' ? 'ok' : st.status === 'parado' ? 'warn' : 'bad') : '';
   const cuerpo = !st.acciones
-    ? `<div class="muted small co-load">${st.err ? E(st.err) : 'Cargando acciones…'}</div>`
+    ? `<div class="muted small co-load">${st.err ? `${E(st.err)} <button class="btn sec sm" type="button" data-co="retry">Reintentar</button>` : 'Cargando acciones…'}</div>`
     : `<div class="co-form">
         <label class="co-f" for="co-action"><span>Acción</span><select id="co-action" ${corriendo ? 'disabled' : ''}>${st.acciones.map(x => `<option value="${E(x.id)}"${x.id === st.action ? ' selected' : ''}>${E(x.label)}${x.cuesta ? ' · gasta cuota' : x.publica ? ' · escribe en GitHub' : ''}</option>`).join('')}</select></label>
         ${a ? camposHTML(a) : ''}
@@ -54,9 +54,13 @@ async function cargarAcciones() {
   if (st.acciones || st.cargando) return;
   st.cargando = true;
   try { const r = await getJson(`/api/console/actions?project=${encodeURIComponent(project())}`); st.acciones = r.acciones; st.proj = project(); st.err = ''; if (!def()) st.action = r.acciones[0].id; }
-  catch (e) { st.err = `No se pudieron cargar las acciones: ${e.message}`; }
+  catch (e) {
+    st.err = sinConexion(e) ? 'El panel perdió la conexión con el servidor. Ábrelo de nuevo con «Abrir dashboard.bat»; se reintenta solo.' : `No se pudieron cargar las acciones: ${e.message}`;
+    if (sinConexion(e) && st.open) { clearTimeout(st.retry); st.retry = setTimeout(() => cargarAcciones(), 5000); }
+  }
   st.cargando = false; paint();
 }
+export const sinConexion = e => e instanceof TypeError || /failed to fetch|networkerror|load failed/i.test(e?.message || '');
 
 // Si el proyecto cambió, las acciones (los prompts de su bóveda) se vuelven a pedir
 export function syncConsola() {
@@ -86,7 +90,10 @@ async function tick() {
     if (r.status === 'running') { st.timer = setTimeout(tick, 1000); return; }
     toast(r.status === 'ok' ? `${r.label}: terminada` : r.status === 'parado' ? `${r.label}: parada` : `${r.label}: terminó con error`, r.status === 'ok' ? 'ok' : 'bad');
     paint(); onFinish();
-  } catch (e) { st.status = 'error'; st.lines.push(`[${e.message}]`); paint(); }
+  } catch (e) {
+    if (sinConexion(e) && st.status === 'running') { st.lines.push('[sin conexión con el servidor; reintentando…]'); pintarSalida(); st.timer = setTimeout(tick, 3000); return; }
+    st.status = 'error'; st.lines.push(`[${e.message}]`); paint();
+  }
 }
 
 async function ejecutar() {
@@ -104,7 +111,7 @@ async function ejecutar() {
 }
 
 // Botón «Ejecutar en la consola» de los textos que decían «ejecuta prompts/x.md»: abre la consola con ese prompt preparado (no lanza nada: gasta cuota)
-export const coBtn = (file, nota = '') => `<button class="lnk" type="button" data-co-prompt="${E(file)}"${nota ? ` data-co-nota="${E(nota)}"` : ''} title="Abre la consola con este prompt; tú pulsas Ejecutar">Ejecutar en la consola</button>`;
+export const coBtn = (file, nota = '') => `<button class="lnk" type="button" data-co-prompt="${E(file)}"${nota ? ` data-co-nota="${E(nota)}"` : ''} title="Abre la consola de IA con este prompt; tú pulsas Ejecutar">Preguntar a la IA</button>`;
 // Abre la consola con una acción concreta preparada (p. ej. «run»); no la lanza
 export async function prepararAccion(id) {
   Object.assign(st, { open: true, action: id });
@@ -132,6 +139,7 @@ export function bindConsola(dockEl, getProject, finished, toggled, started) {
     const b = e.target.closest('[data-co]');
     if (!b) return;
     if (b.dataset.co === 'run') ejecutar();
+    else if (b.dataset.co === 'retry') { st.err = ''; paint(); cargarAcciones(); }
     else if (b.dataset.co === 'close') toggleConsola(false);
     else if (b.dataset.co === 'stop') { try { await postJson('/api/console/stop', {}); } catch (err) { toast(err.message, 'bad'); } }
     else if (b.dataset.co === 'raw') { st.raw = !st.raw; paint(); }

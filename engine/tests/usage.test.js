@@ -54,6 +54,18 @@ test('por tarea, por agente+modelo y por modelo', () => {
   assert.deepEqual(u.porModelo.map(m => m.model), ['claude-sonnet-5-5', 'claude-opus-5-5']);   // ordenado por coste
 });
 
+test('por proveedor: sin campo cuenta como claude y suma peticiones premium', () => {
+  const home2 = path.join(tmp, 'p2');
+  fs.mkdirSync(path.join(home2, '.factory'), { recursive: true });
+  fs.writeFileSync(path.join(home2, '.factory', 'usage.jsonl'), [
+    L({ task: 'T-1', agent: 'builder', model: 'm', wallMs: 1000, costUSD: 0.5 }),
+    L({ task: 'T-1', agent: 'builder', model: 'gpt', provider: 'copilot', premiumRequests: 3, wallMs: 2000 }),
+    L({ task: 'T-2', agent: 'builder', model: 'gpt', provider: 'copilot', premiumRequests: 1, wallMs: 2000 }),
+  ].join('\n'), 'utf8');
+  const p = usageSummary(home2).porProveedor;
+  assert.deepEqual(p.map(x => [x.proveedor, x.llamadas, x.premium]), [['copilot', 2, 4], ['claude', 1, 0]]);
+});
+
 test('sin fichero: vacío y sin errores', () => {
   const u = usageSummary(path.join(tmp, 'no-existe'));
   assert.equal(u.hayDatos, false); assert.equal(u.total.llamadas, 0); assert.deepEqual(u.porTarea, []);

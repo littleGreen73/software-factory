@@ -12,6 +12,14 @@ const MAX_LINES = 2000, MAX_LINE = 500;
 
 export class ConsoleError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
+// Documentos que el asistente sabe redactar (borrador en pantalla; solo se guarda si la persona lo confirma)
+export const DOC_TEMPLATES = {
+  'informe-fase': { label: 'Informe de estado de una fase', pide: 'Informe de estado de una fase: objetivo, requisitos, specs, tareas hechas y pendientes, desvíos y riesgos.' },
+  'resumen-specs': { label: 'Resumen de specs', pide: 'Resumen de las specs del proyecto: estado, requisito que cubren y tareas asociadas.' },
+  'resumen-ejecutivo': { label: 'Resumen ejecutivo del proyecto', pide: 'Resumen ejecutivo del proyecto para una persona de negocio: qué hay hecho, qué falta, bloqueos y próximos pasos.' },
+  'bloqueos-riesgos': { label: 'Bloqueos y riesgos', pide: 'Lista priorizada de bloqueos y riesgos abiertos, con su causa y la acción propuesta.' },
+};
+
 // Definición de cada acción: lo que ve el panel (campos) y cómo se lanza (build). El panel no puede pedir nada que no esté aquí.
 export const ACTIONS = {
   run: {
@@ -35,12 +43,27 @@ export const ACTIONS = {
   },
   'vault-prompt': {
     label: 'Ejecutar un prompt de la bóveda', cuesta: true,
-    ayuda: 'Lanza un prompt de vault/prompts (actualizar el STATUS, compilar el wiki, revisar una spec…) con un agente, igual que «ejecuta prompts/x.md» en Claude Code. Escribe en la bóveda y gasta cuota; no corre si hay una tarea en curso.',
+    ayuda: 'Lanza un prompt de vault/prompts (actualizar el STATUS, compilar el wiki, revisar una spec…) con un agente. Escribe en la bóveda y gasta cuota; no corre si hay una tarea en curso.',
     campos: [
       { name: 'prompt', tipo: 'opciones', etiqueta: 'Prompt', dinamica: 'prompts', opciones: [], defecto: '' },
       { name: 'nota', tipo: 'texto', etiqueta: 'Indicación (opcional, p. ej. «sobre SPEC-004»)', defecto: '', opcional: true, max: 300 },
     ],
     build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('factory.ps1'), '-Project', c.name, '-Stage', 'vaultprompt', '-Agent', a.prompt, ...(a.nota ? ['-Note', a.nota] : [])] }),
+  },
+  ask: {
+    label: 'Preguntar a la IA', cuesta: true,
+    ayuda: 'Pregunta en lenguaje natural sobre el proyecto (fases, requisitos, specs, tareas, STATUS…). El agente solo lee la bóveda; no escribe nada. Gasta cuota.',
+    campos: [{ name: 'pregunta', tipo: 'texto', etiqueta: 'Pregunta', defecto: '', requerido: true, max: 600 }],
+    build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('factory.ps1'), '-Project', c.name, '-Stage', 'ask', '-Note', a.pregunta] }),
+  },
+  gendoc: {
+    label: 'Generar un documento', cuesta: true,
+    ayuda: 'El agente lee la bóveda y redacta un borrador; no escribe nada. Si te gusta, lo guardas tú en vault/documentos-ia. Gasta cuota.',
+    campos: [
+      { name: 'plantilla', tipo: 'opciones', etiqueta: 'Tipo de documento', opciones: Object.keys(DOC_TEMPLATES), etiquetas: Object.fromEntries(Object.entries(DOC_TEMPLATES).map(([k, v]) => [k, v.label])), defecto: 'informe-fase' },
+      { name: 'nota', tipo: 'texto', etiqueta: 'Indicación (p. ej. «fase F1»)', defecto: '', opcional: true, max: 300 },
+    ],
+    build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('factory.ps1'), '-Project', c.name, '-Stage', 'gendoc', '-Note', `${DOC_TEMPLATES[a.plantilla].pide}${a.nota ? ` Indicación: ${a.nota}` : ''}`] }),
   },
   publicar: {
     label: 'Publicar en GitHub', publica: true,
@@ -76,7 +99,7 @@ function cleanArgs(def, raw = {}, home = '') {
     let v = raw[f.name] ?? f.defecto;
     if (f.tipo === 'numero') { v = Number(v); if (!Number.isInteger(v) || v < f.min || v > f.max) throw new ConsoleError(400, `${f.etiqueta}: debe ser un entero entre ${f.min} y ${f.max}`); }
     else if (f.tipo === 'opciones') { const ops = f.dinamica === 'prompts' ? vaultPrompts(home) : f.opciones; if (!ops.includes(v)) throw new ConsoleError(400, `${f.etiqueta}: valor no permitido`); }
-    else { v = String(v ?? '').replace(/\s+/g, ' ').replace(/["`]/g, "'").trim().slice(0, f.max || 200); }
+    else { v = String(v ?? '').replace(/\s+/g, ' ').replace(/["`]/g, "'").trim().slice(0, f.max || 200); if (f.requerido && !v) throw new ConsoleError(400, `${f.etiqueta}: no puede estar vacía`); }
     out[f.name] = v;
   }
   if (def === ACTIONS['import-issues']) {

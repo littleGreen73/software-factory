@@ -9,6 +9,7 @@
     GateTimeoutSec  = 300     # tiempo máximo del comando de tests
     AutoPR          = $false   # true: en riesgo alto empuja la rama y abre un PR en BORRADOR (necesita remoto y gh); nunca fusiona
     PrDraft         = $true    # abrir el PR en borrador
+    AutoMergeBajo   = $false   # true: en riesgo bajo publish.ps1 abre el PR listo y activa el auto-merge de GitHub (exige tests como check obligatorio de la rama base)
     PrRemote        = 'origin' # remoto al que se empuja
     ProjectName     = ''       # nombre del proyecto (lo escribe new-project.ps1): las tareas con «proyecto: <nombre>» son suyas
     SharedVault     = $false   # $true: la bóveda la comparten varios proyectos; una tarea sin «proyecto:» no se ejecuta en ninguno

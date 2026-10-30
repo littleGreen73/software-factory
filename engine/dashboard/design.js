@@ -23,9 +23,7 @@ function docList(rows, max = 6) {
   return `<ul class="list docs">${rows.slice(0, max).join('')}${more}</ul>`;
 }
 const promptHint = key => DESIGN_PROMPTS[key]
-  ? `<div class="cmd"><span class="muted small">Con IA, en Claude Code:</span> <code>${E(DESIGN_PROMPTS[key])}</code>
-     <button class="lnk" type="button" data-act="copy" data-text="${E(DESIGN_PROMPTS[key])}">Copiar</button>
-     ${coBtn((DESIGN_PROMPTS[key].match(/prompts\/([\w-]+\.md)/) || [])[1] || '')}</div>` : '';
+  ? `<div class="cmd">${coBtn(DESIGN_PROMPTS[key].file, DESIGN_PROMPTS[key].nota || '')}</div>` : '';
 const btn = (act, label, cls = 'sec') => `<button class="btn ${cls} sm" type="button" data-act="${act}">${E(label)}</button>`;
 
 export function designHTML(d) {
