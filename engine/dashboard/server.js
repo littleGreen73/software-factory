@@ -37,6 +37,7 @@ const WIKI = {
 };
 const GUIDES = { uso: ['GUIA_DE_USO.md', 'Guía de uso'], configuracion: ['GUIA_CONFIGURACION.md', 'Guía de configuración'] };
 
+const NAME_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,40}$/;
 const readAll = p => { try { return fs.readFileSync(p, 'utf8').replace(/^﻿/, ''); } catch { return ''; } };
 const readText = (p, max = 4000) => { const t = readAll(p); return t.length > max ? '…' + t.slice(-max) : t; };
 const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
@@ -66,6 +67,19 @@ export function createServer(opts = {}) {
     const h = registry()[name];
     if (!h || !fs.existsSync(h)) throw new HttpError(404, 'Proyecto no registrado');
     return h;
+  };
+  // Si <proyecto>/vault es una unión a una bóveda adoptada, las rutas que se dan al panel (Abrir en Obsidian, Copiar ruta) deben ser las REALES:
+  // Obsidian solo reconoce ficheros dentro de una bóveda que tenga registrada, no a través de la unión.
+  const realRutas = (obj, home) => {
+    const base = path.join(home, 'vault'); let real = base;
+    try { real = fs.realpathSync.native(base); } catch { /* aún no existe */ }
+    if (real === base) return obj;
+    const walk = o => {
+      if (Array.isArray(o)) return o.map(walk);
+      if (o && typeof o === 'object') return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'ruta' && typeof v === 'string' && v.startsWith(base) ? real + v.slice(base.length) : walk(v)]));
+      return o;
+    };
+    return walk(obj);
   };
   const inside = (base, p) => path.resolve(p).startsWith(path.resolve(base) + path.sep);
 
@@ -328,11 +342,11 @@ export function createServer(opts = {}) {
         }
         if (u.pathname === '/api/projects') return json(res, 200, Object.keys(registry()));
         if (u.pathname === '/api/status') return json(res, 200, status(u.searchParams.get('project')));
-        if (u.pathname === '/api/console/actions') return json(res, 200, { acciones: consola.actions(), actual: consola.current() });
+        if (u.pathname === '/api/console/actions') return json(res, 200, { acciones: consola.actions(NAME_OK.test(u.searchParams.get('project') || '') ? u.searchParams.get('project') : ''), actual: consola.current() });
         if (u.pathname === '/api/console/job') return json(res, 200, consola.poll(u.searchParams.get('id'), u.searchParams.get('desde')));
         if (u.pathname === '/api/live') return json(res, 200, liveSummary(homeOf(u.searchParams.get('project'))));
-        if (u.pathname === '/api/design') return json(res, 200, designStatus(homeOf(u.searchParams.get('project'))));
-        if (u.pathname === '/api/estado') return json(res, 200, estado(homeOf(u.searchParams.get('project'))));
+        if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(designStatus(h), h)); }
+        if (u.pathname === '/api/estado') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(estado(h), h)); }
         if (u.pathname === '/api/doc') {
           const d = DOCS[u.searchParams.get('doc')];
           if (!d) throw new HttpError(404, 'Documento desconocido');

@@ -2,23 +2,26 @@
 // El estado vive aquí (no en el DOM) porque el panel se vuelve a pintar cada pocos segundos mientras corre una tarea.
 import { $, E, chip, getJson, postJson, toast } from './ui.js';
 
-const st = { acciones: null, cargando: false, open: false, action: 'status', vals: {}, id: null, lines: [], desde: 0, status: '', label: '', err: '', timer: null };
+const st = { proj: '', acciones: null, cargando: false, open: false, action: 'status', vals: {}, id: null, lines: [], desde: 0, status: '', label: '', err: '', timer: null };
 let rerender = () => {}, onFinish = () => {}, project = () => '';
 
 const def = () => (st.acciones || []).find(a => a.id === st.action);
-const val = (c, nombre) => st.vals[`${st.action}.${nombre}`] ?? c.defecto;
+const val = (c, nombre) => st.vals[`${st.action}.${nombre}`] ?? (c.tipo === 'opciones' && c.opciones?.length && !c.opciones.includes(c.defecto) ? c.opciones[0] : c.defecto);
 
 function camposHTML(a) {
   return a.campos.map(c => {
     const v = val(c, c.name), id = `co-${c.name}`;
+    const ops = c.opciones || [];
+    if (c.tipo === 'opciones' && !ops.length) return `<div class="muted small co-f">${E(c.etiqueta)}: no hay ninguno disponible en este proyecto.</div>`;
     const ctl = c.tipo === 'opciones'
-      ? `<select id="${id}" data-co-field="${c.name}">${c.opciones.map(o => `<option${o === v ? ' selected' : ''}>${E(o)}</option>`).join('')}</select>`
+      ? `<select id="${id}" data-co-field="${c.name}">${ops.map(o => `<option${o === v ? ' selected' : ''}>${E(o)}</option>`).join('')}</select>`
       : `<input id="${id}" data-co-field="${c.name}" ${c.tipo === 'numero' ? `type="number" min="${c.min}" max="${c.max}"` : 'type="text" autocomplete="off"'} value="${E(v)}">`;
     return `<label class="co-f" for="${id}"><span>${E(c.etiqueta)}</span>${ctl}</label>`;
   }).join('');
 }
 
 export function consolaHTML() {
+  if (st.acciones && st.proj !== project() && st.status !== 'running') { st.acciones = null; st.proj = ''; if (st.open) cargarAcciones(); }
   const a = def();
   const corriendo = st.status === 'running';
   const estado = st.status ? chip(corriendo ? `en marcha · ${st.label}` : st.status === 'ok' ? 'terminada bien' : st.status === 'parado' ? 'parada' : 'terminó con error', corriendo ? 'wip' : st.status === 'ok' ? 'ok' : st.status === 'parado' ? 'warn' : 'bad') : '';
@@ -37,7 +40,7 @@ export function consolaHTML() {
 async function cargarAcciones() {
   if (st.acciones || st.cargando) return;
   st.cargando = true;
-  try { const r = await getJson('/api/console/actions'); st.acciones = r.acciones; if (!def()) st.action = r.acciones[0].id; }
+  try { const r = await getJson(`/api/console/actions?project=${encodeURIComponent(project())}`); st.acciones = r.acciones; st.proj = project(); if (!def()) st.action = r.acciones[0].id; }
   catch (e) { st.err = `No se pudieron cargar las acciones: ${e.message}`; }
   st.cargando = false; rerender();
 }
@@ -73,6 +76,16 @@ async function ejecutar() {
   } catch (e) { toast(e.message, 'bad'); }
 }
 
+// Botón «Ejecutar en la consola» de los textos que decían «ejecuta prompts/x.md»: deja la consola preparada (no lanza nada: gasta cuota)
+export const coBtn = (file, nota = '') => `<button class="lnk" type="button" data-co-prompt="${E(file)}"${nota ? ` data-co-nota="${E(nota)}"` : ''} title="Prepara la consola con este prompt; tú pulsas Ejecutar">Ejecutar en la consola</button>`;
+async function prepararPrompt(file, nota) {
+  Object.assign(st, { open: true, action: 'vault-prompt' });
+  st.vals['vault-prompt.prompt'] = file; st.vals['vault-prompt.nota'] = nota || '';
+  await cargarAcciones();
+  rerender();
+  setTimeout(() => { const c = $('consola'); c?.scrollIntoView({ behavior: 'smooth', block: 'center' }); c?.classList.add('flash'); setTimeout(() => c?.classList.remove('flash'), 1600); }, 60);
+}
+
 // Delegación de eventos sobre #detail (el contenido se reemplaza en cada pintado)
 export function bindConsola(root, getProject, repaint, finished) {
   rerender = repaint; onFinish = finished || (() => {}); project = getProject;
@@ -83,6 +96,8 @@ export function bindConsola(root, getProject, repaint, finished) {
   });
   root.addEventListener('input', e => { if (e.target.dataset.coField) st.vals[`${st.action}.${e.target.dataset.coField}`] = e.target.value; });
   root.addEventListener('click', async e => {
+    const pb = e.target.closest('[data-co-prompt]');
+    if (pb) { prepararPrompt(pb.dataset.coPrompt, pb.dataset.coNota); return; }
     const b = e.target.closest('[data-co]');
     if (!b) return;
     if (b.dataset.co === 'run') ejecutar();

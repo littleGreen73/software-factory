@@ -143,6 +143,20 @@ test('wiki: índice, glosario, carpeta de temas y grupo desconocido', async t =>
   assert.equal(path.resolve(st.json.vault).toLowerCase(), path.resolve(fs.realpathSync.native(vaultExistente)).toLowerCase());
 });
 
+test('con una bóveda adoptada, las rutas de Abrir/Copiar son las reales (Obsidian no reconoce la unión)', async t => {
+  t.after(() => fs.writeFileSync(registryFile, JSON.stringify({})));
+  const home = path.join(tmp, 'rproj'); fs.mkdirSync(home);
+  fs.symlinkSync(vaultExistente, path.join(home, 'vault'), 'junction');
+  w(path.join(vaultExistente, '02_Requisitos_y_Consultoria', 'specs', 'SPEC-100-prueba.md'), '# SPEC-100 · Prueba\n\n**Estado**: Borrador\n');
+  fs.writeFileSync(registryFile, JSON.stringify({ r: home }));
+  const d = await request('GET', '/api/design?project=r');
+  const spec = d.json.docs.specs.find(s => s.id === 'SPEC-100');
+  assert.ok(spec, 'la spec aparece');
+  const real = fs.realpathSync.native(vaultExistente).toLowerCase();
+  assert.ok(spec.ruta.toLowerCase().startsWith(real), `ruta real, no la de la unión: ${spec.ruta}`);
+  assert.ok(!spec.ruta.toLowerCase().includes('rproj'));
+});
+
 test('crear de verdad: adopta la bóveda y el repo, completa lo que falta sin tocar lo existente y registra el proyecto', async () => {
   const conv = path.join(vaultExistente, '03_Arquitectura_y_Codigo', 'CONVENCIONES.md');
   const antes = fs.readFileSync(conv, 'utf8');

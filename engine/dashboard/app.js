@@ -127,9 +127,9 @@ function renderInner() {
     <button class="tab" role="tab" data-tab="desarrollo" aria-selected="${tab === 'desarrollo'}" type="button">Desarrollo</button>
     <button class="tab" role="tab" data-tab="estado" aria-selected="${tab === 'estado'}" type="button">Estado</button></div>`;
   const body = tab === 'diseno'
-    ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : skeleton(3)}</div>`
+    ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : skeleton(3)}</div>${consolaHTML()}`
     : tab === 'estado'
-      ? (estadoData[sel] ? estadoHTML(estadoData[sel]) : skeleton(3))
+      ? (estadoData[sel] ? estadoHTML(estadoData[sel]) + consolaHTML() : skeleton(3))
       : devHTML(d, s);
   const strip = estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
   const docBtn = (k, label) => `<button class="btn sec sm" type="button" data-doc="${k}">${label}</button>`;

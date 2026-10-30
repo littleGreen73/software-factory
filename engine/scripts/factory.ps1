@@ -3,8 +3,9 @@
 # Cada etapa guarda en state.json la siguiente (`nextStage`) y su estado (`status`): si algo se corta, run.ps1 reanuda donde se quedó.
 param(
   [Parameter(Mandatory)][string]$Project,   # nombre registrado en engine/projects.json o ruta a la carpeta del proyecto
-  [Parameter(Mandatory)][ValidateSet('next','spec','build','review','gate','block','finish','context','status','prompt')][string]$Stage,
-  [string]$Agent = ''                       # solo para -Stage prompt: muestra el prompt resuelto de ese agente
+  [Parameter(Mandatory)][ValidateSet('next','spec','build','review','gate','block','finish','context','status','prompt','vaultprompt')][string]$Stage,
+  [string]$Agent = '',                      # -Stage prompt: agente cuyo prompt se muestra · -Stage vaultprompt: fichero de vault/prompts a ejecutar
+  [string]$Note = ''                        # solo -Stage vaultprompt: indicación opcional de la persona (p. ej. «sobre SPEC-004»)
 )
 $ErrorActionPreference = 'Stop'
 $EngineDir = Split-Path $PSScriptRoot
@@ -33,6 +34,7 @@ function Get-Guard {
     $added = @(git -C $s.worktree diff -U0 $range | Where-Object { $_ -match '^\+' -and $_ -notmatch '^\+\+\+' })
     $prot = if ($Cfg.ContainsKey('ProtectedPaths')) { @($Cfg.ProtectedPaths) } else { $DefaultProtected }
     [pscustomobject]@{
+        Files     = $files
         Secrets   = @($added | Where-Object { $_ -match $SecretRx })
         Protected = @($files | Where-Object { $f = $_; $prot | Where-Object { $f -like $_ } })
     }
@@ -52,6 +54,12 @@ $Contracts = @{
 }
 function Test-Contract($Name, $Out) { foreach ($rx in $Contracts[$Name].Rx) { if ($Out -notmatch $rx) { return $false } }; return $true }
 
+# El texto de la tarea (qué se pide y cuándo está hecha) llega a los agentes junto a la spec: la spec puede ser más general que la tarea
+# (p. ej. una spec ya cumplida por otra tarea) y sin esto el builder no sabe qué se le pide. Es dato de la persona, no instrucciones del motor.
+function Get-TaskBlock {
+    if ($s.task -and (Test-Path $s.task)) { return "`n=== TAREA (lo que se pide ahora; la spec es el marco) ===`n" + (Get-Content $s.task -Raw -Encoding UTF8) }
+    return ''
+}
 # Paquete de contexto determinista: mismas piezas, mismo orden y con tope de tamaño (el agente no decide qué leer)
 function Get-ContextPack {
     $max = if ($Cfg.ContainsKey('MaxContextChars')) { [int]$Cfg.MaxContextChars } else { 12000 }
@@ -304,7 +312,7 @@ switch ($Stage) {
     }
     Set-Prop $s worktree $wt
     $fb = Join-Path $LogDir "$($s.id)-feedback.txt"
-    $extra = "Tarea: $($s.id)`nComando de tests: $($Cfg.TestCmd)`n`n=== SPEC (aprobada) ===`n" + (Get-Content (Join-Path $Vault $s.spec) -Raw -Encoding UTF8) +
+    $extra = "Tarea: $($s.id)`nComando de tests: $($Cfg.TestCmd)`n" + (Get-TaskBlock) + "`n=== SPEC (aprobada) ===`n" + (Get-Content (Join-Path $Vault $s.spec) -Raw -Encoding UTF8) +
              "`n=== CONTEXTO DEL PROYECTO ===" + (Get-ContextPack)
     if (Test-Path $fb) { $extra += "`n=== FALLOS A CORREGIR ===`n" + (Get-Content $fb -Raw -Encoding UTF8) }
     if ($s.status -in 'pausada', 'interrumpida') { $extra += "`n=== AVISO ===`nUn intento anterior se interrumpió. El directorio puede tener cambios sin terminar: revisa git status y git diff y continúa o corrige." }
@@ -321,12 +329,18 @@ switch ($Stage) {
   }
   'review' {
     $g = Get-Guard
+    if (-not @($g.Files).Count) {
+      # Sin cambios respecto a la rama base: no hay nada que revisar ni que fusionar. Se bloquea para que lo decida una persona.
+      Set-Prop $s blockReason "El builder terminó sin ningún cambio respecto a $($Cfg.BaseBranch): la tarea no produjo nada (¿ya estaba hecha o no se entendió lo que se pedía?)"
+      Set-Next $s 'block'
+      Out-Json @{ ok = $false; risk = 'bajo'; round = $s.round; exhausted = $true; guard = 'sin-cambios' }; exit 0
+    }
     if ($g.Secrets.Count) {
       Set-Prop $s blockReason 'Posible secreto en el diff; no se envía al reviewer'; Set-Prop $s reviewRisk 'alto'; Set-Next $s 'block'
       Out-Json @{ ok = $false; risk = 'alto'; round = $s.round; exhausted = $true; guard = 'secretos' }; exit 0
     }
     if ($g.Protected.Count) { Set-Prop $s guardRisk 'alto'; Set-Prop $s guardFiles ($g.Protected -join ', ') }
-    $extra = "Base: $($Cfg.BaseBranch)`n`n=== SPEC (aprobada) ===`n" + (Get-Content (Join-Path $Vault $s.spec) -Raw -Encoding UTF8) +
+    $extra = "Base: $($Cfg.BaseBranch)`n" + (Get-TaskBlock) + "`n=== SPEC (aprobada) ===`n" + (Get-Content (Join-Path $Vault $s.spec) -Raw -Encoding UTF8) +
              "`n=== CONTEXTO DEL PROYECTO ===" + (Get-ContextPack)
     $out = Invoke-Agent 'reviewer' $s.worktree $extra 'Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git status:*)'
     if ($script:AgentIssue) { Stop-Paused $s 'review' }
@@ -398,6 +412,20 @@ switch ($Stage) {
     Out-Json @{ done = $true; risk = $risk; result = $resultado; prUrl = $(if ($pr -and $pr.created) { $pr.url } else { $null }); prNote = $(if ($pr -and -not $pr.created) { $pr.note } else { $null }) }
   }
   'context' { Write-Output (Get-ContextPack) }
+  'vaultprompt' {
+    # Ejecuta un prompt de la bóveda (vault/prompts/<fichero>.md) con un agente, como haría la persona en Claude Code con «ejecuta prompts/x.md».
+    # Escribe en la bóveda (status, wiki, specs…): no se lanza si hay una tarea en curso. Es gasto de cuota: lo confirma el panel.
+    if ($Agent -notmatch '^[A-Za-z0-9_-]+\.md$' -or $Agent -like '*.override.md') { throw "Nombre de prompt no válido: '$Agent'" }
+    $pf = Join-Path $Vault "prompts\$Agent"
+    if (-not (Test-Path $pf)) { throw "No existe prompts\$Agent en la bóveda del proyecto" }
+    if ($s.PSObject.Properties['status'] -and $s.status -eq 'en curso') { throw "Hay una tarea en curso ($($s.id)): espera a que termine o se pause antes de ejecutar prompts que escriben en la bóveda" }
+    $script:CurrentMeta = "vaultprompt $Agent"
+    $nota = if ($Note.Trim()) { "`n`nIndicación de la persona: $($Note.Trim())" } else { '' }
+    $prompt = "Eres el asistente de la bóveda de conocimiento de este proyecto (el directorio actual). La persona te pide: «ejecuta prompts/$Agent».`nEl repositorio de código está en $Target (solo lectura: no lo modifiques). Responde en español y termina con un resumen de lo que has creado o cambiado.$nota`n`n=== prompts/$Agent ===`n" + (Get-Content $pf -Raw -Encoding UTF8)
+    $out = Invoke-Claude $prompt $Vault 'Read,Write,Edit,Glob,Grep' (Get-Model 'vault_prompt') 'vaultprompt'
+    if ($script:AgentIssue) { Write-Output "[El agente no pudo terminar: $($script:AgentIssue)]" }
+    Write-Output $out
+  }
   'prompt' {
     $ap = Get-AgentPrompt $Agent
     Write-Output "version=$($ap.Version) hash=$($ap.Hash) override=$($ap.Override)"

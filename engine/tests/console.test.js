@@ -104,6 +104,34 @@ test('solo un trabajo a la vez; se puede parar y entonces entra el siguiente', a
   await esperar(async () => (await request('GET', '/api/console/actions')).json.actual === null);
 });
 
+test('prompts de la bóveda: la lista sale del disco, sin los ajustes de agentes, y no se acepta otro nombre', async () => {
+  const pr = path.join(home, 'vault', 'prompts');
+  fs.mkdirSync(pr, { recursive: true });
+  for (const f of ['status_update.md', 'wiki_compilar.md', 'builder.override.md', 'raro nombre.md', 'notas.txt']) fs.writeFileSync(path.join(pr, f), '# x');
+  const r = await request('GET', '/api/console/actions?project=p');
+  const campo = r.json.acciones.find(a => a.id === 'vault-prompt').campos.find(c => c.name === 'prompt');
+  assert.deepEqual(campo.opciones, ['status_update.md', 'wiki_compilar.md']);
+  assert.equal(r.json.acciones.find(a => a.id === 'vault-prompt').cuesta, true);
+  const sin = await request('GET', '/api/console/actions');
+  assert.deepEqual(sin.json.acciones.find(a => a.id === 'vault-prompt').campos[0].opciones, []);
+  const mal = nombre => post('/api/console/start', { project: 'p', action: 'vault-prompt', confirmar: true, args: { prompt: nombre } });
+  assert.equal((await mal('../../x.md')).status, 400);
+  assert.equal((await mal('builder.override.md')).status, 400);
+  assert.equal((await mal('no-existe.md')).status, 400);
+  assert.equal((await post('/api/console/start', { project: 'p', action: 'vault-prompt', args: { prompt: 'status_update.md' } })).status, 400, 'gasta cuota: exige confirmar');
+});
+
+test('prompts de la bóveda: se lanza con el fichero y la indicación saneada como argumentos separados', async () => {
+  const ctx = { name: 'hodie', home, script: f => path.join('E', 'scripts', f) };
+  const b = ACTIONS['vault-prompt'].build(ctx, { prompt: 'status_update.md', nota: 'sobre SPEC-004' });
+  assert.deepEqual(b.args.slice(-6), ['-Stage', 'vaultprompt', '-Agent', 'status_update.md', '-Note', 'sobre SPEC-004']);
+  assert.ok(!ACTIONS['vault-prompt'].build(ctx, { prompt: 'status_update.md', nota: '' }).args.includes('-Note'));
+  script = "console.log('ok');";
+  const r = await post('/api/console/start', { project: 'p', action: 'vault-prompt', confirmar: true, args: { prompt: 'status_update.md', nota: 'a "b" `c`' } });
+  assert.equal(r.status, 202);
+  await esperar(async () => (await request('GET', '/api/console/actions')).json.actual === null);
+});
+
 test('parar sin nada en marcha y trabajo desconocido', async () => {
   assert.equal((await post('/api/console/stop', {})).json.parado, false);
   assert.equal((await request('GET', '/api/console/job?id=999')).status, 404);

@@ -15,6 +15,12 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Correcciones tras la primera tarea real en Hodie (2026-10-30)
+- **Fallo del motor, corregido:** el builder no recibía el texto de la tarea (solo la spec) y una rama sin cambios se daba por buena (T-901 se «cerró» sin hacer nada). Ahora builder y reviewer reciben la tarea junto a la spec, y la etapa `review` bloquea con motivo si no hay ningún cambio respecto a la rama base. Tests: `taskcontext.tests.ps1`. T-901 se rehízo y terminó bien (commit propio, 18 tests en verde).
+- **«Abrir» en Obsidian** daba «Vault not found» con una bóveda adoptada: las rutas pasaban por la unión `<proyecto>/vault`. Ahora el servidor entrega las rutas reales de la bóveda (`/api/design` y `/api/estado`).
+- **Consola:** nueva acción «Ejecutar un prompt de la bóveda» (`-Stage vaultprompt`, lista sacada del disco, indicación opcional) y botones «Ejecutar en la consola» donde el panel decía «ejecuta prompts/…». La consola ya está en las tres pestañas.
+- Pendiente: usar `Models.vault_prompt` para elegir modelo de estos prompts; conectar `git` de solo lectura para que `status_update` verifique commits; rediseño homogéneo del panel (opciones tipo CRM y trazabilidad spec → tareas) pendiente de decisión.
+
 ## Hecho: Barra de actividad en vivo y consola de acciones (2026-10-30)
 - **Actividad en vivo (S2):** `agent-runner.ps1` usa `--output-format stream-json --verbose` y lee la salida línea a línea; anota en `.factory/live.jsonl` cada herramienta (lee, edita, ejecuta…), el texto del agente y la cuota (`rate_limit_event`), y sigue entregando `result` y el consumo como antes. `factory.ps1` anota las etapas sin agente (tests, cierre) con `Write-Live`. `liveSummary()` + `GET /api/live`; barra en Desarrollo (`live.js`) con cronómetro, chips y últimas acciones; sondeo cada 2 s solo con la pestaña a la vista.
 - **Consola (C2):** `console.js` con lista cerrada de acciones (`run`, `status`, `context`, `prompt`, `tests`, `import-issues`), argumentos validados, `spawn` sin shell, un trabajo a la vez, registro en `.factory/console.log`, `run` solo con confirmación; `POST /api/console/start|stop` (token, Host, Origin) y `GET /api/console/job` (sondeo incremental). Tarjeta plegable «Consola» (`consola.js`) que conserva su estado entre repintados.

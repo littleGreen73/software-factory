@@ -33,6 +33,15 @@ export const ACTIONS = {
     campos: [{ name: 'agent', tipo: 'opciones', etiqueta: 'Agente', opciones: AGENTS, defecto: 'builder' }],
     build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('factory.ps1'), '-Project', c.name, '-Stage', 'prompt', '-Agent', a.agent] }),
   },
+  'vault-prompt': {
+    label: 'Ejecutar un prompt de la bóveda', cuesta: true,
+    ayuda: 'Lanza un prompt de vault/prompts (actualizar el STATUS, compilar el wiki, revisar una spec…) con un agente, igual que «ejecuta prompts/x.md» en Claude Code. Escribe en la bóveda y gasta cuota; no corre si hay una tarea en curso.',
+    campos: [
+      { name: 'prompt', tipo: 'opciones', etiqueta: 'Prompt', dinamica: 'prompts', opciones: [], defecto: '' },
+      { name: 'nota', tipo: 'texto', etiqueta: 'Indicación (opcional, p. ej. «sobre SPEC-004»)', defecto: '', opcional: true, max: 300 },
+    ],
+    build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('factory.ps1'), '-Project', c.name, '-Stage', 'vaultprompt', '-Agent', a.prompt, ...(a.nota ? ['-Note', a.nota] : [])] }),
+  },
   tests: {
     label: 'Tests del proyecto', ayuda: 'Ejecuta el comando de tests del proyecto (factory.psd1) en su repo de trabajo.', campos: [],
     build: c => {
@@ -49,13 +58,19 @@ export const ACTIONS = {
   },
 };
 
-function cleanArgs(def, raw = {}) {
+// Prompts ejecutables de una bóveda: los .md de vault/prompts (no los ajustes de agentes). La lista sale del disco, nunca de la petición.
+export function vaultPrompts(home) {
+  try { return fs.readdirSync(path.join(home, 'vault', 'prompts')).filter(f => /^[A-Za-z0-9_-]+\.md$/.test(f) && !f.endsWith('.override.md')).sort(); }
+  catch { return []; }
+}
+
+function cleanArgs(def, raw = {}, home = '') {
   const out = {};
   for (const f of def.campos) {
     let v = raw[f.name] ?? f.defecto;
     if (f.tipo === 'numero') { v = Number(v); if (!Number.isInteger(v) || v < f.min || v > f.max) throw new ConsoleError(400, `${f.etiqueta}: debe ser un entero entre ${f.min} y ${f.max}`); }
-    else if (f.tipo === 'opciones') { if (!f.opciones.includes(v)) throw new ConsoleError(400, `${f.etiqueta}: valor no permitido`); }
-    else { v = String(v ?? '').trim(); }
+    else if (f.tipo === 'opciones') { const ops = f.dinamica === 'prompts' ? vaultPrompts(home) : f.opciones; if (!ops.includes(v)) throw new ConsoleError(400, `${f.etiqueta}: valor no permitido`); }
+    else { v = String(v ?? '').replace(/\s+/g, ' ').replace(/["`]/g, "'").trim().slice(0, f.max || 200); }
     out[f.name] = v;
   }
   if (def === ACTIONS['import-issues']) {
@@ -65,7 +80,7 @@ function cleanArgs(def, raw = {}) {
   return out;
 }
 
-export const listActions = () => Object.entries(ACTIONS).map(([id, a]) => ({ id, label: a.label, ayuda: a.ayuda, cuesta: !!a.cuesta, campos: a.campos }));
+export const listActions = home => Object.entries(ACTIONS).map(([id, a]) => ({ id, label: a.label, ayuda: a.ayuda, cuesta: !!a.cuesta, campos: a.campos.map(c => (c.dinamica === 'prompts' ? { ...c, opciones: home ? vaultPrompts(home) : [] } : c)) }));
 
 // opts: { engineDir, homeOf(name) -> carpeta del proyecto, build?: sustituye la construcción del comando (solo tests) }
 export function createConsole(opts) {
@@ -81,7 +96,7 @@ export function createConsole(opts) {
     const home = opts.homeOf(project);                                       // lanza 404 si no está registrado
     if (def.cuesta && confirmar !== true) throw new ConsoleError(400, 'Esta acción gasta cuota: hay que confirmarla');
     if (running) throw new ConsoleError(409, `Ya hay un trabajo en marcha (${running.label}); espera o páralo`);
-    const a = cleanArgs(def, args);
+    const a = cleanArgs(def, args, home);
     const ctx = { name: project, home, script: f => path.join(opts.engineDir, 'scripts', f) };
     const plan = (opts.build || ((d, c, x) => d.build(c, x)))(def, ctx, a);
     const job = { id: String(++seq), project, action, label: def.label, args: a, startedAt: new Date().toISOString(), status: 'running', exit: null, base: 0, lines: [], pid: null, stopped: false };
@@ -123,5 +138,5 @@ export function createConsole(opts) {
   }
 
   const current = () => (running ? { id: running.id, label: running.label, project: running.project } : null);
-  return { start, poll, stop, current, actions: listActions };
+  return { start, poll, stop, current, actions: project => listActions(project ? opts.homeOf(project) : '') };
 }

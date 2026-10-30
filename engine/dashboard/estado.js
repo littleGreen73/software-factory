@@ -1,6 +1,7 @@
 // Pestaña Estado: panel de control del proyecto (STATUS declarado) frente a lo real según Git y tareas («auditoría dual»).
 // El panel NO edita el STATUS: registra partes de avance (ficheros nuevos) y muestra cómo actualizarlo con status_update.md.
 import { $, E, chip, ring, postJson, toast } from './ui.js';
+import { coBtn } from './consola.js';
 
 const NIVEL = { ok: 'ok', warn: 'warn', bad: 'bad', na: '' };
 const bar = (pct, cls = '') => `<div class="pbar" role="img" aria-label="${pct ?? 0}%"><span class="${cls}" style="width:${Math.max(0, Math.min(100, pct ?? 0))}%"></span></div>`;
@@ -104,10 +105,10 @@ export function estadoHTML(e) {
     return f ? `${chip(`${f.rf.length} RF`)}${chip(`${f.specs.aprobadas}/${f.specs.total} specs`)}${chip(`${f.tareas.hechas}/${f.tareas.total} tareas`, f.tareas.total && f.tareas.hechas === f.tareas.total ? 'ok' : '')}` : '';
   };
   const avisos = [];
-  if (s.plantilla) avisos.push(['El STATUS sigue siendo la plantilla', `Rellénalo con <code>prompts/prompt_inicio_cliente.md</code> o <code>${CMD}</code>. Mientras tanto se muestra solo lo real según el TEC y la cola.`]);
-  if (c.desactualizado) avisos.push(['El STATUS está desactualizado', `Su última actualización (${E(s.ultimaActualizacion)}) es anterior a la última actividad (commits o tareas cerradas). Registra un parte y ejecuta <code>${CMD}</code>.`]);
-  if (r.partesSinAplicar) avisos.push([`${r.partesSinAplicar} parte(s) de avance sin aplicar`, `Ejecuta <code>${CMD}</code>: usará tus notas y la foto técnica del parte.`]);
-  const banner = avisos.map(([t, m]) => `<div class="card alert"><div class="label">${t}</div><div class="small">${m}</div></div>`).join('');
+  if (s.plantilla) avisos.push(['El STATUS sigue siendo la plantilla', `Rellénalo con <code>prompts/prompt_inicio_cliente.md</code> o <code>${CMD}</code>. Mientras tanto se muestra solo lo real según el TEC y la cola.`, 'prompt_inicio_cliente.md']);
+  if (c.desactualizado) avisos.push(['El STATUS está desactualizado', `Su última actualización (${E(s.ultimaActualizacion)}) es anterior a la última actividad (commits o tareas cerradas). Registra un parte y ejecuta <code>${CMD}</code>.`, 'status_update.md']);
+  if (r.partesSinAplicar) avisos.push([`${r.partesSinAplicar} parte(s) de avance sin aplicar`, `Ejecuta <code>${CMD}</code>: usará tus notas y la foto técnica del parte.`, 'status_update.md']);
+  const banner = avisos.map(([t, m, f]) => `<div class="card alert"><div class="label">${t}</div><div class="small">${m}</div>${f ? `<div class="actions">${coBtn(f)}</div>` : ''}</div>`).join('');
 
   const anotadas = fase => e.partes.filter(p => p.fase && p.fase.toLowerCase() === String(fase || '').toLowerCase()).reduce((x, p) => x + p.horas, 0);
   const fasesTarjetas = (c.fases.length ? c.fases : []).map(f => {
@@ -121,7 +122,7 @@ export function estadoHTML(e) {
         ${f.tecnico && f.tecnico.horasTotal ? chip(`TEC ${h(f.tecnico.horasHechas)} / ${h(f.tecnico.horasTotal)} (tareas cerradas)`) : ''}
         ${anotadas(f.codigo) ? chip(`anotadas ${h(anotadas(f.codigo))}`, 'wip') : ''}</div></div>`;
   });
-  const sinFila = c.sinFila.length ? `<div class="card alert"><div class="label">Fases del TEC que no están en el STATUS</div><div class="small">${c.sinFila.map(E).join(', ')}: añádelas con ${'<code>' + CMD + '</code>'}.</div></div>` : '';
+  const sinFila = c.sinFila.length ? `<div class="card alert"><div class="label">Fases del TEC que no están en el STATUS</div><div class="small">${c.sinFila.map(E).join(', ')}: añádelas con ${'<code>' + CMD + '</code>'}.</div><div class="actions">${coBtn('status_update.md')}</div></div>` : '';
 
   const decl = s.auditoria.filas.length
     ? `<ul class="list">${s.auditoria.filas.map(f => `<li><span class="dot ${/✅/.test(f.resultado) ? 'ok' : /⚠|❌/.test(f.resultado) ? 'warn' : ''}"></span><div class="main"><div><b>${E(f.fuente)}</b> · ${E(f.comprobado)}</div><div class="sub">${E(f.resultado)}</div></div></li>`).join('')}</ul>`
@@ -152,7 +153,7 @@ export function estadoHTML(e) {
       <div class="card fit short"><div class="label">Riesgos abiertos</div>${lista(s.riesgos, 'Sin riesgos declarados.')}</div>
       <div class="card fit short"><div class="label">Parte de avance (negocio + foto técnica)</div>
         <div class="muted small">Anota lo que no se deduce del código (reuniones, aprobaciones, horas tuyas). Se guarda con la foto técnica de ahora como un fichero nuevo; el STATUS lo actualizas con el prompt.</div>
-        <div class="cmd"><code>${CMD}</code> <button class="lnk" type="button" data-act="copy" data-text="${CMD}">Copiar</button></div>
+        <div class="cmd"><code>${CMD}</code> <button class="lnk" type="button" data-act="copy" data-text="${CMD}">Copiar</button> ${coBtn('status_update.md')}</div>
         <div class="actions"><button class="btn sm" type="button" data-act="parte">+ Registrar parte</button></div>
         ${partes ? `<ul class="list docs" style="margin-top:12px">${partes}</ul>` : ''}</div>
     </div>`;

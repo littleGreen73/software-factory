@@ -2,6 +2,7 @@
 import { $, E, chip, postJson, toast } from './ui.js';
 import { DESIGN_STAGES, DESIGN_PROMPTS } from './stages.js';
 import { openParteDialog } from './estado.js';
+import { coBtn } from './consola.js';
 
 export const designStates = d => DESIGN_STAGES.map(s => d.stages[s.key].estado);          // ok | wip | empty
 export const designDetails = d => DESIGN_STAGES.map(s => d.stages[s.key].resumen);
@@ -23,7 +24,8 @@ function docList(rows, max = 6) {
 }
 const promptHint = key => DESIGN_PROMPTS[key]
   ? `<div class="cmd"><span class="muted small">Con IA, en Claude Code:</span> <code>${E(DESIGN_PROMPTS[key])}</code>
-     <button class="lnk" type="button" data-act="copy" data-text="${E(DESIGN_PROMPTS[key])}">Copiar</button></div>` : '';
+     <button class="lnk" type="button" data-act="copy" data-text="${E(DESIGN_PROMPTS[key])}">Copiar</button>
+     ${coBtn((DESIGN_PROMPTS[key].match(/prompts\/([\w-]+\.md)/) || [])[1] || '')}</div>` : '';
 const btn = (act, label, cls = 'sec') => `<button class="btn ${cls} sm" type="button" data-act="${act}">${E(label)}</button>`;
 
 export function designHTML(d) {
