@@ -122,13 +122,27 @@ function Add-Usage($UsageFile, $LogName, $Model, $T0, $TimedOut) {
         Add-Content (Join-Path $P.FDir 'usage.jsonl') ($rec | ConvertTo-Json -Compress) -Encoding utf8
     } catch { try { Add-Content (Join-Path $P.FDir 'usage.err') "$(Get-Date -Format s) $_" -Encoding utf8 } catch { } }   # medir nunca debe romper una tarea
 }
+# Actividad en vivo: .factory/live.jsonl lo leen el panel y la barra de estado. Las llamadas a agentes las anota agent-runner.ps1;
+# aquí se anotan las etapas sin agente (tests, fusión). -Reset vacía el fichero (cada tarea o llamada empieza limpia).
+function Write-Live($Text, [switch]$Reset, $Kind = 'step') {
+    try {
+        $f = Join-Path $P.FDir 'live.jsonl'
+        if ($Reset) { [IO.File]::WriteAllText($f, '', [Text.UTF8Encoding]::new($false)) }
+        $tid = if ($s -and $s.PSObject.Properties['id']) { [string]$s.id } else { '' }
+        $o = [ordered]@{ ts = (Get-Date -Format 's'); agent = 'motor'; task = $tid; kind = $Kind; text = [string]$Text }
+        [IO.File]::AppendAllText($f, ($o | ConvertTo-Json -Compress) + "`n", [Text.UTF8Encoding]::new($false))
+    } catch { }   # el panel nunca debe romper una tarea
+}
 # Llamada a claude en un proceso aparte (agent-runner.ps1) con tiempo máximo; si se pasa, se mata el árbol de procesos
 function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName) {
     $base = Join-Path $LogDir ("{0:yyyyMMdd-HHmmss}-{1}" -f (Get-Date), $LogName)
     $pf = "$base.prompt.tmp"; $of = "$base.out.tmp"; $jf = "$base.job.json"; $uf = "$base.usage.tmp"
     $utf8 = [Text.UTF8Encoding]::new($false)
     [IO.File]::WriteAllText($pf, $Prompt, $utf8)
-    [pscustomobject]@{ PromptFile = $pf; OutFile = $of; UsageFile = $uf; Workdir = $Workdir; Model = $Model; Tools = $Tools; Deny = $DenyTools } |
+    $liveFile = Join-Path $P.FDir 'live.jsonl'
+    try { [IO.File]::WriteAllText($liveFile, '', $utf8) } catch { }
+    $tid = if ($s -and $s.PSObject.Properties['id']) { [string]$s.id } else { '' }
+    [pscustomobject]@{ PromptFile = $pf; OutFile = $of; UsageFile = $uf; LiveFile = $liveFile; Agent = ($LogName -replace '-reintento$', ''); Task = $tid; Workdir = $Workdir; Model = $Model; Tools = $Tools; Deny = $DenyTools } |
         ConvertTo-Json | Set-Content $jf -Encoding utf8
     $t0 = Get-Date
     $timeout = [int](Get-Cfg 'AgentTimeoutSec' 900)
@@ -329,11 +343,13 @@ switch ($Stage) {
   }
   'gate' {
     $tl = Join-Path $LogDir "$($s.id)-tests.log"
+    Write-Live "Ejecutando los tests: $($Cfg.TestCmd)" -Reset
     $gateTimeout = [int](Get-Cfg 'GateTimeoutSec' 300)
     $proc = Start-Process cmd -ArgumentList '/c', "$($Cfg.TestCmd) > `"$tl`" 2>&1" -WorkingDirectory $s.worktree -PassThru -WindowStyle Hidden
     $timedOut = -not $proc.WaitForExit($gateTimeout * 1000)
     if ($timedOut) { Stop-Tree $proc.Id; Add-Content $tl "`n[TIMEOUT: los tests superaron $gateTimeout s]" -Encoding utf8 }
     $code = if ($timedOut) { 1 } else { $proc.ExitCode }
+    Write-Live $(if ($code -eq 0) { 'Tests en verde' } elseif ($timedOut) { 'Los tests superaron el tiempo máximo' } else { 'Tests en rojo: se vuelve al builder' })
     $exhausted = ($code -ne 0 -and $s.round -ge $Cfg.MaxRounds)
     if ($code -ne 0) { Set-Content (Join-Path $LogDir "$($s.id)-feedback.txt") ("Los tests fallan:`n" + ((Get-Content $tl -Tail 40) -join "`n")) -Encoding utf8 }
     if ($code -eq 0) { Set-Next $s 'finish' }
@@ -355,6 +371,7 @@ switch ($Stage) {
     Out-Json @{ blocked = $true }
   }
   'finish' {
+    Write-Live 'Cerrando la tarea: fusión o PR, bitácora y registro' -Reset
     $risk = if ($s.declaredRisk -eq 'alto' -or $s.reviewRisk -eq 'alto' -or $s.guardRisk -eq 'alto') { 'alto' } else { 'bajo' }
     $date = Get-Date -Format 'yyyy-MM-dd'
     $resultado = 'merge'

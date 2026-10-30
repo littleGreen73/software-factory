@@ -52,4 +52,31 @@ $u = @(Get-Usage $d)
 Check 'dos llamadas registradas' ($u.Count -eq 2)
 if ($u.Count -eq 2) { Check 'la segunda es reintento' ($u[0].retry -eq $false -and $u[1].retry -eq $true -and $u[1].agent -eq 'reviewer') }
 
+Write-Host 'claude en streaming (stream-json): actividad en vivo y consumo'
+$d = New-Case 'usage-stream' 'src\ok.js' 'export const a = 1;'
+$sf = Join-Path $d 'stream.jsonl'
+$lines = @(
+    '{"type":"system","subtype":"init","cwd":"x"}',
+    '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Read","input":{"file_path":"src/ok.js"}}]}}',
+    '{"type":"user","message":{"content":[{"type":"tool_result","content":"export const a = 1;"}]}}',
+    '{"type":"system","subtype":"task_summary","detail":"Reading ok.js"}',
+    '{"type":"rate_limit_event","rate_limit_info":{"status":"allowed","rateLimitType":"seven_day","utilization":0.42,"resetsAt":1793559600}}',
+    '{"type":"assistant","message":{"content":[{"type":"text","text":"Todo bien."}]}}',
+    '{"duration_ms":900,"duration_api_ms":500,"num_turns":2,"result":"Revisado.\nVEREDICTO: OK\nRIESGO: bajo","total_cost_usd":0.02,"is_error":false,"type":"result","modelUsage":{"m":{"inputTokens":7,"outputTokens":3,"cacheReadInputTokens":100,"cacheCreationInputTokens":10,"costUSD":0.02}}}'
+)
+Set-Content $sf $lines -Encoding UTF8
+Use-FakeClaude $d "type `"$sf`""
+try { $r = Run-Stage $d 'review' $null } finally { Remove-Item Env:\FACTORY_CLAUDE_BIN -ErrorAction SilentlyContinue }
+Check 'el contrato se cumple con el texto de result' ($r.ok -eq $true)
+$u = @(Get-Usage $d)
+Check 'consumo registrado (medido, 7 de entrada)' ($u.Count -eq 1 -and $u[0].measured -eq $true -and $u[0].input -eq 7)
+$lf = Join-Path $d '.factory\live.jsonl'
+Check 'se crea live.jsonl' (Test-Path $lf)
+$ev = @(Get-Content $lf -Encoding UTF8 | Where-Object { $_.Trim() } | ForEach-Object { $_ | ConvertFrom-Json })
+Check 'evento de inicio y de fin' (@($ev | Where-Object kind -eq 'start').Count -eq 1 -and @($ev | Where-Object kind -eq 'end').Count -eq 1)
+Check 'herramienta Read con su fichero' (@($ev | Where-Object { $_.kind -eq 'tool' -and $_.name -eq 'Read' -and $_.target -eq 'src/ok.js' }).Count -eq 1)
+Check 'detalle legible, texto y cuota' ((@($ev | Where-Object kind -eq 'detail').Count -eq 1) -and (@($ev | Where-Object kind -eq 'text').Count -eq 1) -and (@($ev | Where-Object { $_.kind -eq 'quota' -and $_.utilization -eq 0.42 }).Count -eq 1))
+Check 'los resultados de herramientas no se copian' (-not ((Get-Content $lf -Raw) -match 'tool_result'))
+Check 'todos llevan agente reviewer y tarea T-9' (@($ev | Where-Object { $_.agent -ne 'reviewer' -or $_.task -ne 'T-9' }).Count -eq 0)
+
 if ($fail) { Write-Host "`n$fail comprobación(es) fallida(s)"; exit 1 } else { Write-Host "`nTodo OK" }

@@ -5,6 +5,8 @@ import { getAssembly, hideTip } from './assembly.js';
 import { designHTML, designStates, designDetails, designNextIndex, bindDesign } from './design.js';
 import { openGuide, openDocs, openWiki } from './guide.js';
 import { openNuevo } from './nuevo.js';
+import { startLive, liveHTML, liveState } from './live.js';
+import { consolaHTML, bindConsola } from './consola.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, timer = null;
@@ -87,6 +89,7 @@ function devHTML(d, s) {
   const sin = estadoData[sel]?.auditoria?.ramasSinFusionar;
   const ramas = (sin || d.ramas).map(r => r.replace(/^[*+\s]+/, '').trim());
   return `<div id="asm-slot"></div>
+    <div id="live-bar" class="card live" aria-label="Actividad en vivo">${liveState() ? liveHTML(liveState()) : '<div class="muted small">Leyendo la actividad…</div>'}</div>
     ${s.paused ? `<div class="card alert"><div class="label">Tarea pausada</div><div class="small">${E(s.motivo)}: resuelve el motivo (cuota, <code>claude login</code>…) y vuelve a lanzar <code>run.ps1</code>; reanuda donde se quedó.</div></div>` : ''}
     ${d.bloqueos.length ? `<div class="card alert"><div class="label">Bloqueos</div><ul class="list">${d.bloqueos.map(b => `<li><span class="dot warn"></span><div class="main">${E(b)}<div class="sub">Ver <code>vault/revisar/</code></div></div></li>`).join('')}</ul></div>` : ''}
     <div class="grid cols3 fill">
@@ -97,10 +100,15 @@ function devHTML(d, s) {
         ${d.bloqueadas.length ? `<div class="group">Bloqueadas · ${d.bloqueadas.length} (revisar a mano)</div>${rows(d.bloqueadas, 'warn')}` : ''}</div>
       <div class="card fit tall"><div class="label">Ramas por revisar · ${ramas.length}</div>
         ${ramas.length ? rows(ramas, 'wip', true) : '<div class="muted small">Todo fusionado: no hay ramas a la espera.</div>'}
-        <div class="group">Últimos commits</div><pre>${E(d.commits.join('\n') || 'Sin commits')}</pre></div></div>`;
+        <div class="group">Últimos commits</div><pre>${E(d.commits.join('\n') || 'Sin commits')}</pre></div></div>
+    ${consolaHTML()}`;
 }
 
 function render() {
+  renderInner();
+  startLive(tab === 'desarrollo' && data[sel] && !data[sel].error ? sel : '');
+}
+function renderInner() {
   const select = $('proj');
   if (names.length && !names.includes(sel)) sel = names[0];
   select.innerHTML = names.map(n => {
@@ -201,6 +209,7 @@ $('detail').addEventListener('click', e => {
   if (tab === 'diseno') loadDesign().then(render);
   if (tab === 'estado') loadEstado().then(render);
 });
+bindConsola($('detail'), () => sel, () => render(), () => load());
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
 $('refresh').addEventListener('click', load);
 $('guide').addEventListener('click', () => openGuide('uso'));

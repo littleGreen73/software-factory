@@ -1,0 +1,127 @@
+// Consola del panel: ejecuta una LISTA CERRADA de acciones de la factory y deja leer su salida por sondeo. No es una shell:
+// no hay texto libre ejecutable, los argumentos se validan y se pasan con spawn (sin shell ni interpolación).
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn, execFile } from 'node:child_process';
+
+const NAME_RX = /^[A-Za-z0-9][A-Za-z0-9_-]{0,40}$/;
+const REPO_RX = /^[A-Za-z0-9_.-]{1,40}\/[A-Za-z0-9_.-]{1,100}$/;
+const LABEL_RX = /^[A-Za-z0-9 _.:-]{1,40}$/;
+const AGENTS = ['spec_writer', 'builder', 'reviewer'];
+const MAX_LINES = 2000, MAX_LINE = 500;
+
+export class ConsoleError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
+
+// Definición de cada acción: lo que ve el panel (campos) y cómo se lanza (build). El panel no puede pedir nada que no esté aquí.
+export const ACTIONS = {
+  run: {
+    label: 'Ejecutar la factory', cuesta: true,
+    ayuda: 'Procesa tareas de la cola con agentes reales (gasta cuota). Si hay una tarea a medias, la reanuda.',
+    campos: [{ name: 'max', tipo: 'numero', etiqueta: 'Tareas como máximo', min: 1, max: 5, defecto: 1 }],
+    build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('run.ps1'), '-Project', c.name, '-Max', String(a.max)] }),
+  },
+  status: {
+    label: 'Estado del motor', ayuda: 'Muestra el estado de la tarea en curso (state.json).', campos: [],
+    build: c => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('factory.ps1'), '-Project', c.name, '-Stage', 'status'] }),
+  },
+  context: {
+    label: 'Paquete de contexto', ayuda: 'Lo que reciben los agentes como contexto (convenciones, principios, glosario, decisiones).', campos: [],
+    build: c => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('factory.ps1'), '-Project', c.name, '-Stage', 'context'] }),
+  },
+  prompt: {
+    label: 'Prompt de un agente', ayuda: 'El prompt resuelto (base del motor + ajustes del proyecto) de un agente.',
+    campos: [{ name: 'agent', tipo: 'opciones', etiqueta: 'Agente', opciones: AGENTS, defecto: 'builder' }],
+    build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('factory.ps1'), '-Project', c.name, '-Stage', 'prompt', '-Agent', a.agent] }),
+  },
+  tests: {
+    label: 'Tests del proyecto', ayuda: 'Ejecuta el comando de tests del proyecto (factory.psd1) en su repo de trabajo.', campos: [],
+    build: c => {
+      const cfg = fs.readFileSync(path.join(c.home, 'factory.psd1'), 'utf8');
+      const cmd = (cfg.match(/TestCmd\s*=\s*'([^']*)'/) || [])[1];
+      if (!cmd) throw new ConsoleError(409, 'El proyecto no define TestCmd en factory.psd1');
+      return { cmd: 'cmd', args: ['/d', '/s', '/c', cmd], cwd: path.join(c.home, 'target') };
+    },
+  },
+  'import-issues': {
+    label: 'Importar issues de GitHub', ayuda: 'Convierte las issues abiertas con una etiqueta en tareas de la cola (solo lee de GitHub).',
+    campos: [{ name: 'repo', tipo: 'texto', etiqueta: 'Repositorio (dueño/nombre)', defecto: '' }, { name: 'label', tipo: 'texto', etiqueta: 'Etiqueta', defecto: 'factory' }],
+    build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('import-issues.ps1'), '-Project', c.name, '-Repo', a.repo, '-Label', a.label] }),
+  },
+};
+
+function cleanArgs(def, raw = {}) {
+  const out = {};
+  for (const f of def.campos) {
+    let v = raw[f.name] ?? f.defecto;
+    if (f.tipo === 'numero') { v = Number(v); if (!Number.isInteger(v) || v < f.min || v > f.max) throw new ConsoleError(400, `${f.etiqueta}: debe ser un entero entre ${f.min} y ${f.max}`); }
+    else if (f.tipo === 'opciones') { if (!f.opciones.includes(v)) throw new ConsoleError(400, `${f.etiqueta}: valor no permitido`); }
+    else { v = String(v ?? '').trim(); }
+    out[f.name] = v;
+  }
+  if (def === ACTIONS['import-issues']) {
+    if (!REPO_RX.test(out.repo)) throw new ConsoleError(400, 'Repositorio no válido (usa dueño/nombre)');
+    if (!LABEL_RX.test(out.label)) throw new ConsoleError(400, 'Etiqueta no válida');
+  }
+  return out;
+}
+
+export const listActions = () => Object.entries(ACTIONS).map(([id, a]) => ({ id, label: a.label, ayuda: a.ayuda, cuesta: !!a.cuesta, campos: a.campos }));
+
+// opts: { engineDir, homeOf(name) -> carpeta del proyecto, build?: sustituye la construcción del comando (solo tests) }
+export function createConsole(opts) {
+  const jobs = new Map();
+  let running = null, seq = 0;
+
+  const log = (home, texto) => { try { fs.mkdirSync(path.join(home, '.factory'), { recursive: true }); fs.appendFileSync(path.join(home, '.factory', 'console.log'), `${new Date().toISOString()} · ${texto}\n`, 'utf8'); } catch { /* el registro no debe romper la consola */ } };
+
+  function start({ project, action, args, confirmar }) {
+    const def = ACTIONS[action];
+    if (!def) throw new ConsoleError(400, 'Acción desconocida');
+    if (!NAME_RX.test(String(project || ''))) throw new ConsoleError(400, 'Proyecto no válido');
+    const home = opts.homeOf(project);                                       // lanza 404 si no está registrado
+    if (def.cuesta && confirmar !== true) throw new ConsoleError(400, 'Esta acción gasta cuota: hay que confirmarla');
+    if (running) throw new ConsoleError(409, `Ya hay un trabajo en marcha (${running.label}); espera o páralo`);
+    const a = cleanArgs(def, args);
+    const ctx = { name: project, home, script: f => path.join(opts.engineDir, 'scripts', f) };
+    const plan = (opts.build || ((d, c, x) => d.build(c, x)))(def, ctx, a);
+    const job = { id: String(++seq), project, action, label: def.label, args: a, startedAt: new Date().toISOString(), status: 'running', exit: null, base: 0, lines: [], pid: null, stopped: false };
+    jobs.set(job.id, job); running = job;
+    for (const old of [...jobs.keys()].slice(0, Math.max(0, jobs.size - 20))) jobs.delete(old);   // solo se recuerdan los últimos 20
+    log(home, `INICIO ${action} ${JSON.stringify(a)}`);
+    const push = chunk => {
+      for (const l of chunk.toString('utf8').split(/\r?\n/)) {
+        if (!l) continue;
+        job.lines.push(l.length > MAX_LINE ? l.slice(0, MAX_LINE) + '…' : l);
+        if (job.lines.length > MAX_LINES) { job.lines.shift(); job.base++; }
+      }
+    };
+    const fin = (status, code) => { if (job.status !== 'running') return; job.status = status; job.exit = code; job.endedAt = new Date().toISOString(); if (running === job) running = null; log(home, `FIN ${action} · ${status}${code != null ? ` (código ${code})` : ''}`); };
+    let child;
+    try { child = spawn(plan.cmd, plan.args, { cwd: plan.cwd || undefined, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }); }
+    catch (e) { push(Buffer.from(`No se pudo lanzar: ${e.message}`)); fin('error', null); return job.id; }
+    job.pid = child.pid;
+    child.stdout.on('data', push); child.stderr.on('data', push);
+    child.on('error', e => { push(Buffer.from(`Error: ${e.message}`)); fin('error', null); });
+    child.on('close', code => fin(job.stopped ? 'parado' : code === 0 ? 'ok' : 'error', code));
+    return job.id;
+  }
+
+  function poll(id, desde) {
+    const job = jobs.get(String(id));
+    if (!job) throw new ConsoleError(404, 'Trabajo desconocido (el servidor se reinició o es muy antiguo)');
+    const from = Math.max(Number(desde) || 0, job.base);
+    return { id: job.id, project: job.project, action: job.action, label: job.label, status: job.status, exit: job.exit, startedAt: job.startedAt, endedAt: job.endedAt || null,
+      desde: from, total: job.base + job.lines.length, lineas: job.lines.slice(from - job.base) };
+  }
+
+  function stop() {
+    if (!running) return { parado: false };
+    const job = running;
+    job.stopped = true;
+    if (job.pid) execFile('taskkill', ['/pid', String(job.pid), '/T', '/F'], () => { /* si ya terminó, no pasa nada */ });
+    return { parado: true, id: job.id };
+  }
+
+  const current = () => (running ? { id: running.id, label: running.label, project: running.project } : null);
+  return { start, poll, stop, current, actions: listActions };
+}

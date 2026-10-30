@@ -7,8 +7,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createConsole } from './console.js';
 import { checkNew, createProject, loadRequired } from './newproject.js';
-import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary } from './status-lib.js';
+import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary, liveSummary } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FACTORY_PORT) || 5680;
@@ -18,7 +19,7 @@ const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
-  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS],
+  '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/consola.js': ['consola.js', JS],
 };
 const DOCS = {
   bitacora: ['03_Arquitectura_y_Codigo/BITACORA.md', 'Bitácora'],
@@ -56,6 +57,7 @@ export function createServer(opts = {}) {
   const token = opts.token ?? crypto.randomBytes(16).toString('hex');
   let listenPort = PORT;
 
+  const consola = createConsole({ engineDir: path.join(root, 'engine'), homeOf: name => homeOf(name), build: opts.consoleBuild });
   const projectsRoot = opts.projectsRoot ?? path.join(path.dirname(root), 'factory-projects');
   const engineDir = path.join(root, 'engine');
   const projCtx = () => ({ registry: registry(), projectsRoot, engineDir, registryFile, required: loadRequired(engineDir) });
@@ -326,6 +328,9 @@ export function createServer(opts = {}) {
         }
         if (u.pathname === '/api/projects') return json(res, 200, Object.keys(registry()));
         if (u.pathname === '/api/status') return json(res, 200, status(u.searchParams.get('project')));
+        if (u.pathname === '/api/console/actions') return json(res, 200, { acciones: consola.actions(), actual: consola.current() });
+        if (u.pathname === '/api/console/job') return json(res, 200, consola.poll(u.searchParams.get('id'), u.searchParams.get('desde')));
+        if (u.pathname === '/api/live') return json(res, 200, liveSummary(homeOf(u.searchParams.get('project'))));
         if (u.pathname === '/api/design') return json(res, 200, designStatus(homeOf(u.searchParams.get('project'))));
         if (u.pathname === '/api/estado') return json(res, 200, estado(homeOf(u.searchParams.get('project'))));
         if (u.pathname === '/api/doc') {
@@ -356,6 +361,12 @@ export function createServer(opts = {}) {
         const body = await readBody(req, 16 * 1024);
         if (u.pathname.endsWith('/check')) return json(res, 200, checkNew(body, projCtx()));
         return json(res, 201, await createProject(body, projCtx()));
+      }
+      if (req.method === 'POST' && (u.pathname === '/api/console/start' || u.pathname === '/api/console/stop')) {
+        checkWrite(req);
+        const body = await readBody(req, 8 * 1024);
+        if (u.pathname.endsWith('/stop')) return json(res, 200, consola.stop());
+        return json(res, 202, { id: consola.start(body) });
       }
       if (req.method === 'POST' && u.pathname === '/api/estado/parte') {
         checkWrite(req);

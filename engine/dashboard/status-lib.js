@@ -370,3 +370,56 @@ export function usageSummary(home) {
   const porModelo = [...agrupa(r => r.model || '?')].map(([model, v]) => ({ model, ...redondea(v) })).sort((a, b) => b.costUSD - a.costUSD);
   return { total: redondea(rows.reduce(sumar, vacio())), porTarea, porAgente, porModelo, hayDatos: rows.length > 0 };
 }
+
+// ---------- actividad en vivo (barra de estado): lee .factory/live.jsonl, que escriben agent-runner.ps1 y factory.ps1 ----------
+const baseName = p => String(p || '').replace(/\\/g, '/').split('/').filter(Boolean).slice(-2).join('/');
+export function humanizeLive(ev) {
+  const t = ev.target || '';
+  switch (ev.kind) {
+    case 'tool': {
+      const f = baseName(t);
+      switch (ev.name) {
+        case 'Read': return `Leyendo ${f}`;
+        case 'Edit': case 'MultiEdit': case 'NotebookEdit': return `Editando ${f}`;
+        case 'Write': return `Escribiendo ${f}`;
+        case 'Glob': return `Buscando ficheros ${t}`;
+        case 'Grep': return `Buscando «${t}»`;
+        case 'Bash': return `Ejecutando ${t}`;
+        case 'Task': return `Delegando: ${t}`;
+        default: return `${ev.name} ${t}`.trim();
+      }
+    }
+    case 'text': return `Razonando: ${ev.text || ''}`;
+    case 'step': return ev.text || '';
+    case 'start': return `Arranca ${ev.agent}${ev.model ? ` (${ev.model})` : ''}`;
+    case 'end': return `${ev.agent} termina${ev.ok === false ? ' con error' : ''}`;
+    case 'detail': return ev.text || '';
+    default: return '';
+  }
+}
+
+export function liveSummary(home) {
+  let state = null;
+  try { state = JSON.parse(fs.readFileSync(path.join(home, '.factory', 'state.json'), 'utf8').replace(/^﻿/, '')); } catch { /* sin tarea en curso */ }
+  let txt = '';
+  try { txt = fs.readFileSync(path.join(home, '.factory', 'live.jsonl'), 'utf8').replace(/^﻿/, ''); } catch { /* aún no hay actividad */ }
+  const ev = [];
+  for (const l of txt.split(/\r?\n/).slice(-600)) { if (!l.trim()) continue; try { ev.push(JSON.parse(l)); } catch { /* línea a medias */ } }
+  const lastStart = ev.map(e => e.kind).lastIndexOf('start');
+  const current = lastStart >= 0 ? ev.slice(lastStart) : ev;                  // la llamada al agente en curso (o la última)
+  const acciones = current.filter(e => ['tool', 'text', 'step', 'start', 'end'].includes(e.kind));
+  const tools = current.filter(e => e.kind === 'tool');
+  const last = [...current].reverse().find(e => ['tool', 'text', 'step', 'end', 'start'].includes(e.kind)) || current[current.length - 1] || null;
+  const q = [...ev].reverse().find(e => e.kind === 'quota');
+  const fin = current.some(e => e.kind === 'end');
+  return {
+    estado: state ? (state.status || 'en curso') : null,
+    tarea: state?.id || last?.task || '', etapa: state?.nextStage || '', vuelta: state?.round ?? null, motivo: state?.pauseReason || '',
+    agente: last?.agent || '', modelo: current.find(e => e.kind === 'start')?.model || '',
+    inicio: current[0]?.ts || null, ultimaTs: last?.ts || null, terminada: fin,
+    ultima: last ? humanizeLive(last) || humanizeLive({ kind: 'detail', text: current.filter(e => e.kind === 'detail').pop()?.text }) : '',
+    herramientas: tools.length,
+    recientes: acciones.slice(-8).reverse().map(e => ({ ts: e.ts, agente: e.agent, texto: humanizeLive(e) })).filter(e => e.texto),
+    cuota: q ? { limite: q.limit, estado: q.status, uso: q.utilization, reinicio: q.resetsAt } : null,
+  };
+}

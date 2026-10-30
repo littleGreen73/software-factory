@@ -38,7 +38,7 @@ Y abre `Abrir dashboard.bat` para seguirla (http://127.0.0.1:5680): pestañas **
 
 ## Probar el motor
 
-Las suites están en `engine\tests\` (`guard`, `contract`, `resilience`, `pr`, `core`, `bridge`) y `node --test engine\tests\server.test.js engine\tests\estado.test.js engine\tests\contrast.test.js engine\tests\traza.test.js engine\tests\usage.test.js engine\tests\newproject.test.js` para el panel (y `usage.tests.ps1` entre las de PowerShell) (incluye el contraste WCAG de la paleta). Lánzalas **de una en una** (1–2 min cada una; no gastan cuota). La regresión con agentes reales (`engine\regression\regress.ps1`, ~12 min) sí gasta cuota: úsala al cambiar prompts, modelo o motor.
+Las suites están en `engine\tests\` (`guard`, `contract`, `resilience`, `pr`, `core`, `bridge`) y `node --test engine\tests\server.test.js engine\tests\estado.test.js engine\tests\contrast.test.js engine\tests\traza.test.js engine\tests\usage.test.js engine\tests\newproject.test.js engine\tests\live.test.js engine\tests\console.test.js` para el panel (y `usage.tests.ps1` entre las de PowerShell) (incluye el contraste WCAG de la paleta). Lánzalas **de una en una** (1–2 min cada una; no gastan cuota). La regresión con agentes reales (`engine\regression\regress.ps1`, ~12 min) sí gasta cuota: úsala al cambiar prompts, modelo o motor.
 
 ## Estado
 
