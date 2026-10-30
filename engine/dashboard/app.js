@@ -1,5 +1,5 @@
 // Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
-import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme, toast } from './ui.js';
+import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme, toast, postJson } from './ui.js';
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
 import { getAssembly, hideTip } from './assembly.js';
 import { designHTML, designStates, designDetails, designNextIndex, bindDesign } from './design.js';
@@ -7,7 +7,7 @@ import { openGuide, openDocs, openWiki } from './guide.js';
 import { openNuevo } from './nuevo.js';
 import { startLive, liveHTML, liveState } from './live.js';
 import { bindConsola, prepararPrompt, syncConsola, toggleConsola, consolaAbierta } from './consola.js';
-import { objetosHTML, bindObjetos } from './objetos.js';
+import { objetosHTML, bindObjetos, OBJ } from './objetos.js';
 import { openFicha, bindFicha } from './ficha.js';
 import { aplicarPlegables, bindPlegables } from './plegables.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
@@ -258,7 +258,19 @@ function toggleSide(force) { const c = force ?? !$('app').classList.contains('co
 $('collapse').addEventListener('click', () => toggleSide());
 document.addEventListener('keydown', e => { if (e.key === '[' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) toggleSide(); });
 if (store.get('side') === '1') toggleSide(true);
-bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id));
+// «Restaurar todas»: devuelve todas las tareas descartadas del proyecto (las de la cola vuelven a la cola; las del TEC, a «Enviar a Desarrollo»)
+async function restaurarTodas() {
+  const ids = (objetosData[sel]?.tareas || []).filter(t => t.descartada).map(t => t.id);
+  if (!ids.length) return;
+  if (!confirm(`¿Restaurar las ${ids.length} tarea(s) descartadas? Las que estaban en la cola vuelven a la cola y las del TEC vuelven a ofrecerse en «Enviar a Desarrollo».`)) return;
+  try {
+    const r = await postJson('/api/tareas/restaurar', { project: sel, ids });
+    toast(`${r.restauradas.length} restaurada(s)${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
+    OBJ.filtro.tareas = 'todas';
+    await Promise.all([loadObjetos(), loadEstado()]); render();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas);
 bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota), async () => { await Promise.all([loadObjetos(), loadEstado()]); render(); });
 bindPlegables($('detail'), () => `${sel}:${tab}`);
 bindConsola($('codock'), () => sel, () => load(), () => renderNav());

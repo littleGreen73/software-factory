@@ -221,3 +221,15 @@ test('descartar: no se puede con una tarea hecha, en curso, inexistente o ya des
   assert.match((await post('/api/tareas/descartar', { project: 'p', ids: ['T-004'] })).json.omitidas[0].motivo, /ya estaba descartada/);
   assert.equal((await post('/api/tareas/restaurar', { project: 'p', ids: ['T-001'] })).json.omitidas[0].motivo, 'no está descartada');
 });
+
+test('restaurar varias a la vez (el botón «Restaurar todas»): las de la cola vuelven y las del TEC se vuelven a ofrecer', async () => {
+  const d = await post('/api/tareas/descartar', { project: 'p', ids: ['T-002', 'T-102'], motivo: 'prueba' });
+  assert.equal(d.json.descartadas.length, 2);
+  const o1 = (await get('/api/objetos?project=p')).json.tareas.filter(t => t.descartada).map(t => t.id).sort();
+  assert.ok(o1.includes('T-002') && o1.includes('T-102'));
+  const r = await post('/api/tareas/restaurar', { project: 'p', ids: o1 });
+  assert.equal(r.json.omitidas.length, 0);
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.filter(t => t.descartada).length, 0);
+  assert.ok((await get('/api/design?project=p')).json.handoff.some(h => h.id === 'T-102'));
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.find(t => t.id === 'T-002').etapa, 'En cola');
+});

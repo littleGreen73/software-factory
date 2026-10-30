@@ -65,8 +65,10 @@ function tabla(kind, o) {
 export function objetosHTML(kind, o) {
   const items = kind === 'specs' ? o.specs : o.tareas;
   const fs = filtros(kind, items);
+  const nDesc = kind === 'tareas' ? o.tareas.filter(t => t.descartada).length : 0;
   const aviso = kind === 'tareas' && o.compartida ? `<div class="card alert"><div class="label">Bóveda compartida</div><div class="small">Se ven las tareas de este proyecto. Las tareas que no dicen de quién son (<code>proyecto:</code>) no se ejecutan en ninguno.</div></div>` : '';
   return `${aviso}<div class="otools"><div class="filters" role="group" aria-label="Filtro">${fs.map(x => `<button class="filter" type="button" data-ofiltro="${E(x.k)}" aria-pressed="${OBJ.filtro[kind] === x.k}">${E(x.l)} <span class="n">${x.n}</span></button>`).join('')}</div>
+    ${nDesc ? `<button class="btn sm sec" type="button" data-orestaurar-todas title="Devuelve a la cola o a «Enviar a Desarrollo» todas las tareas descartadas">Restaurar todas (${nDesc})</button>` : ''}
     <label class="osearch"><span aria-hidden="true">⌕</span><input id="osearch" type="search" placeholder="Buscar en ${kind === 'specs' ? 'specs' : 'tareas'}" value="${E(OBJ.q)}" aria-label="Buscar"></label>
     <div class="seg" role="group" aria-label="Vista"><button type="button" data-oagrupar="0" aria-pressed="${!OBJ.agrupar}">Lista</button><button type="button" data-oagrupar="1" aria-pressed="${OBJ.agrupar}">Agrupar por fase</button></div></div>
     <div class="tblwrap">${tabla(kind, o)}</div>
@@ -74,8 +76,9 @@ export function objetosHTML(kind, o) {
 }
 
 // Delegación sobre #detail: filtros, búsqueda, agrupación y clic en una fila (abre su ficha)
-export function bindObjetos(root, getKind, repaint, onOpen) {
+export function bindObjetos(root, getKind, repaint, onOpen, onRestaurarTodas = () => {}) {
   root.addEventListener('click', e => {
+    if (e.target.closest('[data-orestaurar-todas]')) { onRestaurarTodas(); return; }
     const f = e.target.closest('[data-ofiltro]');
     if (f) { OBJ.filtro[getKind()] = f.dataset.ofiltro; repaint(); return; }
     const g = e.target.closest('[data-oagrupar]');
