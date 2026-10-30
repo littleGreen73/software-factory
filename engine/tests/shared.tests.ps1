@@ -71,4 +71,18 @@ $r = Run-Stage $d 'next' $null
 Check 'solo con tareas en espera: cola vacía y las nombra' ($r.empty -eq $true -and @($r.enEspera) -contains 'T-1')
 Check 'no deja estado de tarea en curso' (-not (Test-Path (Join-Path $d '.factory\state.json')))
 
+Write-Host 'Tarea de otro entorno (Mac, manual): next no la toma'
+$d = New-Case 'manual' 'src\ok.js' 'export const a = 1;'
+Clear-Queue $d
+$q = Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\pending'
+$mac = [char]::ConvertFromUtf32(0x1F34E); $win = [char]::ConvertFromUtf32(0x1FA9F)
+[IO.File]::WriteAllText((Join-Path $q 'T-1-mac.md'), "---`nid: T-1`nentorno: $mac`n---`ntarea", [Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText((Join-Path $q 'T-2-win.md'), "---`nid: T-2`nentorno: $win`n---`ntarea", [Text.UTF8Encoding]::new($false))
+$r = Run-Stage $d 'next' $null
+Check 'salta la de Mac y toma la de Windows' ($r.id -eq 'T-2')
+Clear-Queue $d
+[IO.File]::WriteAllText((Join-Path $q 'T-1-mac.md'), "---`nid: T-1`nentorno: $mac`n---`ntarea", [Text.UTF8Encoding]::new($false))
+$r = Run-Stage $d 'next' $null
+Check 'solo con tareas de Mac: cola vacía y las nombra como manuales' ($r.empty -eq $true -and @($r.manuales) -contains 'T-1')
+
 if ($fail) { Write-Host "`n$fail comprobación(es) fallida(s)"; exit 1 } else { Write-Host "`nTodo OK" }

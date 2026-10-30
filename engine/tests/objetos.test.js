@@ -260,7 +260,7 @@ test('poner en espera y reanudar: la tarea sigue en la cola con una marca, cambi
   const a = await post('/api/tareas/pausar', { project: 'p', ids: ['T-003', 'T-999', 'T-001'], motivo: 'espero a Supabase' });
   assert.deepEqual(a.json.enEspera.map(x => x.id), ['T-003']);
   const por = Object.fromEntries(a.json.omitidas.map(x => [x.id, x.motivo]));
-  assert.match(por['T-999'], /no está en la cola/); assert.match(por['T-001'], /no está en la cola/);
+  assert.match(por['T-999'], /ni en el TEC/); assert.match(por['T-001'], /hecha, bloqueada o descartada/);
   const fich = fs.readdirSync(colaDir('pending')).find(f => f.startsWith('T-003'));
   const txt = fs.readFileSync(path.join(colaDir('pending'), fich), 'utf8');
   assert.match(txt, /^en_espera: true$/m); assert.match(txt, /^en_espera_motivo: "espero a Supabase"$/m);
@@ -274,4 +274,52 @@ test('poner en espera y reanudar: la tarea sigue en la cola con una marca, cambi
   assert.equal((await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-003').etapa, 'En cola');
   assert.match((await post('/api/tareas/reanudar', { project: 'p', ids: ['T-003'] })).json.omitidas[0].motivo, /no estaba en espera/);
   assert.equal((await post('/api/tareas/pausar', { project: 'p', ids: ['T-003'] }, '')).status, 403);
+});
+
+test('en espera también las tareas sin enviar: marca en waiting, salen sin marcar al enviar, se reanudan y enviarlas las reanuda', async () => {
+  const h0 = (await get('/api/design?project=p')).json.handoff;
+  assert.ok(h0.some(h => h.id === 'T-102' && !h.enEspera));
+  const a = await post('/api/tareas/pausar', { project: 'p', ids: ['T-102', 'T-777'], motivo: 'aún no' });
+  assert.deepEqual(a.json.enEspera.map(x => x.id), ['T-102']); assert.match(a.json.omitidas[0].motivo, /ni en el TEC/);
+  const stub = fs.readdirSync(colaDir('waiting')).find(f => f.startsWith('T-102'));
+  assert.match(fs.readFileSync(path.join(colaDir('waiting'), stub), 'utf8'), /^stub: true$/m);
+  assert.ok(!fs.readdirSync(colaDir('pending')).some(f => f.startsWith('T-102')), 'no entra en la cola');
+  const t = (await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-102');
+  assert.equal(t.etapa, 'En espera'); assert.equal(t.sinEnviar, true); assert.equal(t.motivoEspera, 'aún no');
+  const h1 = (await get('/api/design?project=p')).json.handoff.find(h => h.id === 'T-102');
+  assert.equal(h1.enEspera, true); assert.equal(h1.motivoEspera, 'aún no');
+  assert.match((await post('/api/tareas/pausar', { project: 'p', ids: ['T-102'] })).json.omitidas[0].motivo, /ya estaba en espera/);
+  const r = await post('/api/tareas/reanudar', { project: 'p', ids: ['T-102'] });
+  assert.deepEqual(r.json.reanudadas.map(x => x.id), ['T-102']);
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-102').etapa, 'Sin enviar');
+  await post('/api/tareas/pausar', { project: 'p', ids: ['T-102'] });
+  const env = await post('/api/design/handoff', { project: 'p', ids: ['T-102'], altos: [] });
+  assert.equal(env.status, 201);
+  assert.equal(fs.readdirSync(colaDir('waiting')).filter(f => f.startsWith('T-102')).length, 0, 'enviarla quita la espera');
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-102').etapa, 'En cola');
+});
+
+test('descartar una tarea sin enviar que estaba en espera borra su marca de espera', async () => {
+  fs.appendFileSync(V('03_Arquitectura_y_Codigo', 'TEC-01-x-Planificacion.md'), '| T-106 | Extra | backend | 1 | — | SPEC-001/FR-001 | W | ok |\n');
+  await new Promise(r => setTimeout(r, 2200));
+  const pz = await post('/api/tareas/pausar', { project: 'p', ids: ['T-106'], motivo: 'x' });
+  assert.ok(pz.json.enEspera?.length === 1, JSON.stringify(pz.json));
+  assert.ok(fs.readdirSync(colaDir('waiting')).some(f => f.startsWith('T-106')));
+  const d = await post('/api/tareas/descartar', { project: 'p', ids: ['T-106'], motivo: 'no' });
+  assert.deepEqual(d.json.descartadas.map(x => x.id), ['T-106']);
+  assert.ok(!fs.readdirSync(colaDir('waiting')).some(f => f.startsWith('T-106')));
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-106').etapa, 'Descartada');
+});
+
+test('tareas manuales por entorno (🍎 Mac): salen marcadas, sin marcar en «enviar», y al enviarlas el fichero lleva su entorno', async () => {
+  fs.appendFileSync(V('03_Arquitectura_y_Codigo', 'TEC-01-x-Planificacion.md'), '| T-107 | Atajo de iOS | infra | 2 | — | SPEC-001/FR-001 | 🍎 | ok |\n');
+  await new Promise(r => setTimeout(r, 2200));
+  const h = (await get('/api/design?project=p')).json.handoff;
+  assert.equal(h.find(x => x.id === 'T-107').manual, true); assert.equal(h.find(x => x.id === 'T-107').entorno, '🍎');
+  assert.equal(h.find(x => x.id === 'T-105')?.manual ?? false, false);
+  const t = (await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-107');
+  assert.equal(t.manual, true); assert.equal(t.etapa, 'Sin enviar');
+  await post('/api/design/handoff', { project: 'p', ids: ['T-107'], altos: [] });
+  const f = fs.readdirSync(colaDir('pending')).find(x => x.startsWith('T-107'));
+  assert.match(fs.readFileSync(path.join(colaDir('pending'), f), 'utf8'), /^entorno: 🍎$/m);
 });

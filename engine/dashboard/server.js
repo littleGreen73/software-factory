@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createConsole } from './console.js';
 import { checkNew, createProject, loadRequired } from './newproject.js';
-import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary, liveSummary, objetos, ficha, ordenPrioridad } from './status-lib.js';
+import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary, liveSummary, objetos, ficha, ordenPrioridad, esManual } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.FACTORY_PORT) || 5680;
@@ -173,6 +173,7 @@ export function createServer(opts = {}) {
     for (const k of ['pending', 'done', 'blocked', 'discarded']) cola[k] = ls(path.join(tasksDir, k)).filter(f => f.endsWith('.md') && !f.startsWith('_')).map(taskId).filter(Boolean);
     const enCola = new Set([...cola.pending, ...cola.done, ...cola.blocked, ...cola.discarded]);   // las descartadas no se vuelven a ofrecer en «Enviar a Desarrollo\"
     const sinCola = tec.filter(t => !enCola.has(t.id));
+    const enEsperaTec = new Map(ls(path.join(tasksDir, 'waiting')).filter(f => f.endsWith('.md')).map(f => [taskId(f), (readAll(path.join(tasksDir, 'waiting', f)).match(/^en_espera_motivo:\s*"?(.*?)"?\s*$/m) || [])[1] || '']).filter(([id]) => id));
     const statusPlaceholder = /<Proyecto>/.test(readAll(path.join(vault, '00_STATUS_CLIENTE.md')));
 
     const manual = specs.filter(s => !s.factory);
@@ -189,7 +190,7 @@ export function createServer(opts = {}) {
     return {
       stages, siguiente: orden.find(k => stages[k].estado !== 'ok') || null,
       docs: { propuestas, inputs, reqs, specs, tec: tecFiles, wiki, dudas },
-      handoff: ordenPrioridad(sinCola).map(t => ({ id: t.id, titulo: t.titulo, fase: t.fase, spec: t.spec, specAprobada: t.spec ? !!specs.find(s => s.id === t.spec && s.aprobada) : null, hecho: t.hecho, prioridad: t.prioridad, dependeDe: t.dependeDe })),
+      handoff: ordenPrioridad(sinCola).map(t => ({ id: t.id, titulo: t.titulo, fase: t.fase, spec: t.spec, specAprobada: t.spec ? !!specs.find(s => s.id === t.spec && s.aprobada) : null, hecho: t.hecho, prioridad: t.prioridad, dependeDe: t.dependeDe, enEspera: enEsperaTec.has(t.id), motivoEspera: enEsperaTec.get(t.id) || '', entorno: t.entorno, manual: esManual(t.entorno) })),
       cola: { pendientes: cola.pending.length, hechas: cola.done.length, bloqueadas: cola.blocked.length },
     };
   }
@@ -281,8 +282,9 @@ export function createServer(opts = {}) {
       const t = tec.find(x => x.id === id);
       if (!t) { omitidas.push({ id, motivo: 'no está en el TEC' }); continue; }
       if (enCola.has(id)) { omitidas.push({ id, motivo: 'ya está en la cola' }); continue; }
-      const body = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nriesgo: ${altos.includes(id) ? 'alto' : 'bajo'}\n${proyecto ? `proyecto: ${proyecto}\n` : ''}${t.spec ? `spec: ${t.spec}\n` : ''}estado: pendiente\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\n## Qué se pide\n${oneLine(t.titulo, 300)}\n\n(Etiquetas: ${oneLine(t.labels, 80) || '—'} · Depende de: ${oneLine(t.depende, 80) || '—'} · RF: ${oneLine(t.rf, 80) || '—'})\n\n## Criterio de «hecho»\n- [ ] ${oneLine(t.hecho, 300) || 'Tests en verde'}\n`;
+      const body = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nriesgo: ${altos.includes(id) ? 'alto' : 'bajo'}\n${t.entorno ? `entorno: ${oneLine(t.entorno, 20)}\n` : ''}${proyecto ? `proyecto: ${proyecto}\n` : ''}${t.spec ? `spec: ${t.spec}\n` : ''}estado: pendiente\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\n## Qué se pide\n${oneLine(t.titulo, 300)}\n\n(Etiquetas: ${oneLine(t.labels, 80) || '—'} · Depende de: ${oneLine(t.depende, 80) || '—'} · RF: ${oneLine(t.rf, 80) || '—'})\n\n## Criterio de «hecho»\n- [ ] ${oneLine(t.hecho, 300) || 'Tests en verde'}\n`;
       creadas.push(rel(home, writeNew(path.join(tasksDir, 'pending'), `${t.id}-${slug(t.titulo)}`, '.md', body)));
+      for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) fs.unlinkSync(path.join(tasksDir, 'waiting', m));   // si estaba en espera, enviarla la reanuda
       enCola.add(id);
     }
     return { creadas, omitidas };
@@ -314,6 +316,7 @@ export function createServer(opts = {}) {
       } else {
         const t = tec.find(x => x.id === id);
         if (!t) { omitidas.push({ id, motivo: 'no está en el TEC ni en la cola' }); continue; }
+        for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) fs.unlinkSync(path.join(tasksDir, 'waiting', m));
         const txt = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nestado: descartada\nstub: true\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\ndescartada: ${hoy}\nmotivo: ${yamlStr(why)}\n---\nTarea del TEC descartada: no se envía a la factory. Para volver a ofrecerla, restáurala desde el panel (o borra este fichero).\n`;
         hechas.push({ id, desde: 'TEC', fichero: rel(home, writeNew(dir, `${t.id}-${slug(t.titulo)}`, '.md', txt)) });
       }
@@ -346,10 +349,22 @@ export function createServer(opts = {}) {
     const pend = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks', 'pending');
     let activa = ''; try { activa = JSON.parse(readAll(path.join(home, '.factory', 'state.json'))).id || ''; } catch { /* sin tarea en curso */ }
     const why = oneLine(motivo, 200), hechas = [], omitidas = [];
+    const tasksDir = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks'), espDir = path.join(tasksDir, 'waiting');
     for (const id of ids) {
       if (id === activa) { omitidas.push({ id, motivo: 'se está ejecutando ahora' }); continue; }
       const f = ls(pend).find(x => x.endsWith('.md') && !x.startsWith('_') && taskId(x) === id);
-      if (!f) { omitidas.push({ id, motivo: 'no está en la cola' }); continue; }
+      if (!f) {
+        // Aún no se ha enviado: la «espera» es una marca (stub) en tasks/waiting/; «Enviar a Desarrollo» la deja sin marcar y, al enviarla, se borra
+        const marca = ls(espDir).find(x => x.endsWith('.md') && taskId(x) === id);
+        if (!poner) { if (!marca) { omitidas.push({ id, motivo: 'no estaba en espera' }); continue; } fs.unlinkSync(path.join(espDir, marca)); hechas.push({ id }); continue; }
+        if (marca) { omitidas.push({ id, motivo: 'ya estaba en espera' }); continue; }
+        const t = parseTec(path.join(home, 'vault')).find(x => x.id === id);
+        const otra = ['done', 'blocked', 'discarded'].some(k => ls(path.join(tasksDir, k)).some(x => taskId(x) === id));
+        if (!t || otra) { omitidas.push({ id, motivo: t ? 'ya está hecha, bloqueada o descartada' : 'no está en la cola ni en el TEC' }); continue; }
+        fs.mkdirSync(espDir, { recursive: true });
+        writeNew(espDir, `${t.id}-${slug(t.titulo)}`, '.md', `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nestado: en espera\nstub: true\nen_espera: true\nen_espera_motivo: ${yamlStr(why)}\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\nTarea del TEC en espera: no se ofrece marcada en «Enviar a Desarrollo». Para quitarle la espera, reanúdala desde el panel (o borra este fichero).\n`);
+        hechas.push({ id }); continue;
+      }
       const fich = path.join(pend, f);
       let txt = readAll(fich).replace(/\r\n/g, '\n');
       const ya = /^en_espera:\s*(true|si|sí)\b/mi.test(txt);

@@ -13,6 +13,7 @@ for ($i = 0; $i -lt $Max; $i++) {
             Write-Host 'Cola vacía.'
             if ($t.waiting) { Write-Host "Esperando que se apruebe su spec en Diseño: $($t.waiting -join ', ')" }
             if ($t.sinProyecto) { Write-Host "Bóveda compartida: estas tareas no dicen de qué proyecto son y no se ejecutan; añade «proyecto: <nombre>»: $($t.sinProyecto -join ', ')" }
+            if ($t.manuales) { Write-Host "Tareas manuales o de otro entorno (Mac…), las hace una persona y la factory no las toca: $($t.manuales -join ', ')" }
             if ($t.enEspera) { Write-Host "En espera (no se ejecutan hasta que se reanuden): $($t.enEspera -join ', ')" }
             if ($t.ajenas) { Write-Host "$($t.ajenas) tarea(s) de otros proyectos que comparten la bóveda (no se tocan)." }
             break

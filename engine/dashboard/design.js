@@ -85,8 +85,8 @@ const FORMS = {
     // Orden de ejecución sugerido (el servidor ya los trae por fase y dependencias): se agrupan por fase, cada una con su casilla
     const grupos = [];
     for (const h of ctx.d.handoff) { const k = h.fase || 'Sin fase'; let g = grupos.find(x => x.fase === k); if (!g) grupos.push(g = { fase: k, items: [] }); g.items.push(h); }
-    const fila = h => `<div class="hrow"><label class="chk"><input type="checkbox" name="ids" value="${E(h.id)}" ${h.specAprobada === false ? '' : 'checked'}>
-      <span class="hmain"><span class="hprio" title="Orden de ejecución sugerido">#${h.prioridad}</span> <b>${E(h.id)}</b> · ${E(h.titulo)}<span class="sub">${h.spec ? `${E(h.spec)} ${h.specAprobada ? '✔ aprobada' : '⏳ sin aprobar (esperará)'}` : 'sin spec: la factory la escribirá'}${h.dependeDe.length ? ` · depende de ${E(h.dependeDe.join(', '))}` : ''}</span></span></label>
+    const fila = h => `<div class="hrow"><label class="chk"><input type="checkbox" name="ids" value="${E(h.id)}"${h.enEspera || h.manual ? ' data-espera="1"' : ''} ${h.specAprobada === false || h.enEspera || h.manual ? '' : 'checked'}>
+      <span class="hmain"><span class="hprio" title="Orden de ejecución sugerido">#${h.prioridad}</span> <b>${E(h.id)}</b> · ${E(h.titulo)}${h.manual ? ` <span class="chip warn" title="El TEC la marca para ${E(h.entorno)}: la hace una persona y la factory no la ejecutará">${E(h.entorno)} manual</span>` : ''}${h.enEspera ? ' <span class="chip warn" title="Marcada en espera: no se marca sola; márcala tú para enviarla y se reanuda">en espera</span>' : ''}<span class="sub">${h.enEspera && h.motivoEspera ? `${E(h.motivoEspera)} · ` : ''}${h.spec ? `${E(h.spec)} ${h.specAprobada ? '✔ aprobada' : '⏳ sin aprobar (esperará)'}` : 'sin spec: la factory la escribirá'}${h.dependeDe.length ? ` · depende de ${E(h.dependeDe.join(', '))}` : ''}</span></span></label>
       <label class="chk small"><input type="checkbox" name="altos" value="${E(h.id)}"> riesgo alto</label></div>`;
     return { titulo: 'Enviar a Desarrollo', ayuda: 'Crea en la cola las tareas del TEC que aún no están, en el orden sugerido (por fase y dependencias). Las que citan una spec sin aprobar esperarán; vienen sin marcar.',
       html: `<div class="hbar"><label class="chk"><input type="checkbox" id="h-all"> <b>Seleccionar todas</b></label><span class="hcount muted small" id="h-count"></span>
@@ -95,17 +95,18 @@ const FORMS = {
         <div class="hand">${grupos.map(g => `<div class="hgrp"><label class="chk hgh"><input type="checkbox" data-hfase> <b>${E(g.fase)}</b> <span class="muted small">· ${g.items.length} tarea(s)</span></label>${g.items.map(fila).join('')}</div>`).join('')}</div>`,
       init(form) {
         const ids = () => [...form.querySelectorAll('input[name="ids"]')];
+        const sinEspera = () => ids().filter(i => !i.dataset.espera);                 // «seleccionar todas» y las casillas de fase no marcan las que están en espera
         const sync = () => {
-          const t = ids(), n = t.filter(i => i.checked).length;
+          const t = sinEspera(), n = t.filter(i => i.checked).length, nTodas = ids().filter(i => i.checked).length;
           const all = form.querySelector('#h-all'); all.checked = n === t.length && t.length > 0; all.indeterminate = n > 0 && n < t.length;
           form.querySelectorAll('.hgrp').forEach(g => { const xs = [...g.querySelectorAll('input[name="ids"]')], c = xs.filter(i => i.checked).length, f = g.querySelector('[data-hfase]'); f.checked = c === xs.length; f.indeterminate = c > 0 && c < xs.length; });
-          form.querySelector('#h-count').textContent = `${n} de ${t.length} seleccionadas`;
-          form.querySelector('#dlg-ok').disabled = n === 0; form.querySelector('#h-desc').disabled = n === 0;
+          form.querySelector('#h-count').textContent = `${nTodas} de ${ids().length} seleccionadas`;
+          form.querySelector('#dlg-ok').disabled = nTodas === 0; form.querySelector('#h-desc').disabled = nTodas === 0;
         };
         form.addEventListener('change', e => {
-          if (e.target.id === 'h-all') ids().forEach(i => { i.checked = e.target.checked; });
-          else if (e.target.dataset.hfase !== undefined) e.target.closest('.hgrp').querySelectorAll('input[name="ids"]').forEach(i => { i.checked = e.target.checked; });
-          else if (e.target.id === 'h-ok') { const ok = new Set(ctx.d.handoff.filter(h => h.specAprobada !== false).map(h => h.id)); ids().forEach(i => { i.checked = e.target.checked ? ok.has(i.value) : false; }); }
+          if (e.target.id === 'h-all') sinEspera().forEach(i => { i.checked = e.target.checked; });
+          else if (e.target.dataset.hfase !== undefined) e.target.closest('.hgrp').querySelectorAll('input[name="ids"]').forEach(i => { if (!i.dataset.espera) i.checked = e.target.checked; });
+          else if (e.target.id === 'h-ok') { const ok = new Set(ctx.d.handoff.filter(h => h.specAprobada !== false && !h.enEspera && !h.manual).map(h => h.id)); ids().forEach(i => { i.checked = e.target.checked ? ok.has(i.value) : false; }); }
           sync();
         });
         form.querySelector('#h-desc').addEventListener('click', async () => {

@@ -286,7 +286,7 @@ export function traceability(home, status = null) {
   const descartadas = new Set([...cola].filter(([, c]) => c.estado === 'discarded').map(([id]) => id));
   const tec = parseTec(vault).filter(t => !descartadas.has(t.id));
   const tareas = tec.map(t => ({
-    id: t.id, titulo: t.titulo, fase: normPhase(t.fase), faseNombre: t.fase, origen: 'TEC',
+    id: t.id, titulo: t.titulo, fase: normPhase(t.fase), faseNombre: t.fase, origen: 'TEC', entorno: t.entorno,
     refs: [...t.rf.matchAll(/(SPEC-\d+)(?:\/(FR-\d+))?/g)].map(m => ({ spec: m[1], fr: m[2] || null })), rf: t.rf.match(/RF-\d+/g) || [],
     cola: cola.get(t.id)?.estado || 'sin enviar',
   }));
@@ -448,6 +448,8 @@ export function liveSummary(home) {
 
 // ---------- objetos del panel (Specs y Tareas) ----------
 // Une la trazabilidad, la cola, el estado del motor y el consumo en dos listas planas que el panel pinta como tablas.
+// El TEC marca en «Entorno» dónde se hace cada tarea (🪟 Windows, 🍎 Mac…): lo que no es Windows no lo ejecuta un agente
+export const esManual = e => /🍎|\bmac\b|\bios\b|manual/i.test(String(e || ''));
 export const PATH_TAREA = ['En cola', 'Spec', 'Build', 'Review', 'Tests', 'Cierre', 'Hecha'];
 export const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
 const ETAPA_MOTOR = { spec: 'Spec', build: 'Build', review: 'Review', gate: 'Tests', finish: 'Cierre', block: 'Bloqueada' };
@@ -465,6 +467,11 @@ export function objetos(home, traza, consumo, state) {
     }
     cola.set(id, { k, espera: /^en_espera:\s*(true|si|sí)\b/mi.test(txt), motivoEspera: ((txt.match(/^en_espera_motivo:\s*"?(.*?)"?\s*$/m) || [])[1] || '').trim(), riesgo: /^riesgo:\s*alto/m.test(txt) ? 'alto' : 'bajo', proyecto: (txt.match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '', archivo: f });
   }
+  const esperando = new Map();
+  for (const f of ls(path.join(tasksDir, 'waiting')).filter(x => x.endsWith('.md'))) {
+    const id = (f.match(/^(T-\d+)/) || [])[1];
+    if (id) esperando.set(id, ((readAll(path.join(tasksDir, 'waiting', f)).match(/^en_espera_motivo:\s*"?(.*?)"?\s*$/m) || [])[1] || '').trim());
+  }
   const coste = new Map((consumo?.porTarea || []).map(t => [t.task, t]));
   const nombreFase = new Map((traza?.fases || []).map(f => [f.codigo, f.nombre]));
   const specById = new Map((traza?.specs || []).map(s => [s.id, s]));
@@ -476,6 +483,7 @@ export function objetos(home, traza, consumo, state) {
     else if (t.cola === 'blocked') etapa = 'Bloqueada';
     else if (activa) etapa = ETAPA_MOTOR[state.nextStage] || 'Build';
     else if (t.cola === 'pending') etapa = c?.espera ? 'En espera' : 'En cola';
+    else if (esperando.has(t.id)) etapa = 'En espera';                  // del TEC y aún sin enviar, pero marcada para no ofrecerla de momento
     const specAprobada = spec ? !!specById.get(spec)?.aprobada : null;
     const u = coste.get(t.id);
     return {
@@ -483,7 +491,7 @@ export function objetos(home, traza, consumo, state) {
       spec, specs: [...new Set(t.refs.map(r => r.spec))], rf: t.rf, cola: t.cola, etapa, hecha: !!t.hecha,
       pausada: activa && ['pausada', 'interrumpida'].includes(state.status), vuelta: activa ? state.round ?? null : null,
       espera: etapa === 'En cola' && spec && specAprobada === false ? `Espera a que se apruebe ${spec}` : '',
-      enEspera: etapa === 'En espera', motivoEspera: c?.motivoEspera || '',
+      entorno: t.entorno || '', manual: esManual(t.entorno), enEspera: etapa === 'En espera', motivoEspera: c?.motivoEspera || esperando.get(t.id) || '', sinEnviar: t.cola === 'sin enviar',
       riesgo: c?.riesgo || null, proyecto: c?.proyecto || '', costeUSD: u ? u.costUSD : 0, llamadas: u ? u.llamadas : 0, reintentos: u ? u.reintentos : 0,
     };
   });

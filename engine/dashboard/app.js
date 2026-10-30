@@ -284,7 +284,7 @@ async function devolverTodas() {
 }
 // «Poner en espera todas» / «Reanudar todas»: la tarea sigue en la cola pero la factory no la coge mientras esté en espera
 async function masiva(accion) {
-  const etapa = accion === 'pausar' ? 'En cola' : 'En espera';
+  const etapa = accion === 'pausar' ? (OBJ.filtro.tareas === 'Sin enviar' ? 'Sin enviar' : 'En cola') : 'En espera';
   const ids = (objetosData[sel]?.tareas || []).filter(t => t.etapa === etapa && !t.vuelta).map(t => t.id);
   if (!ids.length) return;
   const motivo = accion === 'pausar' ? (prompt(`Poner ${ids.length} tarea(s) en espera. Motivo (opcional):`, '') ?? null) : '';
