@@ -1,5 +1,5 @@
 // Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
-import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme } from './ui.js';
+import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme, toast } from './ui.js';
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
 import { getAssembly, hideTip } from './assembly.js';
 import { designHTML, designStates, designDetails, designNextIndex, bindDesign } from './design.js';
@@ -7,12 +7,14 @@ import { openGuide, openDocs, openWiki } from './guide.js';
 import { openNuevo } from './nuevo.js';
 import { startLive, liveHTML, liveState } from './live.js';
 import { consolaHTML, bindConsola } from './consola.js';
+import { objetosHTML, bindObjetos } from './objetos.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
 
-let names = [], data = {}, designData = {}, estadoData = {}, timer = null;
+let names = [], data = {}, designData = {}, estadoData = {}, objetosData = {}, timer = null;
 const [h0, h1] = location.hash.slice(1).split('/');
 let sel = decodeURIComponent(h0 || '') || store.get('proj') || '';
-const TABS = ['diseno', 'desarrollo', 'estado'];
+const TABS = ['specs', 'tareas', 'diseno', 'desarrollo', 'estado'];
+const NAV = [['Objetos', [['specs', '❖', 'Specs'], ['tareas', '☑', 'Tareas']]], ['Vistas actuales', [['diseno', '✎', 'Diseño'], ['desarrollo', '⚙', 'Desarrollo'], ['estado', '◉', 'Estado']]]];
 let tab = TABS.includes(h1) ? h1 : TABS.includes(store.get('tab')) ? store.get('tab') : 'desarrollo';
 
 const IDX = { spec: 0, build: 1, review: 2, gate: 3, finish: 4 };
@@ -116,22 +118,23 @@ function renderInner() {
     return `<option value="${E(n)}"${n === sel ? ' selected' : ''}>${E(n)}${s?.paused ? ' · pausada' : s?.run ? ' · en curso' : ''}</option>`;
   }).join('') || '<option>Sin proyectos</option>';
   select.disabled = !names.length;
+  renderNav();
   $('hint').style.display = names.length ? 'none' : '';
   const d = data[sel], det = $('detail');
   det.classList.toggle('on', names.length > 0);
   if (!names.length) { det.innerHTML = ''; return; }
   if (!d || d.error) { det.innerHTML = skeleton(3); return; }
   const s = summary(d);
-  const tabs = `<div class="tabs" role="tablist" aria-label="Fase del proyecto">
-    <button class="tab" role="tab" data-tab="diseno" aria-selected="${tab === 'diseno'}" type="button">Diseño</button>
-    <button class="tab" role="tab" data-tab="desarrollo" aria-selected="${tab === 'desarrollo'}" type="button">Desarrollo</button>
-    <button class="tab" role="tab" data-tab="estado" aria-selected="${tab === 'estado'}" type="button">Estado</button></div>`;
-  const body = tab === 'diseno'
+  const titulo = { specs: 'Specs', tareas: 'Tareas', diseno: 'Diseño', desarrollo: 'Desarrollo', estado: 'Estado' }[tab];
+  const tabs = `<div class="h1s">${titulo}<span class="muted small"> · ${E(sel)}</span></div>`;
+  const body = tab === 'specs' || tab === 'tareas'
+    ? `${tab === 'tareas' ? '<div id="asm-slot"></div>' : ''}<div class="oview">${objetosData[sel] ? objetosHTML(tab, objetosData[sel]) : skeleton(3)}</div>${consolaHTML()}`
+    : tab === 'diseno'
     ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : skeleton(3)}</div>${consolaHTML()}`
     : tab === 'estado'
       ? (estadoData[sel] ? estadoHTML(estadoData[sel]) + consolaHTML() : skeleton(3))
       : devHTML(d, s);
-  const strip = estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
+  const strip = tab === 'specs' || tab === 'tareas' ? '' : estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
   const docBtn = (k, label) => `<button class="btn sec sm" type="button" data-doc="${k}">${label}</button>`;
   const obs = d.vault ? `<a class="btn sec sm" href="obsidian://open?path=${encodeURIComponent(d.vault)}" title="Abrir la bóveda de conocimiento en Obsidian">Obsidian</a>` : '';
   const wikiBtn = `<button class="btn sec sm" type="button" data-wiki="indice" title="Leer el wiki de la bóveda de conocimiento">Wiki</button>`;
@@ -139,7 +142,13 @@ function renderInner() {
   det.innerHTML = `<div class="toolbar">${tabs}<div class="tools">${tools}</div></div>${strip}${body}`;
   const slot = $('asm-slot');
   if (!slot) return;
-  if (tab === 'diseno') {
+  if (tab === 'tareas' || tab === 'specs') {
+    if (tab === 'specs') { slot?.remove(); return; }
+    const a = getAssembly(`${sel}:desarrollo`, DEV_STAGES);
+    const { st, det: dt, pkg } = devStates(d);
+    a.update(st, dt, { pkg });
+    slot.replaceWith(a.el);
+  } else if (tab === 'diseno') {
     const dd = designData[sel];
     const a = getAssembly(`${sel}:diseno`, DESIGN_STAGES);
     if (dd) a.update(designStates(dd), designDetails(dd), { next: designNextIndex(dd), pkg: designNextIndex(dd) });
@@ -164,6 +173,10 @@ async function loadEstado() {
   if (!sel) return;
   try { estadoData[sel] = await getJson(`/api/estado?project=${encodeURIComponent(sel)}`); } catch { delete estadoData[sel]; }
 }
+async function loadObjetos() {
+  if (!sel) return;
+  try { objetosData[sel] = await getJson(`/api/objetos?project=${encodeURIComponent(sel)}`); } catch { delete objetosData[sel]; }
+}
 async function loadDesign() {
   if (!sel) return;
   try { designData[sel] = await getJson(`/api/design?project=${encodeURIComponent(sel)}`); } catch { delete designData[sel]; }
@@ -179,6 +192,7 @@ async function load() {
     $('stamp').textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES');
     $('live').classList.remove('off');
     render();
+    if (sel && (tab === 'specs' || tab === 'tareas')) { await loadObjetos(); render(); }
     if (sel) { await loadEstado(); render(); }
     if (sel && tab === 'diseno') { await loadDesign(); render(); }
   } catch (err) {
@@ -196,6 +210,7 @@ function setHash() { history.replaceState(null, '', sel ? `#${encodeURIComponent
 $('proj').addEventListener('change', e => {
   sel = e.target.value; store.set('proj', sel); setHash(); hideTip(); render();
   loadEstado().then(render);
+  if (tab === 'specs' || tab === 'tareas') loadObjetos().then(render);
   if (tab === 'diseno') loadDesign().then(render);
 });
 $('detail').addEventListener('click', e => {
@@ -209,6 +224,24 @@ $('detail').addEventListener('click', e => {
   if (tab === 'diseno') loadDesign().then(render);
   if (tab === 'estado') loadEstado().then(render);
 });
+// Barra lateral: secciones, contadores y ocultar/mostrar
+function renderNav() {
+  const o = objetosData[sel], n = { specs: o?.specs.length, tareas: o?.tareas.length };
+  $('nav').innerHTML = NAV.map(([grupo, items]) => `<div class="ng">${grupo}</div>${items.map(([k, ic, l]) => `<a href="#${E(sel)}/${k}" data-tab="${k}" title="${l}"${tab === k ? ' aria-current="page"' : ''}><span class="ic" aria-hidden="true">${ic}</span><span class="lb">${l}</span>${n[k] != null ? `<span class="nn">${n[k]}</span>` : ''}</a>`).join('')}`).join('');
+}
+function irA(k) {
+  if (!TABS.includes(k) || k === tab) return;
+  tab = k; store.set('tab', tab); setHash(); hideTip(); render();
+  if (tab === 'diseno') loadDesign().then(render);
+  if (tab === 'estado') loadEstado().then(render);
+  if (tab === 'specs' || tab === 'tareas') loadObjetos().then(render);
+}
+$('nav').addEventListener('click', e => { const a = e.target.closest('[data-tab]'); if (a) { e.preventDefault(); irA(a.dataset.tab); } });
+function toggleSide(force) { const c = force ?? !$('app').classList.contains('collapsed'); $('app').classList.toggle('collapsed', c); store.set('side', c ? '1' : '0'); $('collapse').setAttribute('aria-label', c ? 'Mostrar barra lateral' : 'Ocultar barra lateral'); }
+$('collapse').addEventListener('click', () => toggleSide());
+document.addEventListener('keydown', e => { if (e.key === '[' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) toggleSide(); });
+if (store.get('side') === '1') toggleSide(true);
+bindObjetos($('detail'), () => tab, () => render(), (k, id) => toast(`Ficha de ${id}: llega en la etapa 2 del rediseño`));
 bindConsola($('detail'), () => sel, () => render(), () => load());
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
 $('refresh').addEventListener('click', load);

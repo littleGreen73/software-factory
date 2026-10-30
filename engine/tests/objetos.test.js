@@ -1,0 +1,113 @@
+// Pruebas de los objetos del panel (Specs y Tareas unidas con su estado, riesgo y coste). Sin dependencias.
+// Uso: node --test engine/tests/objetos.test.js
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { createServer } from '../dashboard/server.js';
+
+let tmp, home, app, port;
+const V = (...p) => path.join(home, 'vault', ...p);
+const w = (p, txt) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, txt, 'utf8'); };
+const spec = (n, titulo, { estado = 'Aprobada (01/01/2026)', rf = 'RF-01', fase = 'F0 · Base', frs = ['FR-001'] } = {}) =>
+  `# SPEC-${n} · ${titulo}\n\n**Estado**: ${estado}\n**Fase**: ${fase}\n**Requisito**: ${rf}\n\n${frs.map(f => `- **${f}**: algo`).join('\n')}\n`;
+const TEC = `# TEC-01
+
+### F0 · Base (6 h)
+
+| ID | Tarea | Labels | h | Depende | RF | Entorno | Hecho cuando… |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: | :--- |
+| T-001 | Alta | backend | 3 | — | SPEC-001/FR-001 | W | ok |
+| T-002 | Alta bis | backend | 3 | T-001 | SPEC-001/FR-001 | W | ok |
+| T-003 | Cierre | backend | 1 | — | SPEC-001/FR-001 | W | ok |
+| T-004 | Bloqueada | backend | 1 | — | SPEC-001/FR-001 | W | ok |
+
+### F1 · MVP (10 h)
+
+| ID | Tarea | Labels | h | Depende | RF | Entorno | Hecho cuando… |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: | :--- |
+| T-101 | Notas | backend | 4 | — | SPEC-002/FR-001 | W | ok |
+| T-102 | Sin enviar | backend | 4 | — | SPEC-002/FR-001 | W | ok |
+`;
+
+function get(url) {
+  return new Promise((resolve, reject) => http.get({ host: '127.0.0.1', port, path: url }, res => {
+    const c = []; res.on('data', d => c.push(d)); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(c).toString('utf8')) }));
+  }).on('error', reject));
+}
+
+before(async () => {
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-obj-'));
+  home = path.join(tmp, 'p');
+  fs.mkdirSync(path.join(home, '.factory'), { recursive: true });
+  w(path.join(home, 'factory.psd1'), "@{\n    ProjectName = 'p'\n    SharedVault = $false\n}\n");
+  w(V('02_Requisitos_y_Consultoria', 'REQ-01-x-Requisitos.md'), '### RF-01 · Cosa\n');
+  const sp = V('02_Requisitos_y_Consultoria', 'specs');
+  w(path.join(sp, 'SPEC-001-uno.md'), spec('001', 'Primera'));
+  w(path.join(sp, 'SPEC-002-dos.md'), spec('002', 'Segunda', { estado: 'Borrador', fase: 'F1 · MVP' }));
+  w(V('03_Arquitectura_y_Codigo', 'TEC-01-x-Planificacion.md'), TEC);
+  const t = V('03_Arquitectura_y_Codigo', 'tasks');
+  w(path.join(t, 'done', 'T-001-alta.md'), '---\nid: T-001\nriesgo: bajo\n---\nx');
+  w(path.join(t, 'pending', 'T-002-alta-bis.md'), '---\nid: T-002\nriesgo: alto\n---\nx');
+  w(path.join(t, 'pending', 'T-003-cierre.md'), '---\nid: T-003\n---\nx');
+  w(path.join(t, 'blocked', 'T-004-bloq.md'), '---\nid: T-004\n---\nx');
+  w(path.join(t, 'pending', 'T-101-notas.md'), '---\nid: T-101\n---\nx');
+  w(path.join(home, '.factory', 'state.json'), JSON.stringify({ id: 'T-003', status: 'en curso', nextStage: 'review', round: 2 }));
+  w(path.join(home, '.factory', 'usage.jsonl'), [{ task: 'T-001', agent: 'builder', model: 'm', measured: true, input: 1, output: 1, cacheRead: 0, cacheWrite: 0, costUSD: 0.5, retry: false, wallMs: 1000 }, { task: 'T-001', agent: 'reviewer', model: 'm', measured: true, input: 1, output: 1, cacheRead: 0, cacheWrite: 0, costUSD: 0.25, retry: false, wallMs: 1000 }].map(o => JSON.stringify(o)).join('\n') + '\n');
+  const registryFile = path.join(tmp, 'projects.json');
+  fs.writeFileSync(registryFile, JSON.stringify({ p: home }));
+  app = createServer({ registryFile, token: 't' });
+  port = await app.listen(0);
+});
+after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+
+test('tareas: etapa según la cola y el motor (hecha, bloqueada, en curso, en cola, sin enviar)', async () => {
+  const r = (await get('/api/objetos?project=p')).json;
+  const e = id => r.tareas.find(t => t.id === id);
+  assert.equal(e('T-001').etapa, 'Hecha');
+  assert.equal(e('T-002').etapa, 'En cola');
+  assert.equal(e('T-003').etapa, 'Review'); assert.equal(e('T-003').vuelta, 2); assert.equal(e('T-003').pausada, false);
+  assert.equal(e('T-004').etapa, 'Bloqueada');
+  assert.equal(e('T-101').etapa, 'En cola');
+  assert.equal(e('T-102').etapa, 'Sin enviar');
+});
+
+test('tareas: riesgo de la cola, coste del consumo y espera por spec sin aprobar', async () => {
+  const r = (await get('/api/objetos?project=p')).json;
+  const e = id => r.tareas.find(t => t.id === id);
+  assert.equal(e('T-002').riesgo, 'alto'); assert.equal(e('T-001').riesgo, 'bajo'); assert.equal(e('T-102').riesgo, null);
+  assert.equal(e('T-001').costeUSD, 0.75); assert.equal(e('T-001').llamadas, 2);
+  assert.match(e('T-101').espera, /SPEC-002/);
+  assert.equal(e('T-002').espera, '');
+});
+
+test('specs: etapa del proceso, tareas hechas y coste acumulado', async () => {
+  const r = (await get('/api/objetos?project=p')).json;
+  const s = id => r.specs.find(x => x.id === id);
+  assert.equal(s('SPEC-001').etapa, 'En desarrollo');                       // T-001 hecha y T-003 en revisión
+  assert.deepEqual([s('SPEC-001').tareas.total, s('SPEC-001').tareas.hechas], [4, 1]);
+  assert.equal(s('SPEC-001').costeUSD, 0.75);
+  assert.equal(s('SPEC-002').etapa, 'Borrador'); assert.equal(s('SPEC-002').aprobada, false);
+  assert.deepEqual(r.fases.map(f => f.codigo), ['F0', 'F1']);
+});
+
+test('tarea pausada: se marca y conserva su etapa', async () => {
+  fs.writeFileSync(path.join(home, '.factory', 'state.json'), JSON.stringify({ id: 'T-003', status: 'pausada', pauseReason: 'cuota', nextStage: 'build', round: 1 }));
+  await new Promise(r => setTimeout(r, 2200));                               // la caché del servidor dura 2 s
+  const t = (await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-003');
+  assert.equal(t.etapa, 'Build'); assert.equal(t.pausada, true);
+});
+
+test('proyecto desconocido: 404', async () => {
+  assert.equal((await get('/api/objetos?project=nada')).status, 404);
+});
+
+test('bóveda compartida: solo las tareas de este proyecto (y las que no dicen de quién son)', async () => {
+  fs.writeFileSync(path.join(home, 'factory.psd1'), "@{\n    ProjectName = 'p'\n    SharedVault = $true\n}\n");
+  w(V('03_Arquitectura_y_Codigo', 'tasks', 'pending', 'T-101-notas.md'), '---\nid: T-101\nproyecto: otro\n---\nx');
+  const r = (await get('/api/objetos?project=p')).json;
+  assert.equal(r.compartida, true);
+  assert.ok(!r.tareas.some(t => t.id === 'T-101' && t.etapa === 'En cola'), 'la tarea del otro proyecto no aparece como suya');
+});

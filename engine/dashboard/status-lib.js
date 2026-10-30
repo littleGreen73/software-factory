@@ -423,3 +423,59 @@ export function liveSummary(home) {
     cuota: q ? { limite: q.limit, estado: q.status, uso: q.utilization, reinicio: q.resetsAt } : null,
   };
 }
+
+// ---------- objetos del panel (Specs y Tareas) ----------
+// Une la trazabilidad, la cola, el estado del motor y el consumo en dos listas planas que el panel pinta como tablas.
+export const PATH_TAREA = ['En cola', 'Spec', 'Build', 'Review', 'Tests', 'Cierre', 'Hecha'];
+export const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
+const ETAPA_MOTOR = { spec: 'Spec', build: 'Build', review: 'Review', gate: 'Tests', finish: 'Cierre', block: 'Bloqueada' };
+
+export function objetos(home, traza, consumo, state) {
+  const tasksDir = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks');
+  const cola = new Map();
+  for (const k of ['pending', 'done', 'blocked']) for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
+    const id = (f.match(/^(T-\d+)/) || [])[1]; if (!id) continue;
+    const txt = readAll(path.join(tasksDir, k, f));
+    cola.set(id, { k, riesgo: /^riesgo:\s*alto/m.test(txt) ? 'alto' : 'bajo', proyecto: (txt.match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '', archivo: f });
+  }
+  const coste = new Map((consumo?.porTarea || []).map(t => [t.task, t]));
+  const nombreFase = new Map((traza?.fases || []).map(f => [f.codigo, f.nombre]));
+  const specById = new Map((traza?.specs || []).map(s => [s.id, s]));
+
+  const tareas = (traza?.tareas || []).map(t => {
+    const c = cola.get(t.id), activa = state?.id === t.id, spec = t.refs[0]?.spec || null;
+    let etapa = 'Sin enviar';
+    if (t.hecha) etapa = 'Hecha';
+    else if (t.cola === 'blocked') etapa = 'Bloqueada';
+    else if (activa) etapa = ETAPA_MOTOR[state.nextStage] || 'Build';
+    else if (t.cola === 'pending') etapa = 'En cola';
+    const specAprobada = spec ? !!specById.get(spec)?.aprobada : null;
+    const u = coste.get(t.id);
+    return {
+      id: t.id, titulo: t.titulo, fase: t.fase, faseNombre: nombreFase.get(t.fase) || t.faseNombre || '', origen: t.origen,
+      spec, specs: [...new Set(t.refs.map(r => r.spec))], rf: t.rf, cola: t.cola, etapa, hecha: !!t.hecha,
+      pausada: activa && ['pausada', 'interrumpida'].includes(state.status), vuelta: activa ? state.round ?? null : null,
+      espera: etapa === 'En cola' && spec && specAprobada === false ? `Espera a que se apruebe ${spec}` : '',
+      riesgo: c?.riesgo || null, proyecto: c?.proyecto || '', costeUSD: u ? u.costUSD : 0, llamadas: u ? u.llamadas : 0, reintentos: u ? u.reintentos : 0,
+    };
+  });
+
+  const porSpec = new Map();
+  for (const t of tareas) for (const s of t.specs) { if (!porSpec.has(s)) porSpec.set(s, []); porSpec.get(s).push(t); }
+  const specs = (traza?.specs || []).map(s => {
+    const ts = porSpec.get(s.id) || [];
+    let etapa = s.estado === 'Borrador' ? 'Borrador' : 'Aprobada';
+    if (s.estado === 'Implementada' || (ts.length && ts.every(t => t.hecha))) etapa = 'Implementada';
+    else if (s.aprobada && ts.some(t => ['Spec', 'Build', 'Review', 'Tests', 'Cierre', 'Hecha'].includes(t.etapa))) etapa = 'En desarrollo';
+    else if (s.aprobada && ts.length) etapa = 'En cola';
+    if (!s.aprobada) etapa = 'Borrador';
+    return {
+      id: s.id, titulo: s.titulo, estado: s.estado, etapa, aprobada: s.aprobada, autogenerada: s.factory, fase: s.fase, faseNombre: nombreFase.get(s.fase) || s.faseRaw || '',
+      rf: s.rf, frs: s.frs.length, frSinTarea: s.frSinTarea.length,
+      tareas: { total: ts.length, hechas: ts.filter(t => t.hecha).length, ids: ts.map(t => t.id) },
+      costeUSD: Math.round(ts.reduce((a, t) => a + t.costeUSD, 0) * 10000) / 10000,
+    };
+  });
+  const fases = (traza?.fases || []).map(f => ({ codigo: f.codigo, nombre: f.nombre }));
+  return { specs, tareas, fases, pathTarea: PATH_TAREA, pathSpec: PATH_SPEC, compartida: false };
+}

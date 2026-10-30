@@ -1,0 +1,92 @@
+// Vistas por OBJETO (Specs y Tareas): tablas con filtros, búsqueda y agrupación por fase. Cada fila lleva su estado en el proceso (vía de chevrones).
+import { E, chip } from './ui.js';
+
+export const OBJ = { filtro: { specs: 'todas', tareas: 'todas' }, agrupar: false, q: '' };
+const EN_CURSO = ['Spec', 'Build', 'Review', 'Tests', 'Cierre'];
+const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad' };
+const chipEtapa = (t) => chip(t.pausada ? `${t.etapa} · pausada` : t.etapa, t.pausada ? 'warn' : CLS[t.etapa] || '');
+const coste = c => (c ? `$${c.toFixed(2)}` : '—');
+const prog = (a, b) => `<div class="prog"><i><b style="width:${b ? Math.round(100 * a / b) : 0}%"></b></i><span class="small">${a}/${b}</span></div>`;
+const riesgo = r => (r === 'alto' ? chip('riesgo alto', 'warn') : r ? chip('bajo') : '<span class="muted small">—</span>');
+
+// Vía de la tarea: En cola ▸ Spec ▸ Build ▸ Review ▸ Tests ▸ Cierre ▸ Hecha (un chevrón por etapa)
+export function idxTarea(t, path) {
+  if (t.etapa === 'Hecha') return path.length - 1;
+  if (t.etapa === 'Bloqueada') return Math.max(2, path.indexOf('Review'));
+  const i = path.indexOf(t.etapa);
+  return i < 0 ? -1 : i;
+}
+export function miniVia(t, path) {
+  const i = idxTarea(t, path), mal = t.etapa === 'Bloqueada', hecha = t.etapa === 'Hecha';
+  return `<span class="mr" title="${E(t.etapa)}">${path.map((_, k) => `<i class="${i < 0 ? '' : mal && k === i ? 'b' : k < i || hecha ? 'd' : k === i ? 'c' : ''}"></i>`).join('')}</span>`;
+}
+
+const grupos = (items, fases) => {
+  const orden = fases.map(f => f.codigo);
+  const m = new Map();
+  for (const it of items) { const k = it.fase || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(it); }
+  const nombre = k => (k ? (fases.find(f => f.codigo === k)?.nombre || k) : 'Sin fase asignada');
+  return [...m.entries()].sort((a, b) => (a[0] ? orden.indexOf(a[0]) : 99) - (b[0] ? orden.indexOf(b[0]) : 99)).map(([k, v]) => ({ nombre: nombre(k), items: v }));
+};
+
+function filtros(kind, items) {
+  const opts = kind === 'specs'
+    ? [['todas', 'Todas', () => true], ['Borrador', 'Borrador', s => s.etapa === 'Borrador'], ['Aprobada', 'Aprobada', s => s.etapa === 'Aprobada'], ['En cola', 'En cola', s => s.etapa === 'En cola'], ['En desarrollo', 'En desarrollo', s => s.etapa === 'En desarrollo'], ['Implementada', 'Implementada', s => s.etapa === 'Implementada']]
+    : [['todas', 'Todas', () => true], ['Sin enviar', 'Sin enviar', t => t.etapa === 'Sin enviar'], ['En cola', 'En cola', t => t.etapa === 'En cola'], ['En curso', 'En curso', t => EN_CURSO.includes(t.etapa)], ['Bloqueada', 'Bloqueada', t => t.etapa === 'Bloqueada'], ['Hecha', 'Hecha', t => t.etapa === 'Hecha']];
+  return opts.map(([k, l, fn]) => ({ k, l, fn, n: items.filter(fn).length }));
+}
+
+function filaSpec(s) {
+  return `<tr data-obj="spec:${E(s.id)}" tabindex="0"><td><span class="id">${E(s.id)}</span></td><td class="t" title="${E(s.titulo)}">${E(s.titulo)}${s.autogenerada ? ` ${chip('de la factory')}` : ''}</td><td>${E(s.fase || '—')}</td><td>${E(s.rf.join(', ') || '—')}</td><td>${chip(s.etapa, CLS[s.etapa] || '')}</td><td>${s.tareas.total ? prog(s.tareas.hechas, s.tareas.total) : '<span class="muted small">sin tareas</span>'}</td><td>${coste(s.costeUSD)}</td></tr>`;
+}
+function filaTarea(t, path) {
+  return `<tr data-obj="task:${E(t.id)}" tabindex="0"><td><span class="id">${E(t.id)}</span></td><td class="t" title="${E(t.titulo)}">${E(t.titulo)}</td><td>${t.spec ? `<button class="link" type="button" data-obj="spec:${E(t.spec)}">${E(t.spec)}</button>` : '<span class="muted small">—</span>'}</td><td>${E(t.fase || '—')}</td><td><div class="proc">${miniVia(t, path)} ${chipEtapa(t)}${t.vuelta ? ` <span class="muted small">vuelta ${t.vuelta}</span>` : ''}</div>${t.espera ? `<div class="sub">${E(t.espera)}</div>` : ''}</td><td>${riesgo(t.riesgo)}</td><td>${coste(t.costeUSD)}</td></tr>`;
+}
+
+function tabla(kind, o) {
+  const items = kind === 'specs' ? o.specs : o.tareas;
+  const f = filtros(kind, items).find(x => x.k === OBJ.filtro[kind]) || filtros(kind, items)[0];
+  const q = OBJ.q.trim().toLowerCase();
+  const vis = items.filter(f.fn).filter(it => !q || [it.id, it.titulo, it.fase, it.spec, it.etapa, (it.rf || []).join(' ')].join(' ').toLowerCase().includes(q));
+  const fila = kind === 'specs' ? filaSpec : t => filaTarea(t, o.pathTarea);
+  const cols = kind === 'specs' ? 7 : 7;
+  const cab = kind === 'specs'
+    ? '<th>ID</th><th>Título</th><th>Fase</th><th>RF</th><th>Estado</th><th>Tareas</th><th>Coste*</th>'
+    : '<th>ID</th><th>Título</th><th>Spec</th><th>Fase</th><th>Proceso</th><th>Riesgo</th><th>Coste*</th>';
+  const cuerpo = OBJ.agrupar
+    ? grupos(vis, o.fases).map(g => `<tr class="grp"><td colspan="${cols}">${E(g.nombre)} · ${g.items.length}</td></tr>${g.items.map(fila).join('')}`).join('')
+    : vis.map(fila).join('');
+  const vacio = !items.length
+    ? (kind === 'specs' ? 'Este proyecto todavía no tiene specs. Se crean en Diseño (Specs aprobadas) o las escribe la factory.' : 'Todavía no hay tareas: llegan del TEC (Diseño → Desarrollo) o de la cola.')
+    : 'Nada con ese filtro.';
+  return `<table class="otbl"><thead><tr>${cab}</tr></thead><tbody>${cuerpo || `<tr><td colspan="${cols}" class="muted">${vacio}</td></tr>`}</tbody></table>`;
+}
+
+export function objetosHTML(kind, o) {
+  const items = kind === 'specs' ? o.specs : o.tareas;
+  const fs = filtros(kind, items);
+  const aviso = kind === 'tareas' && o.compartida ? `<div class="card alert"><div class="label">Bóveda compartida</div><div class="small">Se ven las tareas de este proyecto. Las tareas que no dicen de quién son (<code>proyecto:</code>) no se ejecutan en ninguno.</div></div>` : '';
+  return `${aviso}<div class="otools"><div class="filters" role="group" aria-label="Filtro">${fs.map(x => `<button class="filter" type="button" data-ofiltro="${E(x.k)}" aria-pressed="${OBJ.filtro[kind] === x.k}">${E(x.l)} <span class="n">${x.n}</span></button>`).join('')}</div>
+    <label class="osearch"><span aria-hidden="true">⌕</span><input id="osearch" type="search" placeholder="Buscar en ${kind === 'specs' ? 'specs' : 'tareas'}" value="${E(OBJ.q)}" aria-label="Buscar"></label>
+    <div class="seg" role="group" aria-label="Vista"><button type="button" data-oagrupar="0" aria-pressed="${!OBJ.agrupar}">Lista</button><button type="button" data-oagrupar="1" aria-pressed="${OBJ.agrupar}">Agrupar por fase</button></div></div>
+    <div class="tblwrap">${tabla(kind, o)}</div>
+    <p class="small muted">* Precio de lista de la API; con suscripción es una medida relativa.${kind === 'tareas' ? ' La vía de cada fila es el proceso de la tarea: En cola ▸ Spec ▸ Build ▸ Review ▸ Tests ▸ Cierre ▸ Hecha.' : ''}</p>`;
+}
+
+// Delegación sobre #detail: filtros, búsqueda, agrupación y clic en una fila (abre su ficha)
+export function bindObjetos(root, getKind, repaint, onOpen) {
+  root.addEventListener('click', e => {
+    const f = e.target.closest('[data-ofiltro]');
+    if (f) { OBJ.filtro[getKind()] = f.dataset.ofiltro; repaint(); return; }
+    const g = e.target.closest('[data-oagrupar]');
+    if (g) { OBJ.agrupar = g.dataset.oagrupar === '1'; repaint(); return; }
+    const o = e.target.closest('[data-obj]');
+    if (o) { e.stopPropagation(); const [k, id] = o.dataset.obj.split(':'); onOpen(k, id); }
+  });
+  root.addEventListener('keydown', e => { if (e.key === 'Enter') { const o = e.target.closest?.('tr[data-obj]'); if (o) { const [k, id] = o.dataset.obj.split(':'); onOpen(k, id); } } });
+  root.addEventListener('input', e => {
+    if (e.target.id !== 'osearch') return;
+    OBJ.q = e.target.value; const pos = e.target.selectionStart; repaint();
+    const i = document.getElementById('osearch'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch { /* tipo search */ } }
+  });
+}

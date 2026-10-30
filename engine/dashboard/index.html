@@ -4,10 +4,15 @@
 <title>Software Factory</title>
 <script>/* tema antes de pintar (evita el parpadeo): auto sigue al sistema */(function(){try{var m=localStorage.getItem('theme')||'auto';var d=m==='dark'||(m==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.dataset.mode=m}catch(e){}})()</script>
 <link rel="stylesheet" href="/factory.css">
-</head><body><div class="wrap">
-<header>
-  <div class="brand"><div class="logo" aria-hidden="true">⚙</div><div class="h0">Software Factory</div></div>
+</head><body><div class="app" id="app">
+<aside class="side" aria-label="Navegación">
+  <div class="brandrow"><div class="logo" aria-hidden="true">⚙</div><div class="brand h0">Software Factory</div>
+    <button class="iconbtn" id="collapse" type="button" aria-label="Ocultar barra lateral" title="Ocultar / mostrar la barra lateral  ( [ )"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button></div>
   <label class="psel"><span class="sr">Proyecto</span><select id="proj"><option>Cargando…</option></select></label>
+  <nav class="nav" id="nav" aria-label="Secciones"></nav>
+</aside>
+<div class="wrap">
+<header>
   <div class="live" id="live"><span class="dot2" aria-hidden="true"></span><span id="stamp">Cargando…</span></div>
   <div class="hbtns">
     <button class="btn sec" id="theme" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Auto</span></button>
@@ -18,6 +23,7 @@
 </header>
 <div class="hint" id="hint">No hay proyectos registrados. Pulsa «Nuevo proyecto» (o usa <code>new-project.ps1</code>).</div>
 <section id="detail"></section>
+</div>
 </div>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
