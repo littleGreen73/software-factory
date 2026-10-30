@@ -1,11 +1,11 @@
 // Ficha lateral de una spec o una tarea: dónde está en el proceso (path), sus datos y sus relacionados en tarjetas plegables.
 // Cada registro enlaza con su padre y sus hijos (spec → tareas → ejecuciones y commits) y las migas permiten volver atrás.
-import { $, E, chip, getJson, store, toast } from './ui.js';
+import { $, E, chip, getJson, postJson, store, toast } from './ui.js';
 import { miniVia } from './objetos.js';
 
 const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
 const PATH_TAREA = ['En cola', 'Spec', 'Build', 'Review', 'Tests', 'Cierre', 'Hecha'];
-const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad' };
+const CLS = { Descartada: '', Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad' };
 const coste = c => (c ? `$${c.toFixed(2)}` : '—');
 const abierto = JSON.parse(store.get('accf') || '{}');
 
@@ -29,9 +29,11 @@ const obsidian = ruta => (ruta ? `<a class="link" href="obsidian://open?path=${e
 function fichaTarea(f) {
   const malo = f.etapa === 'Bloqueada';
   const i = f.etapa === 'Hecha' ? PATH_TAREA.length - 1 : malo ? PATH_TAREA.indexOf('Review') : Math.max(0, PATH_TAREA.indexOf(f.etapa));
-  const sinEtapa = f.etapa === 'Sin enviar';
+  const sinEtapa = f.etapa === 'Sin enviar', descartada = f.etapa === 'Descartada';
+  const puedeDescartar = ['Sin enviar', 'En cola', 'Bloqueada'].includes(f.etapa) && !f.vuelta;
   const eventos = [...f.runs.map(r => ({ ts: r.ts, texto: `${r.agente}${r.reintento ? ' (reintento)' : ''} · ${r.modelo} · ${r.seg} s · ${coste(r.costeUSD)}${r.error ? ' · con error' : ''}` })), ...f.commits.map(c => ({ ts: c.fecha, texto: `commit ${c.hash} · ${c.asunto}` }))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
-  return `${sinEtapa ? `<div class="warnbox">Esta tarea está en el TEC pero todavía <b>no se ha enviado</b> a la cola de Desarrollo.</div>` : pathHTML(PATH_TAREA, i, malo)}
+  return `${descartada ? `<div class="warnbox"><b>Descartada</b>${f.fechaDescarte ? ` el ${E(f.fechaDescarte)}` : ''}${f.motivo ? `: ${E(f.motivo)}` : ''}. No se envía a la factory ni cuenta en las specs. <button class="btn sm sec" type="button" data-restaurar="${E(f.id)}">Restaurar</button></div>` : sinEtapa ? `<div class="warnbox">Esta tarea está en el TEC pero todavía <b>no se ha enviado</b> a la cola de Desarrollo.</div>` : pathHTML(PATH_TAREA, i, malo)}
+    ${puedeDescartar ? `<div class="actions"><button class="btn sm sec" type="button" data-descartar="${E(f.id)}" title="La quita de la cola y de «Enviar a Desarrollo»; se puede restaurar">Descartar esta tarea</button></div>` : ''}
     ${f.espera ? `<div class="warnbox">${E(f.espera)}. ${f.spec ? `<button class="btn sm sec" type="button" data-fco="spec_revision.md" data-fnota="sobre ${E(f.spec)}">Revisar la spec con IA</button>` : ''}</div>` : ''}
     ${f.pausada ? `<div class="warnbox"><b>Pausada</b> en ${E(f.etapa)}: resuelve el motivo (cuota, sesión) y vuelve a lanzar la factory; reanuda donde se quedó.</div>` : ''}
     ${malo && f.bloqueo ? `<div class="warnbox"><b>Bloqueada.</b> <pre class="mini">${E(f.bloqueo)}</pre></div>` : ''}
@@ -97,7 +99,7 @@ export function closeFicha() {
 export const fichaAbierta = () => $('fdrawer').classList.contains('on');
 
 // getProject: proyecto actual · onChange(id): para reflejar la ficha abierta en la URL · onConsola(file, nota): deja la consola preparada
-export function bindFicha(getProject, onChange, onConsola) {
+export function bindFicha(getProject, onChange, onConsola, refrescar = () => {}) {
   proyecto = getProject; cambio = onChange;
   $('fscrim').addEventListener('click', closeFicha);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && fichaAbierta()) closeFicha(); });
@@ -110,6 +112,19 @@ export function bindFicha(getProject, onChange, onConsola) {
     if (tr) { const n = Number(tr.dataset.ftrail), x = trail[n]; trail = trail.slice(0, n + 1); return openFicha(x.kind, x.id, false); }
     const c = e.target.closest('[data-fco]');
     if (c) { closeFicha(); return onConsola(c.dataset.fco, c.dataset.fnota); }
+    const ds = e.target.closest('[data-descartar]'), rs = e.target.closest('[data-restaurar]');
+    if (ds || rs) {
+      const id = (ds || rs).dataset.descartar || (ds || rs).dataset.restaurar;
+      if (ds && !confirm(`¿Descartar ${id}? Sale de la cola y de «Enviar a Desarrollo». Podrás restaurarla desde Tareas → Descartadas.`)) return;
+      const motivo = ds ? (prompt('Motivo (opcional)', '') ?? '') : '';
+      try {
+        const r = await postJson(ds ? '/api/tareas/descartar' : '/api/tareas/restaurar', { project: proyecto(), ids: [id], motivo });
+        const o = (r.omitidas || [])[0];
+        if (o) toast(`${o.id}: ${o.motivo}`, 'bad'); else toast(ds ? `${id} descartada` : `${id} restaurada`);
+        await refrescar(); if (!o) openFicha(trail.at(-1).kind, trail.at(-1).id, false);
+      } catch (err) { toast(err.message, 'bad'); }
+      return;
+    }
     const cp = e.target.closest('[data-copiar]');
     if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copiar); toast('Ruta copiada'); } catch { toast('No se pudo copiar la ruta', 'bad'); } }
   });

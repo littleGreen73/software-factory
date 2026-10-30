@@ -156,3 +156,68 @@ test('orden de prioridad de las tareas por enviar: por fase, sin dependencias pr
   const ciclo = ordenPrioridad([t('T-1', 'F1', 'T-2'), t('T-2', 'F1', 'T-1')]);
   assert.deepEqual(ciclo.map(x => x.id), ['T-1', 'T-2'], 'un ciclo de dependencias se rompe por el número menor');
 });
+
+// ---------- descartar y restaurar tareas ----------
+const post = (url, body, token = 't') => new Promise((resolve, reject) => {
+  const data = JSON.stringify(body);
+  const req = http.request({ host: '127.0.0.1', port, path: url, method: 'POST', headers: { host: `127.0.0.1:${port}`, 'content-type': 'application/json', 'content-length': Buffer.byteLength(data), ...(token ? { 'x-factory-token': token } : {}) } }, res => {
+    const c = []; res.on('data', d => c.push(d)); res.on('end', () => resolve({ status: res.statusCode, json: JSON.parse(Buffer.concat(c).toString('utf8') || '{}') }));
+  });
+  req.on('error', reject); req.write(data); req.end();
+});
+const colaDir = k => path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks', k);
+
+test('descartar: una tarea pendiente pasa a discarded con su motivo y sale de la cola, de la trazabilidad y de «enviar»', async () => {
+  fs.writeFileSync(path.join(home, 'factory.psd1'), "@{\n    ProjectName = 'p'\n    SharedVault = $false\n}\n");
+  fs.rmSync(path.join(home, '.factory', 'state.json'));                       // sin tarea en curso
+  await new Promise(r => setTimeout(r, 2200));
+  const r = await post('/api/tareas/descartar', { project: 'p', ids: ['T-002'], motivo: 'ya no la quiero' });
+  assert.equal(r.status, 200); assert.deepEqual(r.json.descartadas.map(x => [x.id, x.desde]), [['T-002', 'pending']]);
+  assert.ok(!fs.readdirSync(colaDir('pending')).some(f => f.startsWith('T-002')));
+  const f = fs.readdirSync(colaDir('discarded')).find(x => x.startsWith('T-002'));
+  const txt = fs.readFileSync(path.join(colaDir('discarded'), f), 'utf8');
+  assert.match(txt, /^estado: descartada$/m); assert.match(txt, /^motivo: "ya no la quiero"$/m); assert.match(txt, /^descartada: \d{4}-\d{2}-\d{2}$/m);
+  const o = (await get('/api/objetos?project=p')).json;
+  const t = o.tareas.find(x => x.id === 'T-002');
+  assert.equal(t.etapa, 'Descartada'); assert.equal(t.motivo, 'ya no la quiero');
+  assert.equal(o.specs.find(s => s.id === 'SPEC-001').tareas.total, 3, 'ya no cuenta en su spec (eran 4)');
+  const d = (await get('/api/design?project=p')).json;
+  assert.ok(!d.handoff.some(h => h.id === 'T-002'), 'no se vuelve a ofrecer');
+});
+
+test('descartar: una tarea del TEC sin enviar deja una marca (stub) y no vuelve a salir; restaurar la borra', async () => {
+  assert.ok((await get('/api/design?project=p')).json.handoff.some(h => h.id === 'T-102'));
+  const r = await post('/api/tareas/descartar', { project: 'p', ids: ['T-102'], motivo: 'manual' });
+  assert.deepEqual(r.json.descartadas.map(x => x.desde), ['TEC']);
+  assert.match(fs.readFileSync(path.join(colaDir('discarded'), fs.readdirSync(colaDir('discarded')).find(x => x.startsWith('T-102'))), 'utf8'), /^stub: true$/m);
+  assert.ok(!(await get('/api/design?project=p')).json.handoff.some(h => h.id === 'T-102'));
+  const o = (await get('/api/objetos?project=p')).json;
+  assert.equal(o.tareas.find(x => x.id === 'T-102').etapa, 'Descartada');
+  const b = await post('/api/tareas/restaurar', { project: 'p', ids: ['T-102'] });
+  assert.deepEqual(b.json.restauradas.map(x => x.a), ['TEC']);
+  assert.ok(!fs.readdirSync(colaDir('discarded')).some(f => f.startsWith('T-102')));
+  assert.ok((await get('/api/design?project=p')).json.handoff.some(h => h.id === 'T-102'), 'vuelve a ofrecerse');
+});
+
+test('restaurar: una pendiente descartada vuelve a pending como pendiente y sin la marca', async () => {
+  const b = await post('/api/tareas/restaurar', { project: 'p', ids: ['T-002'] });
+  assert.deepEqual(b.json.restauradas.map(x => x.a), ['pending']);
+  const txt = fs.readFileSync(path.join(colaDir('pending'), fs.readdirSync(colaDir('pending')).find(x => x.startsWith('T-002'))), 'utf8');
+  assert.match(txt, /^estado: pendiente$/m); assert.doesNotMatch(txt, /descartada|motivo/);
+  assert.equal((await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-002').etapa, 'En cola');
+});
+
+test('descartar: no se puede con una tarea hecha, en curso, inexistente o ya descartada; pide token e ids válidos', async () => {
+  fs.writeFileSync(path.join(home, '.factory', 'state.json'), JSON.stringify({ id: 'T-003', status: 'en curso', nextStage: 'build', round: 1 }));
+  await new Promise(r => setTimeout(r, 2200));
+  const r = await post('/api/tareas/descartar', { project: 'p', ids: ['T-001', 'T-003', 'T-999'] });
+  assert.deepEqual(r.json.descartadas, []);
+  const por = Object.fromEntries(r.json.omitidas.map(x => [x.id, x.motivo]));
+  assert.match(por['T-001'], /hecha/); assert.match(por['T-003'], /ejecutando/); assert.match(por['T-999'], /no está/);
+  fs.rmSync(path.join(home, '.factory', 'state.json'));
+  assert.equal((await post('/api/tareas/descartar', { project: 'p', ids: ['T-002'] }, '')).status, 403);
+  assert.equal((await post('/api/tareas/descartar', { project: 'p', ids: ['../x', 'abc'] })).status, 400);
+  await post('/api/tareas/descartar', { project: 'p', ids: ['T-004'] });
+  assert.match((await post('/api/tareas/descartar', { project: 'p', ids: ['T-004'] })).json.omitidas[0].motivo, /ya estaba descartada/);
+  assert.equal((await post('/api/tareas/restaurar', { project: 'p', ids: ['T-001'] })).json.omitidas[0].motivo, 'no está descartada');
+});

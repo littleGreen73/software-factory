@@ -168,8 +168,8 @@ export function createServer(opts = {}) {
     const tec = parseTec(vault);
     const tecFiles = ls(path.join(vault, '03_Arquitectura_y_Codigo')).filter(f => /^TEC-.*\.md$/.test(f));
     const cola = {};
-    for (const k of ['pending', 'done', 'blocked']) cola[k] = ls(path.join(tasksDir, k)).filter(f => f.endsWith('.md') && !f.startsWith('_')).map(taskId).filter(Boolean);
-    const enCola = new Set([...cola.pending, ...cola.done, ...cola.blocked]);
+    for (const k of ['pending', 'done', 'blocked', 'discarded']) cola[k] = ls(path.join(tasksDir, k)).filter(f => f.endsWith('.md') && !f.startsWith('_')).map(taskId).filter(Boolean);
+    const enCola = new Set([...cola.pending, ...cola.done, ...cola.blocked, ...cola.discarded]);   // las descartadas no se vuelven a ofrecer en «Enviar a Desarrollo\"
     const sinCola = tec.filter(t => !enCola.has(t.id));
     const statusPlaceholder = /<Proyecto>/.test(readAll(path.join(vault, '00_STATUS_CLIENTE.md')));
 
@@ -257,7 +257,7 @@ export function createServer(opts = {}) {
       return writeNew(dir, `SPEC-${n}-${slug(titulo)}`, '.md', body);
     }
     if (kind === 'tarea') {
-      const names = ['pending', 'done', 'blocked'].flatMap(k => ls(path.join(tasksDir, k)));
+      const names = ['pending', 'done', 'blocked', 'discarded'].flatMap(k => ls(path.join(tasksDir, k)));
       const tecIds = parseTec(vault).map(t => `${t.id}-`);
       const n = nextNum([...names, ...tecIds], /^T-(\d+)/, 3);
       const specRef = /^SPEC-\d+$/.test(f.spec || '') ? f.spec : null;
@@ -273,7 +273,7 @@ export function createServer(opts = {}) {
     const vault = path.join(home, 'vault');
     const tec = parseTec(vault);
     const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
-    const enCola = new Set(['pending', 'done', 'blocked'].flatMap(k => ls(path.join(tasksDir, k))).map(taskId).filter(Boolean));
+    const enCola = new Set(['pending', 'done', 'blocked', 'discarded'].flatMap(k => ls(path.join(tasksDir, k))).map(taskId).filter(Boolean));
     const creadas = [], omitidas = [];
     for (const id of ids) {
       const t = tec.find(x => x.id === id);
@@ -284,6 +284,58 @@ export function createServer(opts = {}) {
       enCola.add(id);
     }
     return { creadas, omitidas };
+  }
+
+  // Descartar / restaurar tareas: se mueven a tasks/discarded/ (el motor no mira esa carpeta). Una tarea del TEC que nunca se envió deja un
+  // fichero de marca (stub: true), así no vuelve a salir en «Enviar a Desarrollo»; restaurar lo borra. Nunca se toca el TEC ni una tarea hecha o en curso.
+  function descartar(home, ids, motivo) {
+    const vault = path.join(home, 'vault'), tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks'), dir = path.join(tasksDir, 'discarded');
+    let activa = ''; try { activa = JSON.parse(readAll(path.join(home, '.factory', 'state.json'))).id || ''; } catch { /* sin tarea en curso */ }
+    const tec = parseTec(vault), hoy = today(), why = oneLine(motivo, 200);
+    const hechas = [], omitidas = [];
+    for (const id of ids) {
+      if (id === activa) { omitidas.push({ id, motivo: 'se está ejecutando ahora' }); continue; }
+      const donde = ['pending', 'blocked', 'done', 'discarded'].map(k => ({ k, f: ls(path.join(tasksDir, k)).find(x => x.endsWith('.md') && !x.startsWith('_') && taskId(x) === id) })).find(x => x.f);
+      if (donde?.k === 'done') { omitidas.push({ id, motivo: 'ya está hecha' }); continue; }
+      if (donde?.k === 'discarded') { omitidas.push({ id, motivo: 'ya estaba descartada' }); continue; }
+      fs.mkdirSync(dir, { recursive: true });
+      if (donde) {
+        const origen = path.join(tasksDir, donde.k, donde.f);
+        let txt = readAll(origen);
+        const marca = `descartada: ${hoy}\nmotivo: ${yamlStr(why)}\n`;
+        txt = /^---\n[\s\S]*?\n---/.test(txt.replace(/\r\n/g, '\n'))
+          ? txt.replace(/\r\n/g, '\n').replace(/^estado:.*$/m, 'estado: descartada').replace(/^---\n([\s\S]*?)\n---/, (m, h) => `---\n${h.replace(/^estado:.*\n?/m, '')}\nestado: descartada\n${marca}---`)
+          : `---\nid: ${id}\nestado: descartada\n${marca}---\n${txt}`;
+        const destino = writeNew(dir, donde.f.replace(/\.md$/, ''), '.md', txt);
+        fs.unlinkSync(origen);
+        hechas.push({ id, desde: donde.k, fichero: rel(home, destino) });
+      } else {
+        const t = tec.find(x => x.id === id);
+        if (!t) { omitidas.push({ id, motivo: 'no está en el TEC ni en la cola' }); continue; }
+        const txt = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nestado: descartada\nstub: true\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\ndescartada: ${hoy}\nmotivo: ${yamlStr(why)}\n---\nTarea del TEC descartada: no se envía a la factory. Para volver a ofrecerla, restáurala desde el panel (o borra este fichero).\n`;
+        hechas.push({ id, desde: 'TEC', fichero: rel(home, writeNew(dir, `${t.id}-${slug(t.titulo)}`, '.md', txt)) });
+      }
+    }
+    estadoCache.clear(); statusCache.clear();
+    return { descartadas: hechas, omitidas };
+  }
+  function restaurar(home, ids) {
+    const tasksDir = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks'), dir = path.join(tasksDir, 'discarded');
+    const hechas = [], omitidas = [];
+    for (const id of ids) {
+      const f = ls(dir).find(x => x.endsWith('.md') && taskId(x) === id);
+      if (!f) { omitidas.push({ id, motivo: 'no está descartada' }); continue; }
+      const origen = path.join(dir, f);
+      const txt = readAll(origen).replace(/\r\n/g, '\n');
+      if (/^stub:\s*true/m.test(txt)) { fs.unlinkSync(origen); hechas.push({ id, a: 'TEC' }); continue; }   // nunca se envió: vuelve a «Enviar a Desarrollo»
+      const limpio = txt.replace(/^estado:.*$/m, 'estado: pendiente').replace(/^descartada:.*\n/m, '').replace(/^motivo:.*\n/m, '');
+      fs.mkdirSync(path.join(tasksDir, 'pending'), { recursive: true });
+      writeNew(path.join(tasksDir, 'pending'), f.replace(/\.md$/, ''), '.md', limpio);
+      fs.unlinkSync(origen);
+      hechas.push({ id, a: 'pending' });
+    }
+    estadoCache.clear(); statusCache.clear();
+    return { restauradas: hechas, omitidas };
   }
 
   function upload(home, f) {
@@ -406,6 +458,14 @@ export function createServer(opts = {}) {
         const body = await readBody(req, 8 * 1024);
         if (u.pathname.endsWith('/stop')) return json(res, 200, consola.stop());
         return json(res, 202, { id: consola.start(body) });
+      }
+      if (req.method === 'POST' && (u.pathname === '/api/tareas/descartar' || u.pathname === '/api/tareas/restaurar')) {
+        checkWrite(req);
+        const body = await readBody(req, 32 * 1024);
+        const home = homeOf(body.project);
+        const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).filter(i => /^T-\d+$/.test(String(i))))].slice(0, 300);
+        if (!ids.length) throw new HttpError(400, 'Indica al menos una tarea (T-nnn)');
+        return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : restaurar(home, ids));
       }
       if (req.method === 'POST' && u.pathname === '/api/estado/parte') {
         checkWrite(req);

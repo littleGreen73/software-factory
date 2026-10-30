@@ -242,7 +242,7 @@ $('detail').addEventListener('click', e => {
 });
 // Barra lateral: secciones, contadores y ocultar/mostrar
 function renderNav() {
-  const o = objetosData[sel], n = { specs: o?.specs.length, tareas: o?.tareas.length };
+  const o = objetosData[sel], n = { specs: o?.specs.length, tareas: o?.tareas.filter(t => !t.descartada).length };
   const herr = `<div class="ng">Herramientas</div><a href="#" data-consola title="Consola de la factory: acciones y prompts de la bóveda"${consolaAbierta() ? ' aria-current="true"' : ''}><span class="ic" aria-hidden="true">›_</span><span class="lb">Consola</span></a>`;
   $('nav').innerHTML = NAV.map(([grupo, items]) => `<div class="ng">${grupo}</div>${items.map(([k, ic, l]) => `<a href="#${E(sel)}/${k}" data-tab="${k}" title="${l}"${tab === k ? ' aria-current="page"' : ''}><span class="ic" aria-hidden="true">${ic}</span><span class="lb">${l}</span>${n[k] != null ? `<span class="nn">${n[k]}</span>` : ''}</a>`).join('')}`).join('') + herr;
 }
@@ -259,7 +259,7 @@ $('collapse').addEventListener('click', () => toggleSide());
 document.addEventListener('keydown', e => { if (e.key === '[' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement.tagName)) toggleSide(); });
 if (store.get('side') === '1') toggleSide(true);
 bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id));
-bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota));
+bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota), async () => { await Promise.all([loadObjetos(), loadEstado()]); render(); });
 bindPlegables($('detail'), () => `${sel}:${tab}`);
 bindConsola($('codock'), () => sel, () => load(), () => renderNav());
 $('nav').addEventListener('click', e => { if (e.target.closest('[data-consola]')) { e.preventDefault(); toggleConsola(); } });

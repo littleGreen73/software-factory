@@ -15,6 +15,13 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Descartar y restaurar tareas del backlog (2026-10-30)
+- **Qué faltaba:** no había forma de quitar de la lista de envío (ni de la cola) las tareas que ya no se querían mandar a la factory.
+- **Cómo:** carpeta `tasks/discarded/` en la bóveda (el motor no la mira). Descartar una tarea de la cola la mueve ahí marcándola (`estado: descartada`, `descartada:` y `motivo:`); descartar una del TEC que nunca se envió deja un fichero de marca (`stub: true`) para que no vuelva a ofrecerse; restaurar mueve de vuelta a `pending/` (o borra la marca). El TEC no se toca. Se rechaza descartar una tarea hecha o en ejecución.
+- **Servidor:** `POST /api/tareas/descartar` y `/api/tareas/restaurar` (token, Host y Origin; ids `T-nnn`). **Panel:** «Descartar las marcadas» (con motivo) en Enviar a Desarrollo, botones Descartar / Restaurar en la ficha de la tarea y filtro **Descartadas** en Tareas. Las descartadas no cuentan en specs, fases, huecos ni en el contador de la barra lateral.
+- Tests: 4 nuevos en `objetos.test.js` (14 en total). **Engranajes:** ahora giran rápido si la etapa trabaja, lento si está pausada o con fallo y quedan parados si no hacen nada.
+- Pendiente: marcar tareas de infraestructura manual (p. ej. «crear el proyecto Supabase») como «manuales» en vez de descartarlas, y reordenar a mano el orden sugerido.
+
 ## Hecho: Aviso «la factory no está en marcha» (2026-10-30)
 - **Qué pasaba:** «Enviar a Desarrollo» solo deja las tareas en `tasks/pending/`; el motor no arranca solo y el panel no lo decía (con 4 tareas en la cola parecía que «no arrancaba el desarrollo»).
 - **Ahora:** en Desarrollo y en Tareas, si hay tareas en la cola y no hay estado de motor, sale un aviso con el botón «Preparar la consola para ejecutar» (abre la consola con «Ejecutar la factory» seleccionada; por defecto procesa 1 tarea, hasta 5). No la lanza: gasta cuota.

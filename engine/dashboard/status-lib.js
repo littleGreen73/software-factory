@@ -279,10 +279,12 @@ export function traceability(home, status = null) {
 
   // 3) tareas: las del TEC y las que solo existen en la cola (con `spec:` en su cabecera)
   const cola = new Map();
-  for (const k of ['pending', 'done', 'blocked']) for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
+  for (const k of ['pending', 'done', 'blocked', 'discarded']) for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
     const id = (f.match(/^(T-\d+)/) || [])[1]; if (id) cola.set(id, { estado: k, archivo: path.join(tasksDir, k, f) });
   }
-  const tec = parseTec(vault);
+  // Las tareas descartadas (tasks/discarded/) salen de la trazabilidad: ni cuentan en sus specs y fases ni se señalan como huecos
+  const descartadas = new Set([...cola].filter(([, c]) => c.estado === 'discarded').map(([id]) => id));
+  const tec = parseTec(vault).filter(t => !descartadas.has(t.id));
   const tareas = tec.map(t => ({
     id: t.id, titulo: t.titulo, fase: normPhase(t.fase), faseNombre: t.fase, origen: 'TEC',
     refs: [...t.rf.matchAll(/(SPEC-\d+)(?:\/(FR-\d+))?/g)].map(m => ({ spec: m[1], fr: m[2] || null })), rf: t.rf.match(/RF-\d+/g) || [],
@@ -290,7 +292,7 @@ export function traceability(home, status = null) {
   }));
   const enTec = new Set(tec.map(t => t.id));
   for (const [id, c] of cola) {
-    if (enTec.has(id)) continue;
+    if (enTec.has(id) || descartadas.has(id)) continue;
     const txt = readAll(c.archivo);
     const sp = (txt.match(/^spec:\s*(SPEC-\d+)/m) || [])[1];
     tareas.push({ id, titulo: ((txt.match(/^titulo:\s*"?(.+?)"?\s*$/m) || [])[1] || id), fase: null, faseNombre: '', origen: 'cola', refs: sp ? [{ spec: sp, fr: null }] : [], rf: [], cola: c.estado });
@@ -452,10 +454,15 @@ const ETAPA_MOTOR = { spec: 'Spec', build: 'Build', review: 'Review', gate: 'Tes
 
 export function objetos(home, traza, consumo, state) {
   const tasksDir = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks');
-  const cola = new Map();
-  for (const k of ['pending', 'done', 'blocked']) for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
+  const cola = new Map(), descartadas = [];
+  for (const k of ['pending', 'done', 'blocked', 'discarded']) for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
     const id = (f.match(/^(T-\d+)/) || [])[1]; if (!id) continue;
     const txt = readAll(path.join(tasksDir, k, f));
+    if (k === 'discarded') {
+      const campo = n => ((txt.match(new RegExp(String.raw`^${n}:\s*"?(.*?)"?\s*$`, 'm')) || [])[1] || '').trim();
+      descartadas.push({ id, titulo: campo('titulo') || id, motivo: campo('motivo'), fecha: campo('descartada'), origen: campo('origen'), stub: /^stub:\s*true/m.test(txt) });
+      continue;
+    }
     cola.set(id, { k, riesgo: /^riesgo:\s*alto/m.test(txt) ? 'alto' : 'bajo', proyecto: (txt.match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '', archivo: f });
   }
   const coste = new Map((consumo?.porTarea || []).map(t => [t.task, t]));
@@ -496,6 +503,10 @@ export function objetos(home, traza, consumo, state) {
       costeUSD: Math.round(ts.reduce((a, t) => a + t.costeUSD, 0) * 10000) / 10000,
     };
   });
+  for (const d of descartadas) {
+    const fase = (d.origen.match(/\bF\d+[a-z]?\b/i) || [''])[0].toUpperCase();
+    tareas.push({ id: d.id, titulo: d.titulo, fase: fase || null, faseNombre: nombreFase.get(fase) || '', origen: d.stub ? 'TEC' : 'cola', spec: null, specs: [], rf: [], cola: 'discarded', etapa: 'Descartada', hecha: false, descartada: true, motivo: d.motivo, fechaDescarte: d.fecha, pausada: false, vuelta: null, espera: '', riesgo: null, proyecto: '', costeUSD: 0, llamadas: 0, reintentos: 0 });
+  }
   const fases = (traza?.fases || []).map(f => ({ codigo: f.codigo, nombre: f.nombre }));
   return { specs, tareas, fases, pathTarea: PATH_TAREA, pathSpec: PATH_SPEC, compartida: false };
 }
@@ -521,7 +532,7 @@ export function ficha(home, kind, id, o, traza) {
     const i0 = bit.findIndex(l => new RegExp(String.raw`^####\s*\[[^\]]*\]\s*-\s*${id}\b`).test(l));
     const bitacora = i0 < 0 ? [] : bit.slice(i0 + 1).filter((l, k, a) => !a.slice(0, k).some(x => x.startsWith('####')) && !l.startsWith('####') && l.trim()).slice(0, 6).map(l => l.trim());
     const nota = ls(path.join(vault, 'revisar')).find(f => f.includes(`-${id}-bloqueada`));
-    const archivo = ['pending', 'done', 'blocked'].flatMap(k => ls(path.join(arq, 'tasks', k)).filter(f => f.startsWith(id + '-') || f === `${id}.md`).map(f => path.join(arq, 'tasks', k, f)))[0] || '';
+    const archivo = ['pending', 'done', 'blocked', 'discarded'].flatMap(k => ls(path.join(arq, 'tasks', k)).filter(f => f.startsWith(id + '-') || f === `${id}.md`).map(f => path.join(arq, 'tasks', k, f)))[0] || '';
     const spec = t.spec ? o.specs.find(s => s.id === t.spec) : null;
     return { kind, ...t, specTitulo: spec?.titulo || '', specEtapa: spec?.etapa || '', runs, commits, bitacora, bloqueo: nota ? readAll(path.join(vault, 'revisar', nota)).trim().slice(0, 700) : '', ruta: archivo };
   }

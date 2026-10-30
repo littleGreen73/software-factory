@@ -91,6 +91,7 @@ const FORMS = {
     return { titulo: 'Enviar a Desarrollo', ayuda: 'Crea en la cola las tareas del TEC que aún no están, en el orden sugerido (por fase y dependencias). Las que citan una spec sin aprobar esperarán; vienen sin marcar.',
       html: `<div class="hbar"><label class="chk"><input type="checkbox" id="h-all"> <b>Seleccionar todas</b></label><span class="hcount muted small" id="h-count"></span>
         <label class="chk small"><input type="checkbox" id="h-ok"> solo con spec aprobada o sin spec</label></div>
+        <div class="hbar hdesc"><input id="h-motivo" type="text" placeholder="Motivo para descartar (opcional)" maxlength="200" aria-label="Motivo para descartar"><button class="btn sec sm" type="button" id="h-desc" title="Quita las marcadas de esta lista (no se envían); se pueden restaurar desde Tareas → Descartadas">Descartar las marcadas</button></div>
         <div class="hand">${grupos.map(g => `<div class="hgrp"><label class="chk hgh"><input type="checkbox" data-hfase> <b>${E(g.fase)}</b> <span class="muted small">· ${g.items.length} tarea(s)</span></label>${g.items.map(fila).join('')}</div>`).join('')}</div>`,
       init(form) {
         const ids = () => [...form.querySelectorAll('input[name="ids"]')];
@@ -99,13 +100,23 @@ const FORMS = {
           const all = form.querySelector('#h-all'); all.checked = n === t.length && t.length > 0; all.indeterminate = n > 0 && n < t.length;
           form.querySelectorAll('.hgrp').forEach(g => { const xs = [...g.querySelectorAll('input[name="ids"]')], c = xs.filter(i => i.checked).length, f = g.querySelector('[data-hfase]'); f.checked = c === xs.length; f.indeterminate = c > 0 && c < xs.length; });
           form.querySelector('#h-count').textContent = `${n} de ${t.length} seleccionadas`;
-          form.querySelector('#dlg-ok').disabled = n === 0;
+          form.querySelector('#dlg-ok').disabled = n === 0; form.querySelector('#h-desc').disabled = n === 0;
         };
         form.addEventListener('change', e => {
           if (e.target.id === 'h-all') ids().forEach(i => { i.checked = e.target.checked; });
           else if (e.target.dataset.hfase !== undefined) e.target.closest('.hgrp').querySelectorAll('input[name="ids"]').forEach(i => { i.checked = e.target.checked; });
           else if (e.target.id === 'h-ok') { const ok = new Set(ctx.d.handoff.filter(h => h.specAprobada !== false).map(h => h.id)); ids().forEach(i => { i.checked = e.target.checked ? ok.has(i.value) : false; }); }
           sync();
+        });
+        form.querySelector('#h-desc').addEventListener('click', async () => {
+          const marcadas = ids().filter(i => i.checked).map(i => i.value);
+          if (!marcadas.length || !confirm(`¿Descartar ${marcadas.length} tarea(s)? No se enviarán a la factory y desaparecen de esta lista (se pueden restaurar desde Tareas → Descartadas).`)) return;
+          try {
+            const r = await postJson('/api/tareas/descartar', { project: ctx.project, ids: marcadas, motivo: form.querySelector('#h-motivo').value });
+            form.closest('dialog').close('ok');
+            toast(`${r.descartadas.length} descartada(s)${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
+            ctx.refresh();
+          } catch (err) { form.querySelector('#dlg-err').textContent = err.message; }
         });
         sync();
       } };

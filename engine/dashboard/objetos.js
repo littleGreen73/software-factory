@@ -3,7 +3,7 @@ import { E, chip } from './ui.js';
 
 export const OBJ = { filtro: { specs: 'todas', tareas: 'todas' }, agrupar: false, q: '' };
 const EN_CURSO = ['Spec', 'Build', 'Review', 'Tests', 'Cierre'];
-const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad' };
+const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad', Descartada: '' };
 const chipEtapa = (t) => chip(t.pausada ? `${t.etapa} · pausada` : t.etapa, t.pausada ? 'warn' : CLS[t.etapa] || '');
 const coste = c => (c ? `$${c.toFixed(2)}` : '—');
 const prog = (a, b) => `<div class="prog"><i><b style="width:${b ? Math.round(100 * a / b) : 0}%"></b></i><span class="small">${a}/${b}</span></div>`;
@@ -32,7 +32,7 @@ const grupos = (items, fases) => {
 function filtros(kind, items) {
   const opts = kind === 'specs'
     ? [['todas', 'Todas', () => true], ['Borrador', 'Borrador', s => s.etapa === 'Borrador'], ['Aprobada', 'Aprobada', s => s.etapa === 'Aprobada'], ['En cola', 'En cola', s => s.etapa === 'En cola'], ['En desarrollo', 'En desarrollo', s => s.etapa === 'En desarrollo'], ['Implementada', 'Implementada', s => s.etapa === 'Implementada']]
-    : [['todas', 'Todas', () => true], ['Sin enviar', 'Sin enviar', t => t.etapa === 'Sin enviar'], ['En cola', 'En cola', t => t.etapa === 'En cola'], ['En curso', 'En curso', t => EN_CURSO.includes(t.etapa)], ['Bloqueada', 'Bloqueada', t => t.etapa === 'Bloqueada'], ['Hecha', 'Hecha', t => t.etapa === 'Hecha']];
+    : [['todas', 'Todas', t => t.etapa !== 'Descartada'], ['Sin enviar', 'Sin enviar', t => t.etapa === 'Sin enviar'], ['En cola', 'En cola', t => t.etapa === 'En cola'], ['En curso', 'En curso', t => EN_CURSO.includes(t.etapa)], ['Bloqueada', 'Bloqueada', t => t.etapa === 'Bloqueada'], ['Hecha', 'Hecha', t => t.etapa === 'Hecha'], ['Descartada', 'Descartadas', t => t.etapa === 'Descartada']];
   return opts.map(([k, l, fn]) => ({ k, l, fn, n: items.filter(fn).length }));
 }
 
@@ -40,7 +40,7 @@ function filaSpec(s) {
   return `<tr data-obj="spec:${E(s.id)}" tabindex="0"><td><span class="id">${E(s.id)}</span></td><td class="t" title="${E(s.titulo)}">${E(s.titulo)}${s.autogenerada ? ` ${chip('de la factory')}` : ''}</td><td>${E(s.fase || '—')}</td><td>${E(s.rf.join(', ') || '—')}</td><td>${chip(s.etapa, CLS[s.etapa] || '')}</td><td>${s.tareas.total ? prog(s.tareas.hechas, s.tareas.total) : '<span class="muted small">sin tareas</span>'}</td><td>${coste(s.costeUSD)}</td></tr>`;
 }
 function filaTarea(t, path) {
-  return `<tr data-obj="task:${E(t.id)}" tabindex="0"><td><span class="id">${E(t.id)}</span></td><td class="t" title="${E(t.titulo)}">${E(t.titulo)}</td><td>${t.spec ? `<button class="link" type="button" data-obj="spec:${E(t.spec)}">${E(t.spec)}</button>` : '<span class="muted small">—</span>'}</td><td>${E(t.fase || '—')}</td><td><div class="proc">${miniVia(t, path)} ${chipEtapa(t)}${t.vuelta ? ` <span class="muted small">vuelta ${t.vuelta}</span>` : ''}</div>${t.espera ? `<div class="sub">${E(t.espera)}</div>` : ''}</td><td>${riesgo(t.riesgo)}</td><td>${coste(t.costeUSD)}</td></tr>`;
+  return `<tr data-obj="task:${E(t.id)}" tabindex="0"><td><span class="id">${E(t.id)}</span></td><td class="t" title="${E(t.titulo)}">${E(t.titulo)}</td><td>${t.spec ? `<button class="link" type="button" data-obj="spec:${E(t.spec)}">${E(t.spec)}</button>` : '<span class="muted small">—</span>'}</td><td>${E(t.fase || '—')}</td><td><div class="proc">${t.descartada ? '' : miniVia(t, path)} ${chipEtapa(t)}${t.vuelta ? ` <span class="muted small">vuelta ${t.vuelta}</span>` : ''}</div>${t.espera ? `<div class="sub">${E(t.espera)}</div>` : ''}${t.descartada ? `<div class="sub">${E(t.motivo || 'sin motivo')}${t.fechaDescarte ? ` · ${E(t.fechaDescarte)}` : ''}</div>` : ''}</td><td>${riesgo(t.riesgo)}</td><td>${coste(t.costeUSD)}</td></tr>`;
 }
 
 function tabla(kind, o) {
