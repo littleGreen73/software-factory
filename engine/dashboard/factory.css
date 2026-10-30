@@ -139,6 +139,8 @@ pre{white-space:pre-wrap;background:var(--elev);padding:10px 12px;border-radius:
 .st text.nm{fill:var(--text);font:600 16px var(--font);text-anchor:middle}
 .st text.sb{fill:var(--muted);font:13px var(--font);text-anchor:middle}
 .st.s-active .g1{animation:spin 7s linear infinite}.st.s-active .g2{animation:spin 3.2s linear infinite reverse}
+/* los engranajes también giran cuando la etapa está hecha, en espera o sin empezar: más despacio que la activa; solo se quedan quietos si está pausada o con fallo */
+.st.s-ok .g1,.st.s-wip .g1,.st.s-empty .g1{animation:spin 26s linear infinite}.st.s-ok .g2,.st.s-wip .g2,.st.s-empty .g2{animation:spin 12s linear infinite reverse}
 @keyframes ringp{50%{opacity:.25}}
 .belt .rail{stroke:var(--idle);stroke-width:2;stroke-linecap:round;opacity:.5}
 .belt .chev{stroke:var(--idle);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:none}
