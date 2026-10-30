@@ -140,9 +140,11 @@ pre{white-space:pre-wrap;background:var(--elev);padding:10px 12px;border-radius:
 .st text.sb{fill:var(--muted);font:13px var(--font);text-anchor:middle}
 .st.s-active .g1{animation:spin 7s linear infinite}.st.s-active .g2{animation:spin 3.2s linear infinite reverse}
 @keyframes ringp{50%{opacity:.25}}
-.belt line,.belt path{stroke:var(--idle);stroke-width:3;stroke-linecap:round;stroke-dasharray:6 7;fill:none}.belt path{stroke-dasharray:none}
-.belt.b-ok line,.belt.b-ok path{stroke:var(--ok)}.belt.flow line{animation:belt .8s linear infinite}
-@keyframes belt{to{stroke-dashoffset:-13}}
+.belt .rail{stroke:var(--idle);stroke-width:2;stroke-linecap:round;opacity:.5}
+.belt .chev{stroke:var(--idle);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.belt.b-ok .rail,.belt.b-ok .chev{stroke:var(--ok);opacity:1}.belt.b-ok .rail{opacity:.6}
+.belt.flow .chev{animation:chev 1.2s ease-in-out infinite;animation-delay:calc(var(--k) * .2s)}
+@keyframes chev{0%,100%{opacity:.35}50%{opacity:1;stroke:var(--accent)}}
 .pkg{transition:transform .9s cubic-bezier(.4,0,.2,1),opacity .3s}.pkg rect{fill:var(--accent)}.pkg path{stroke:var(--on-fill);stroke-width:2;opacity:.9}
 
 /* tooltip */

@@ -29,8 +29,10 @@ function build(stages) {
     </g>`;
   }).join('');
   const belts = stages.slice(1).map((_, i) => {
-    const x1 = X0 + i * STEP + 56, x2 = X0 + (i + 1) * STEP - 56;
-    return `<g class="belt" data-b="${i}"><line x1="${x1}" y1="100" x2="${x2 - 7}" y2="100"/><path d="M${x2 - 9} 95 l8 5 l-8 5" fill="none"/></g>`;
+    // Vía de control ferroviario: dos raíles y tres chevrones que indican el sentido; en verde si la etapa está hecha, y se encienden en cadena cuando fluye
+    const x1 = X0 + i * STEP + 56, x2 = X0 + (i + 1) * STEP - 56, n = 3, gap = (x2 - x1) / (n + 1);
+    const chev = Array.from({ length: n }, (_, k) => { const x = x1 + gap * (k + 1); return `<path class="chev" style="--k:${k}" d="M${(x - 5).toFixed(1)} 91 l9 9 l-9 9"/>`; }).join('');
+    return `<g class="belt" data-b="${i}"><line class="rail" x1="${x1}" y1="95" x2="${x2}" y2="95"/><line class="rail" x1="${x1}" y1="105" x2="${x2}" y2="105"/>${chev}</g>`;
   }).join('');
   const pkg = `<g class="pkg"><rect x="-13" y="-10" width="26" height="20" rx="5"/><path d="M-13 -2 h26 M0 -10 v8" fill="none"/></g>`;
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="group" aria-label="Línea de montaje">${belts}${st}${pkg}</svg>`;
