@@ -32,10 +32,12 @@ function fichaTarea(f) {
   const sinEtapa = f.etapa === 'Sin enviar', descartada = f.etapa === 'Descartada';
   const puedeDescartar = ['Sin enviar', 'En cola', 'En espera', 'Bloqueada'].includes(f.etapa) && !f.vuelta;
   const puedeEsperar = ['En cola', 'Sin enviar'].includes(f.etapa) && !f.vuelta, enEspera = f.etapa === 'En espera';
+  const puedeCerrar = ['Sin enviar', 'En cola', 'En espera', 'Bloqueada'].includes(f.etapa) && !f.vuelta;
+  const yaConCommits = puedeCerrar && f.commits.length > 0;
   const puedeDevolver = f.etapa === 'En cola' && f.origen === 'TEC' && !f.vuelta;
   const eventos = [...f.runs.map(r => ({ ts: r.ts, texto: `${r.agente}${r.reintento ? ' (reintento)' : ''} · ${r.modelo} · ${r.seg} s · ${coste(r.costeUSD)}${r.error ? ' · con error' : ''}` })), ...f.commits.map(c => ({ ts: c.fecha, texto: `commit ${c.hash} · ${c.asunto}` }))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
-  return `${f.manual ? `<div class="warnbox"><b>Tarea manual (${E(f.entorno)}).</b> El TEC dice que se hace fuera de Windows o a mano: <b>la factory no la ejecuta</b>. Hazla tú y, cuando esté, ciérrala a mano (o descártala si ya no aplica).</div>` : ''}${enEspera ? `<div class="warnbox"><b>En espera.</b> ${f.sinEnviar ? 'Todavía no se ha enviado: no sale marcada en «Enviar a Desarrollo» hasta que la reanudes' : 'Sigue en la cola, pero la factory no la coge hasta que la reanudes'}${f.motivoEspera ? `. Motivo: ${E(f.motivoEspera)}` : ''}. <button class="btn sm" type="button" data-reanudar="${E(f.id)}">Reanudar</button></div>` : ''}${descartada ? `<div class="warnbox"><b>Descartada</b>${f.fechaDescarte ? ` el ${E(f.fechaDescarte)}` : ''}${f.motivo ? `: ${E(f.motivo)}` : ''}. No se envía a la factory ni cuenta en las specs. <button class="btn sm sec" type="button" data-restaurar="${E(f.id)}">Restaurar</button></div>` : sinEtapa ? `<div class="warnbox">Esta tarea está en el TEC pero todavía <b>no se ha enviado</b> a la cola de Desarrollo.</div>` : pathHTML(PATH_TAREA, i, malo)}
-    ${puedeDescartar ? `<div class="actions">${puedeEsperar ? `<button class="btn sm sec" type="button" data-pausar="${E(f.id)}" title="${f.etapa === 'En cola' ? 'Sigue en la cola, pero la factory no la coge hasta que la reanudes' : 'No saldrá marcada en «Enviar a Desarrollo» hasta que la reanudes'}">Poner en espera</button>` : ''}${puedeDevolver ? `<button class="btn sm sec" type="button" data-devolver="${E(f.id)}" title="La saca de la cola y vuelve a «Sin enviar», lista para enviarla más adelante">Devolver al backlog</button>` : ''}<button class="btn sm sec" type="button" data-descartar="${E(f.id)}" title="La quita de la cola y de «Enviar a Desarrollo»; se puede restaurar">Descartar esta tarea</button></div>` : ''}
+  return `${yaConCommits ? `<div class="warnbox"><b>Hay ${f.commits.length} commit(s) que citan ${E(f.id)}.</b> Puede que ya esté hecha fuera de la factory (revisa la tarjeta Commits). <button class="btn sm" type="button" data-cerrar="${E(f.id)}">Marcar como hecha</button></div>` : ''}${f.manual ? `<div class="warnbox"><b>Tarea manual (${E(f.entorno)}).</b> El TEC dice que se hace fuera de Windows o a mano: <b>la factory no la ejecuta</b>. Hazla tú y, cuando esté, ciérrala a mano (o descártala si ya no aplica).</div>` : ''}${enEspera ? `<div class="warnbox"><b>En espera.</b> ${f.sinEnviar ? 'Todavía no se ha enviado: no sale marcada en «Enviar a Desarrollo» hasta que la reanudes' : 'Sigue en la cola, pero la factory no la coge hasta que la reanudes'}${f.motivoEspera ? `. Motivo: ${E(f.motivoEspera)}` : ''}. <button class="btn sm" type="button" data-reanudar="${E(f.id)}">Reanudar</button></div>` : ''}${descartada ? `<div class="warnbox"><b>Descartada</b>${f.fechaDescarte ? ` el ${E(f.fechaDescarte)}` : ''}${f.motivo ? `: ${E(f.motivo)}` : ''}. No se envía a la factory ni cuenta en las specs. <button class="btn sm sec" type="button" data-restaurar="${E(f.id)}">Restaurar</button></div>` : sinEtapa ? `<div class="warnbox">Esta tarea está en el TEC pero todavía <b>no se ha enviado</b> a la cola de Desarrollo.</div>` : pathHTML(PATH_TAREA, i, malo)}
+    ${puedeDescartar ? `<div class="actions">${puedeCerrar && !yaConCommits ? `<button class="btn sm sec" type="button" data-cerrar="${E(f.id)}" title="Se hizo a mano o con otra herramienta: cuenta como hecha y no se ejecuta">Marcar como hecha</button>` : ''}${puedeEsperar ? `<button class="btn sm sec" type="button" data-pausar="${E(f.id)}" title="${f.etapa === 'En cola' ? 'Sigue en la cola, pero la factory no la coge hasta que la reanudes' : 'No saldrá marcada en «Enviar a Desarrollo» hasta que la reanudes'}">Poner en espera</button>` : ''}${puedeDevolver ? `<button class="btn sm sec" type="button" data-devolver="${E(f.id)}" title="La saca de la cola y vuelve a «Sin enviar», lista para enviarla más adelante">Devolver al backlog</button>` : ''}<button class="btn sm sec" type="button" data-descartar="${E(f.id)}" title="La quita de la cola y de «Enviar a Desarrollo»; se puede restaurar">Descartar esta tarea</button></div>` : ''}
     ${f.espera ? `<div class="warnbox">${E(f.espera)}. ${f.spec ? `<button class="btn sm sec" type="button" data-fco="spec_revision.md" data-fnota="sobre ${E(f.spec)}">Revisar la spec con IA</button>` : ''}</div>` : ''}
     ${f.pausada ? `<div class="warnbox"><b>Pausada</b> en ${E(f.etapa)}: resuelve el motivo (cuota, sesión) y vuelve a lanzar la factory; reanuda donde se quedó.</div>` : ''}
     ${malo && f.bloqueo ? `<div class="warnbox"><b>Bloqueada.</b> <pre class="mini">${E(f.bloqueo)}</pre></div>` : ''}
@@ -114,6 +116,19 @@ export function bindFicha(getProject, onChange, onConsola, refrescar = () => {})
     if (tr) { const n = Number(tr.dataset.ftrail), x = trail[n]; trail = trail.slice(0, n + 1); return openFicha(x.kind, x.id, false); }
     const c = e.target.closest('[data-fco]');
     if (c) { closeFicha(); return onConsola(c.dataset.fco, c.dataset.fnota); }
+    const ce = e.target.closest('[data-cerrar]');
+    if (ce) {
+      const id = ce.dataset.cerrar;
+      if (!confirm(`¿Marcar ${id} como hecha? Se hizo fuera de la factory: cuenta como hecha en su spec y en el avance, sale de la cola y no se ejecutará. El fichero pasa a tasks/done/ con «cierre: manual».`)) return;
+      const motivo = prompt('Nota (opcional): cómo o dónde se hizo', '') ?? '';
+      try {
+        const r = await postJson('/api/tareas/cerrar', { project: proyecto(), ids: [id], motivo });
+        const o = (r.omitidas || [])[0];
+        if (o) toast(`${o.id}: ${o.motivo}`, 'bad'); else toast(`${id} marcada como hecha`);
+        await refrescar(); if (!o) openFicha(trail.at(-1).kind, trail.at(-1).id, false);
+      } catch (err) { toast(err.message, 'bad'); }
+      return;
+    }
     const ps = e.target.closest('[data-pausar]'), rn = e.target.closest('[data-reanudar]');
     if (ps || rn) {
       const id = (ps || rn).dataset.pausar || (rn || ps).dataset.reanudar;

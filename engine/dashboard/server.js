@@ -379,6 +379,38 @@ export function createServer(opts = {}) {
     estadoCache.clear(); statusCache.clear();
     return { [poner ? 'enEspera' : 'reanudadas']: hechas, omitidas };
   }
+  // Marcar como hecha a mano: la tarea se hizo fuera de la factory (a mano, con otra herramienta). Pasa a tasks/done/ con `cierre: manual`, así cuenta como hecha
+  // en su spec y en el avance, sale de la cola y de «Enviar a Desarrollo» y el motor no la ejecuta. Una tarea del TEC sin enviar deja una marca (stub) en done/.
+  function cerrar(home, ids, nota) {
+    const vault = path.join(home, 'vault'), tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks'), done = path.join(tasksDir, 'done');
+    let activa = ''; try { activa = JSON.parse(readAll(path.join(home, '.factory', 'state.json'))).id || ''; } catch { /* sin tarea en curso */ }
+    const tec = parseTec(vault), hoy = today(), why = oneLine(nota, 200), hechas = [], omitidas = [];
+    for (const id of ids) {
+      if (id === activa) { omitidas.push({ id, motivo: 'se está ejecutando ahora' }); continue; }
+      const donde = ['pending', 'blocked', 'done', 'discarded'].map(k => ({ k, f: ls(path.join(tasksDir, k)).find(x => x.endsWith('.md') && !x.startsWith('_') && taskId(x) === id) })).find(x => x.f);
+      if (donde?.k === 'done') { omitidas.push({ id, motivo: 'ya estaba hecha' }); continue; }
+      if (donde?.k === 'discarded') { omitidas.push({ id, motivo: 'está descartada: restáurala primero' }); continue; }
+      fs.mkdirSync(done, { recursive: true });
+      const marca = `estado: hecha\ncierre: manual\ncerrada: ${hoy}\nnota: ${yamlStr(why)}\n`;
+      if (donde) {
+        const origen = path.join(tasksDir, donde.k, donde.f);
+        const txt = readAll(origen).replace(/\r\n/g, '\n');
+        const nuevo = /^---\n[\s\S]*?\n---/.test(txt)
+          ? txt.replace(/^---\n([\s\S]*?)\n---/, (m, h) => `---\n${h.replace(/^(estado|en_espera|en_espera_motivo):.*\n?/gm, '').replace(/\n+$/, '')}\n${marca}---`)
+          : `---\nid: ${id}\n${marca}---\n${txt}`;
+        writeNew(done, donde.f.replace(/\.md$/, ''), '.md', nuevo);
+        fs.unlinkSync(origen);
+      } else {
+        const t = tec.find(x => x.id === id);
+        if (!t) { omitidas.push({ id, motivo: 'no está en el TEC ni en la cola' }); continue; }
+        for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) fs.unlinkSync(path.join(tasksDir, 'waiting', m));
+        writeNew(done, `${t.id}-${slug(t.titulo)}`, '.md', `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nstub: true\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n${marca}---\nTarea del TEC hecha a mano, fuera de la factory.\n`);
+      }
+      hechas.push({ id });
+    }
+    estadoCache.clear(); statusCache.clear();
+    return { cerradas: hechas, omitidas };
+  }
   function restaurar(home, ids) {
     const tasksDir = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks'), dir = path.join(tasksDir, 'discarded');
     const hechas = [], omitidas = [];
@@ -519,13 +551,13 @@ export function createServer(opts = {}) {
         if (u.pathname.endsWith('/stop')) return json(res, 200, consola.stop());
         return json(res, 202, { id: consola.start(body) });
       }
-      if (req.method === 'POST' && (u.pathname === '/api/tareas/descartar' || u.pathname === '/api/tareas/restaurar' || u.pathname === '/api/tareas/devolver' || u.pathname === '/api/tareas/pausar' || u.pathname === '/api/tareas/reanudar')) {
+      if (req.method === 'POST' && (u.pathname === '/api/tareas/descartar' || u.pathname === '/api/tareas/restaurar' || u.pathname === '/api/tareas/devolver' || u.pathname === '/api/tareas/pausar' || u.pathname === '/api/tareas/reanudar' || u.pathname === '/api/tareas/cerrar')) {
         checkWrite(req);
         const body = await readBody(req, 32 * 1024);
         const home = homeOf(body.project);
         const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).filter(i => /^T-\d+$/.test(String(i))))].slice(0, 300);
         if (!ids.length) throw new HttpError(400, 'Indica al menos una tarea (T-nnn)');
-        return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : u.pathname.endsWith('/devolver') ? devolver(home, ids) : u.pathname.endsWith('/pausar') ? enEspera(home, ids, true, body.motivo) : u.pathname.endsWith('/reanudar') ? enEspera(home, ids, false) : restaurar(home, ids));
+        return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : u.pathname.endsWith('/devolver') ? devolver(home, ids) : u.pathname.endsWith('/cerrar') ? cerrar(home, ids, body.motivo) : u.pathname.endsWith('/pausar') ? enEspera(home, ids, true, body.motivo) : u.pathname.endsWith('/reanudar') ? enEspera(home, ids, false) : restaurar(home, ids));
       }
       if (req.method === 'POST' && u.pathname === '/api/estado/parte') {
         checkWrite(req);

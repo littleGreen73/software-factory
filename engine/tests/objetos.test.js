@@ -323,3 +323,31 @@ test('tareas manuales por entorno (🍎 Mac): salen marcadas, sin marcar en «en
   const f = fs.readdirSync(colaDir('pending')).find(x => x.startsWith('T-107'));
   assert.match(fs.readFileSync(path.join(colaDir('pending'), f), 'utf8'), /^entorno: 🍎$/m);
 });
+
+test('marcar como hecha a mano: pasa a done con cierre manual, cuenta como hecha en su spec y sale de la cola y de «enviar»', async () => {
+  const tec = V('03_Arquitectura_y_Codigo', 'TEC-01-x-Planificacion.md');
+  fs.appendFileSync(tec, '| T-108 | Hecha a mano sin enviar | backend | 1 | — | SPEC-001/FR-001 | 🪟 | ok |\n| T-109 | Hecha a mano en cola | backend | 1 | — | SPEC-001/FR-001 | 🪟 | ok |\n');
+  w(path.join(colaDir('pending'), 'T-109-hecha-a-mano-en-cola.md'), '---\nid: T-109\nestado: pendiente\nen_espera: true\nen_espera_motivo: "x"\n---\ncuerpo');
+  fs.rmSync(path.join(home, '.factory', 'state.json'), { force: true });
+  await new Promise(r => setTimeout(r, 2200));
+  const antes = (await get('/api/objetos?project=p')).json.specs.find(s => s.id === 'SPEC-001').tareas.hechas;
+  const r = await post('/api/tareas/cerrar', { project: 'p', ids: ['T-108', 'T-109', 'T-001', 'T-999'], motivo: 'hecha en el commit 0776259' });
+  assert.deepEqual(r.json.cerradas.map(x => x.id), ['T-108', 'T-109']);
+  const por = Object.fromEntries(r.json.omitidas.map(x => [x.id, x.motivo]));
+  assert.match(por['T-001'], /ya estaba hecha/); assert.match(por['T-999'], /ni en la cola/);
+  const f109 = fs.readdirSync(colaDir('done')).find(x => x.startsWith('T-109'));
+  const t109 = fs.readFileSync(path.join(colaDir('done'), f109), 'utf8');
+  assert.match(t109, /^estado: hecha$/m); assert.match(t109, /^cierre: manual$/m); assert.match(t109, /^nota: "hecha en el commit 0776259"$/m);
+  assert.doesNotMatch(t109, /en_espera/); assert.doesNotMatch(t109, /estado: pendiente/);
+  assert.ok(!fs.readdirSync(colaDir('pending')).some(x => x.startsWith('T-109')), 'sale de la cola');
+  assert.match(fs.readFileSync(path.join(colaDir('done'), fs.readdirSync(colaDir('done')).find(x => x.startsWith('T-108'))), 'utf8'), /^stub: true$/m);
+  const o = (await get('/api/objetos?project=p')).json;
+  assert.equal(o.tareas.find(x => x.id === 'T-108').etapa, 'Hecha'); assert.equal(o.tareas.find(x => x.id === 'T-109').etapa, 'Hecha');
+  assert.equal(o.specs.find(s => s.id === 'SPEC-001').tareas.hechas, antes + 2);
+  assert.ok(!(await get('/api/design?project=p')).json.handoff.some(h => ['T-108', 'T-109'].includes(h.id)), 'no se ofrecen para enviar');
+  fs.writeFileSync(path.join(home, '.factory', 'state.json'), JSON.stringify({ id: 'T-003', status: 'en curso', nextStage: 'build', round: 1 }));
+  await new Promise(r => setTimeout(r, 2200));
+  assert.match((await post('/api/tareas/cerrar', { project: 'p', ids: ['T-003'] })).json.omitidas[0].motivo, /ejecutando/);
+  assert.equal((await post('/api/tareas/cerrar', { project: 'p', ids: ['T-004'] }, '')).status, 403);
+  fs.rmSync(path.join(home, '.factory', 'state.json'), { force: true });
+});
