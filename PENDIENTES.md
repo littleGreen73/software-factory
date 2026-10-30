@@ -15,6 +15,13 @@
 | **H · LLM por API** | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Enviar a Desarrollo con prioridad, consola acoplada y tarjetas plegables (2026-10-30)
+- **Enviar a Desarrollo** (`design.js`, `ordenPrioridad()` en `status-lib.js`): lista agrupada por fase con casillas «Seleccionar todas» (estado intermedio y contador), «solo con spec aprobada o sin spec» y una casilla por fase; orden de ejecución sugerido (fase, luego dependencias por topología, luego número; los ciclos se rompen por el número menor) con `#n` y «depende de…»; las tareas con spec sin aprobar vienen sin marcar; «Enviar» se desactiva sin selección. Título y detalle ya no salen pegados.
+- **Consola acoplada** (`consola.js`, `#codock`): panel fijo abajo que ya no flota en cada vista; entrada «Consola» en la barra lateral; los botones «Ejecutar en la consola» la abren con el prompt preparado; el estado sobrevive a los repintados y al cambio de vista; `Esc` o ✕ la cierran.
+- **Tarjetas plegables** (`plegables.js`): pulsar el título contrae la tarjeta a una línea; «Contraer todo / Expandir todo»; recordado por proyecto, vista y título; en rejillas de altura fija una tarjeta contraída no deja hueco.
+- Tests: `objetos.test.js` (10, con el orden de prioridad y los ciclos). Verificado en el navegador con Hodie (50 tareas por enviar en 3 fases).
+- Pendiente: probar «Enviar» de verdad con un subconjunto (no se envió nada en la verificación) y decidir si el orden sugerido se puede reordenar a mano (hoy solo se calcula).
+
 ## Hecho: Rediseño, etapa 2 · fichas de spec y tarea (2026-10-30)
 - **`/api/ficha`** (`ficha()` en `status-lib.js`): una tarea devuelve sus ejecuciones (de `usage.jsonl`), sus commits (`git log --all --grep`, filtrados para que `T-001` no coja `T-0012`), su entrada de la bitácora, la nota de bloqueo y su fichero; una spec devuelve su resumen («Por qué»), sus FR con y sin tarea, las tareas y los REQ/TEC que la citan. Los identificadores se validan (`T-nnn` / `SPEC-nnn`) y las rutas son las reales de la bóveda (Obsidian).
 - **Ficha lateral** (`ficha.js`): path de chevrones, avisos, datos y tarjetas plegables; enlaces entre registros, migas, `Esc`, foco devuelto al cerrar y enlace profundo `#proyecto/vista/ID`. Los botones «Revisar con IA» cierran la ficha y dejan la consola preparada.

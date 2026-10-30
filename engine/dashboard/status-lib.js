@@ -96,6 +96,26 @@ export function parseStatus(text) {
 }
 
 // ---------- TEC (compartido con server.js) ----------
+// Orden de ejecución sugerido de las tareas por enviar: por fase y, dentro de cada fase, primero las que no dependen de nadie
+// y después las que dependen de otras (orden topológico por «Depende»); a igualdad, por número de tarea.
+export function ordenPrioridad(items) {
+  const num = id => Number((String(id).match(/\d+/) || [0])[0]);
+  const faseNum = f => { const m = String(f || '').match(/^F(\d+)/i); return m ? Number(m[1]) : 99; };
+  const ids = new Set(items.map(i => i.id));
+  const deps = i => [...new Set(String(i.depende || '').match(/T-\d+/g) || [])].filter(d => ids.has(d) && d !== i.id);
+  const out = [], hecho = new Set();
+  for (const f of [...new Set(items.map(i => faseNum(i.fase)))].sort((a, b) => a - b)) {
+    let resto = items.filter(i => faseNum(i.fase) === f).sort((a, b) => num(a.id) - num(b.id));
+    while (resto.length) {
+      const listos = resto.filter(i => deps(i).every(d => hecho.has(d) || !resto.some(r => r.id === d)));
+      const paso = listos.length ? listos : [resto[0]];                    // ciclo de dependencias: se rompe por el número menor
+      for (const i of paso) { out.push(i); hecho.add(i.id); }
+      resto = resto.filter(r => !paso.includes(r));
+    }
+  }
+  return out.map((i, k) => ({ ...i, prioridad: k + 1, dependeDe: deps(i) }));
+}
+
 export function parseTec(vault) {
   const dir = path.join(vault, '03_Arquitectura_y_Codigo');
   const out = [];

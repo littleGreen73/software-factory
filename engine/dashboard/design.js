@@ -81,10 +81,35 @@ const FORMS = {
       field('f-c', 'Criterios de «hecho» (uno por línea)', '<textarea id="f-c" name="criterios" rows="3" placeholder="Test: …&#10;Tests en verde"></textarea>') +
       field('f-r', 'Riesgo', '<select id="f-r" name="riesgo"><option value="bajo">Bajo</option><option value="alto">Alto (revisión humana)</option></select>') +
       field('f-s', 'Spec de Diseño (opcional)', `<select id="f-s" name="spec"><option value="">— ninguna: la factory escribe su spec —</option>${ctx.d.docs.specs.filter(s => !s.factory).map(s => `<option value="${E(s.id)}">${E(s.id)} · ${E(s.titulo)} (${E(s.estado)})</option>`).join('')}</select>`) }),
-  handoff: ctx => ({ titulo: 'Enviar a Desarrollo', ayuda: 'Crea en la cola las tareas del TEC que aún no están. Las que citan una spec sin aprobar esperarán.',
-    html: `<div class="hand">${ctx.d.handoff.map(h => `<div class="hrow"><label class="chk"><input type="checkbox" name="ids" value="${E(h.id)}" checked>
-      <span><b>${E(h.id)}</b> · ${E(h.titulo)}<span class="sub">${E(h.fase)}${h.spec ? ` · ${E(h.spec)} ${h.specAprobada ? '✔ aprobada' : '⏳ sin aprobar (esperará)'}` : ' · sin spec: la factory la escribirá'}</span></span></label>
-      <label class="chk small"><input type="checkbox" name="altos" value="${E(h.id)}"> riesgo alto</label></div>`).join('')}</div>` }),
+  handoff: ctx => {
+    // Orden de ejecución sugerido (el servidor ya los trae por fase y dependencias): se agrupan por fase, cada una con su casilla
+    const grupos = [];
+    for (const h of ctx.d.handoff) { const k = h.fase || 'Sin fase'; let g = grupos.find(x => x.fase === k); if (!g) grupos.push(g = { fase: k, items: [] }); g.items.push(h); }
+    const fila = h => `<div class="hrow"><label class="chk"><input type="checkbox" name="ids" value="${E(h.id)}" ${h.specAprobada === false ? '' : 'checked'}>
+      <span class="hmain"><span class="hprio" title="Orden de ejecución sugerido">#${h.prioridad}</span> <b>${E(h.id)}</b> · ${E(h.titulo)}<span class="sub">${h.spec ? `${E(h.spec)} ${h.specAprobada ? '✔ aprobada' : '⏳ sin aprobar (esperará)'}` : 'sin spec: la factory la escribirá'}${h.dependeDe.length ? ` · depende de ${E(h.dependeDe.join(', '))}` : ''}</span></span></label>
+      <label class="chk small"><input type="checkbox" name="altos" value="${E(h.id)}"> riesgo alto</label></div>`;
+    return { titulo: 'Enviar a Desarrollo', ayuda: 'Crea en la cola las tareas del TEC que aún no están, en el orden sugerido (por fase y dependencias). Las que citan una spec sin aprobar esperarán; vienen sin marcar.',
+      html: `<div class="hbar"><label class="chk"><input type="checkbox" id="h-all"> <b>Seleccionar todas</b></label><span class="hcount muted small" id="h-count"></span>
+        <label class="chk small"><input type="checkbox" id="h-ok"> solo con spec aprobada o sin spec</label></div>
+        <div class="hand">${grupos.map(g => `<div class="hgrp"><label class="chk hgh"><input type="checkbox" data-hfase> <b>${E(g.fase)}</b> <span class="muted small">· ${g.items.length} tarea(s)</span></label>${g.items.map(fila).join('')}</div>`).join('')}</div>`,
+      init(form) {
+        const ids = () => [...form.querySelectorAll('input[name="ids"]')];
+        const sync = () => {
+          const t = ids(), n = t.filter(i => i.checked).length;
+          const all = form.querySelector('#h-all'); all.checked = n === t.length && t.length > 0; all.indeterminate = n > 0 && n < t.length;
+          form.querySelectorAll('.hgrp').forEach(g => { const xs = [...g.querySelectorAll('input[name="ids"]')], c = xs.filter(i => i.checked).length, f = g.querySelector('[data-hfase]'); f.checked = c === xs.length; f.indeterminate = c > 0 && c < xs.length; });
+          form.querySelector('#h-count').textContent = `${n} de ${t.length} seleccionadas`;
+          form.querySelector('#dlg-ok').disabled = n === 0;
+        };
+        form.addEventListener('change', e => {
+          if (e.target.id === 'h-all') ids().forEach(i => { i.checked = e.target.checked; });
+          else if (e.target.dataset.hfase !== undefined) e.target.closest('.hgrp').querySelectorAll('input[name="ids"]').forEach(i => { i.checked = e.target.checked; });
+          else if (e.target.id === 'h-ok') { const ok = new Set(ctx.d.handoff.filter(h => h.specAprobada !== false).map(h => h.id)); ids().forEach(i => { i.checked = e.target.checked ? ok.has(i.value) : false; }); }
+          sync();
+        });
+        sync();
+      } };
+  },
 };
 
 function toB64(file) {
@@ -104,6 +129,7 @@ export function openDialog(kind, ctx) {
     <p class="muted small">${E(def.ayuda)}</p>${def.html}<div class="err" id="dlg-err" role="alert"></div>
     <div class="actions end"><button class="btn sec sm" type="button" data-cancel>Cancelar</button><button class="btn sm" id="dlg-ok" type="submit" value="ok">${kind === 'upload' ? 'Subir' : kind === 'handoff' ? 'Enviar' : 'Crear'}</button></div></form>`;
   const form = dlg.querySelector('form');
+  def.init?.(form);
   form.querySelector('[data-cancel]').addEventListener('click', () => dlg.close('cancel'));
   form.addEventListener('submit', async e => {
     e.preventDefault();

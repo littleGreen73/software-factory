@@ -145,3 +145,14 @@ test('ficha: identificadores no válidos y registros inexistentes', async () => 
   assert.equal((await get('/api/ficha?project=p&kind=task&id=T-999')).status, 404);
   assert.equal((await get('/api/ficha?project=nada&kind=task&id=T-001')).status, 404);
 });
+
+test('orden de prioridad de las tareas por enviar: por fase, sin dependencias primero y ciclos sin colgarse', async () => {
+  const { ordenPrioridad } = await import('../dashboard/status-lib.js');
+  const t = (id, fase, depende = '—') => ({ id, fase, depende });
+  const o = ordenPrioridad([t('T-205', 'F2 · Estándar'), t('T-102', 'F1 · MVP', 'T-101'), t('T-101', 'F1 · MVP'), t('T-103', 'F1 · MVP', 'T-102, T-101'), t('T-001', 'F0 · Base'), t('T-104', 'F1 · MVP', 'T-999')]);
+  assert.deepEqual(o.map(x => x.id), ['T-001', 'T-101', 'T-104', 'T-102', 'T-103', 'T-205'], 'fase, luego dependencias (T-999 no está en la lista y no bloquea)');
+  assert.deepEqual(o.map(x => x.prioridad), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(o.find(x => x.id === 'T-103').dependeDe, ['T-102', 'T-101']);
+  const ciclo = ordenPrioridad([t('T-1', 'F1', 'T-2'), t('T-2', 'F1', 'T-1')]);
+  assert.deepEqual(ciclo.map(x => x.id), ['T-1', 'T-2'], 'un ciclo de dependencias se rompe por el número menor');
+});

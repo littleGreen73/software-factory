@@ -310,3 +310,34 @@ pre.mini{margin:6px 0 0;max-height:140px}
 .acc.empty{display:flex;align-items:center;gap:12px;padding:12px 16px;opacity:.7}
 .id.big{font-size:14px}
 @media (prefers-reduced-motion:reduce){.pst .g{animation:none}}
+
+/* Enviar a Desarrollo: seleccionar todo, por fase y con orden de prioridad */
+.hbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:6px}.hbar .hcount{margin-left:auto}
+.hgrp{margin-bottom:6px}.hgh{position:sticky;top:0;background:var(--card);padding:8px 0 4px;z-index:1;color:var(--text)}
+.hrow .hmain{display:block;min-width:0}.hrow .hmain .sub{display:block}
+.hprio{display:inline-block;min-width:30px;text-align:center;font:600 11.5px var(--mono);color:var(--accent-t);background:color-mix(in srgb,var(--accent) 12%,transparent);border-radius:999px;padding:1px 6px;margin-right:4px}
+.hrow{align-items:flex-start}
+
+/* consola acoplada: fija abajo, ocupa el ancho del panel y no tapa la vista (la vista se encoge) */
+.codock{display:none;flex:0 0 auto;height:min(320px,40vh);margin:10px -20px -18px;border-top:1px solid var(--line-strong);background:var(--card);flex-direction:column;min-height:0}
+.codock.on{display:flex}
+.co-head{display:flex;align-items:center;gap:10px;padding:8px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}.co-head .iconbtn{margin-left:auto}
+.co-body{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 20px 12px;gap:6px}
+.co-body .co-form{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin:0}
+.co-body .co-help{margin:0}
+.co-body .co-out{flex:1;min-height:60px;height:auto;max-height:none;margin:0;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12.5px}
+.nav a[data-consola][aria-current=true]{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent-t);font-weight:600}
+@media (max-width:900px){.codock{margin:10px 0 0;height:50vh}}
+
+/* tarjetas plegables: el título se pulsa para contraer/expandir; contraída solo queda el título */
+.card.cl>.cl-h{cursor:pointer;user-select:none;position:relative}
+.card.cl>.cl-h::after{content:"▸";float:right;color:var(--muted);font-size:12px;line-height:1;transition:transform .15s;transform:rotate(90deg);margin-left:8px}
+.card.cl.closed>.cl-h::after{transform:none}
+.card.cl>.dhead.cl-h::after{float:none;margin-left:auto}
+.card.cl.closed>*:not(.cl-h){display:none}
+.card.cl.closed{max-height:none;overflow:visible;height:auto}
+.card.cl>.cl-h:hover{color:var(--accent-t)}.card.cl>.cl-h:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.card.cl.closed>.label{margin-bottom:0}
+/* en rejillas de altura fija (fill), una tarjeta contraída no debe dejar un hueco del tamaño de la fila */
+.grid:has(>.card.cl.closed){grid-template-rows:none;grid-auto-rows:auto;min-height:0;align-items:start}
+.grid>.card.cl.closed{height:auto;align-self:start}

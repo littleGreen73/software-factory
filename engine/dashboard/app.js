@@ -6,9 +6,10 @@ import { designHTML, designStates, designDetails, designNextIndex, bindDesign } 
 import { openGuide, openDocs, openWiki } from './guide.js';
 import { openNuevo } from './nuevo.js';
 import { startLive, liveHTML, liveState } from './live.js';
-import { consolaHTML, bindConsola, prepararPrompt } from './consola.js';
+import { bindConsola, prepararPrompt, syncConsola, toggleConsola, consolaAbierta } from './consola.js';
 import { objetosHTML, bindObjetos } from './objetos.js';
 import { openFicha, bindFicha } from './ficha.js';
+import { aplicarPlegables, bindPlegables } from './plegables.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, objetosData = {}, timer = null;
@@ -105,12 +106,13 @@ function devHTML(d, s) {
         ${d.bloqueadas.length ? `<div class="group">Bloqueadas · ${d.bloqueadas.length} (revisar a mano)</div>${rows(d.bloqueadas, 'warn')}` : ''}</div>
       <div class="card fit tall"><div class="label">Ramas por revisar · ${ramas.length}</div>
         ${ramas.length ? rows(ramas, 'wip', true) : '<div class="muted small">Todo fusionado: no hay ramas a la espera.</div>'}
-        <div class="group">Últimos commits</div><pre>${E(d.commits.join('\n') || 'Sin commits')}</pre></div></div>
-    ${consolaHTML()}`;
+        <div class="group">Últimos commits</div><pre>${E(d.commits.join('\n') || 'Sin commits')}</pre></div></div>`;
 }
 
 function render() {
   renderInner();
+  syncConsola();
+  aplicarPlegables($('detail'), `${sel}:${tab}`);
   startLive(tab === 'desarrollo' && data[sel] && !data[sel].error ? sel : '');
 }
 function renderInner() {
@@ -131,17 +133,18 @@ function renderInner() {
   const titulo = { specs: 'Specs', tareas: 'Tareas', diseno: 'Diseño', desarrollo: 'Desarrollo', estado: 'Estado' }[tab];
   const tabs = `<div class="h1s">${titulo}<span class="muted small"> · ${E(sel)}</span></div>`;
   const body = tab === 'specs' || tab === 'tareas'
-    ? `${tab === 'tareas' ? '<div id="asm-slot"></div>' : ''}<div class="oview">${objetosData[sel] ? objetosHTML(tab, objetosData[sel]) : skeleton(3)}</div>${consolaHTML()}`
+    ? `${tab === 'tareas' ? '<div id="asm-slot"></div>' : ''}<div class="oview">${objetosData[sel] ? objetosHTML(tab, objetosData[sel]) : skeleton(3)}</div>`
     : tab === 'diseno'
-    ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : skeleton(3)}</div>${consolaHTML()}`
+    ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : skeleton(3)}</div>`
     : tab === 'estado'
-      ? (estadoData[sel] ? estadoHTML(estadoData[sel]) + consolaHTML() : skeleton(3))
+      ? (estadoData[sel] ? estadoHTML(estadoData[sel]) : skeleton(3))
       : devHTML(d, s);
   const strip = tab === 'specs' || tab === 'tareas' ? '' : estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
   const docBtn = (k, label) => `<button class="btn sec sm" type="button" data-doc="${k}">${label}</button>`;
   const obs = d.vault ? `<a class="btn sec sm" href="obsidian://open?path=${encodeURIComponent(d.vault)}" title="Abrir la bóveda de conocimiento en Obsidian">Obsidian</a>` : '';
   const wikiBtn = `<button class="btn sec sm" type="button" data-wiki="indice" title="Leer el wiki de la bóveda de conocimiento">Wiki</button>`;
-  const tools = (tab === 'estado' ? docBtn('status', 'STATUS') + docBtn('bitacora', 'Bitácora') : docBtn('bitacora', 'Bitácora')) + wikiBtn + obs;
+  const plegar = tab === 'specs' || tab === 'tareas' ? '' : `<button class="btn sec sm" type="button" data-cl-all="close" title="Contraer todas las tarjetas: solo queda el título">Contraer todo</button><button class="btn sec sm" type="button" data-cl-all="open">Expandir todo</button>`;
+  const tools = plegar + (tab === 'estado' ? docBtn('status', 'STATUS') + docBtn('bitacora', 'Bitácora') : docBtn('bitacora', 'Bitácora')) + wikiBtn + obs;
   det.innerHTML = `<div class="toolbar">${tabs}<div class="tools">${tools}</div></div>${strip}${body}`;
   const slot = $('asm-slot');
   if (!slot) return;
@@ -233,7 +236,8 @@ $('detail').addEventListener('click', e => {
 // Barra lateral: secciones, contadores y ocultar/mostrar
 function renderNav() {
   const o = objetosData[sel], n = { specs: o?.specs.length, tareas: o?.tareas.length };
-  $('nav').innerHTML = NAV.map(([grupo, items]) => `<div class="ng">${grupo}</div>${items.map(([k, ic, l]) => `<a href="#${E(sel)}/${k}" data-tab="${k}" title="${l}"${tab === k ? ' aria-current="page"' : ''}><span class="ic" aria-hidden="true">${ic}</span><span class="lb">${l}</span>${n[k] != null ? `<span class="nn">${n[k]}</span>` : ''}</a>`).join('')}`).join('');
+  const herr = `<div class="ng">Herramientas</div><a href="#" data-consola title="Consola de la factory: acciones y prompts de la bóveda"${consolaAbierta() ? ' aria-current="true"' : ''}><span class="ic" aria-hidden="true">›_</span><span class="lb">Consola</span></a>`;
+  $('nav').innerHTML = NAV.map(([grupo, items]) => `<div class="ng">${grupo}</div>${items.map(([k, ic, l]) => `<a href="#${E(sel)}/${k}" data-tab="${k}" title="${l}"${tab === k ? ' aria-current="page"' : ''}><span class="ic" aria-hidden="true">${ic}</span><span class="lb">${l}</span>${n[k] != null ? `<span class="nn">${n[k]}</span>` : ''}</a>`).join('')}`).join('') + herr;
 }
 function irA(k) {
   if (!TABS.includes(k) || k === tab) return;
@@ -249,7 +253,9 @@ document.addEventListener('keydown', e => { if (e.key === '[' && !['INPUT', 'SEL
 if (store.get('side') === '1') toggleSide(true);
 bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id));
 bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota));
-bindConsola($('detail'), () => sel, () => render(), () => load());
+bindPlegables($('detail'), () => `${sel}:${tab}`);
+bindConsola($('codock'), () => sel, () => load(), () => renderNav());
+$('nav').addEventListener('click', e => { if (e.target.closest('[data-consola]')) { e.preventDefault(); toggleConsola(); } });
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
 $('refresh').addEventListener('click', load);
 $('guide').addEventListener('click', () => openGuide('uso'));
