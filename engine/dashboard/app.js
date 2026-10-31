@@ -1,21 +1,21 @@
-﻿// Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
+// Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
 import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme, toast, postJson, postConPlan } from './ui.js';
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
 import { destino, goAttrs, idDeTarea, FILTROS } from './nav.js';
 import { getAssembly, hideTip } from './assembly.js';
 import { designHTML, designStates, designDetails, designNextIndex, bindDesign, stageLabel, enfocarEtapa, salirFoco, focoActivo, STAGE_OPEN, openDialog } from './design.js';
-import { openGuide, openDocs, openWiki } from './guide.js';
+import { openGuide, openDocs, openWiki, closePanel } from './guide.js';
 import { openNuevo } from './nuevo.js';
 import { startLive, liveHTML, liveState } from './live.js';
 import { bindConsola, prepararPrompt, syncConsola, toggleConsola, consolaAbierta } from './consola.js';
 import { objetosHTML, bindObjetos, OBJ, inPhase } from './objetos.js';
-import { openFicha, bindFicha } from './ficha.js';
+import { openFicha, bindFicha, closeFicha, fichaAbierta } from './ficha.js';
 import { aplicarPlegables, bindPlegables } from './plegables.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
 import { proveedoresHTML, loadCuota, loadConfig, provCfg } from './proveedores.js';
 import { configHTML, bindConfig } from './provconfig.js';
 import { bindEditor } from './editor.js';
-import { documentosHTML, documentosMontado, bindDocumentos } from './documentos.js';
+import { documentosHTML, documentosMontado, bindDocumentos, abrirDocumento } from './documentos.js';
 import { bindTutorial } from './tutorial.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, objetosData = {}, timer = null;
@@ -374,7 +374,16 @@ async function masiva(accion) {
   } catch (e) { toast(e.message, 'bad'); }
 }
 bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas, devolverTodas, masiva);
-bindEditor(() => sel);
+// Todo documento (data-md, «Editar» del wiki, notas nuevas) se abre en la vista Documentos, en su pestaña y en su línea
+async function abrirEnDocumentos(project, ruta, linea) {
+  if (fichaAbierta()) closeFicha();
+  if ($('drawer')?.classList.contains('on')) closePanel();
+  salirFoco();
+  if (project && project !== sel && names.includes(project)) { sel = project; store.set('proj', sel); }
+  if (tab !== 'documentos') irA('documentos'); else render();
+  await abrirDocumento(ruta, linea, sel);
+}
+bindEditor(() => sel, abrirEnDocumentos);
 bindDocumentos($('detail'));
 bindFicha(() => sel,  id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota), async () => { await Promise.all([loadObjetos(), loadEstado()]); render(); });
 bindPlegables($('detail'), () => `${sel}:${tab}`);

@@ -10,7 +10,6 @@ import { resolver, resolverDuda, leer, MdError } from '../dashboard/mdstore.js';
 import { designHTML, stageLabel, STAGE_OPEN } from '../dashboard/design.js';
 import { fmChips, dudaHTML, wikiBodyHTML, WIKI_TABS } from '../dashboard/guide.js';
 import { esDuda } from '../dashboard/documentos.js';
-import { lineaRango } from '../dashboard/editor.js';
 import { mdLink, mdRel } from '../dashboard/ui.js';
 
 const codigo = f => { try { f(); return 0; } catch (e) { assert.ok(e instanceof MdError, e.message); return e.status; } };
@@ -142,9 +141,6 @@ test('Documentos y editor: esDuda, salto a línea y enlace con data-linea', () =
   assert.equal(esDuda('revisar/T-1-bloqueada.md'), false);
   assert.equal(esDuda('revisar/resueltas/iva.md'), false);
   assert.equal(esDuda('wiki/a.md'), false);
-  assert.deepEqual(lineaRango('a\nbb\nccc', 2), [2, 4, 2]);
-  assert.deepEqual(lineaRango('a\nbb', 99), [2, 4, 2]);
-  assert.deepEqual(lineaRango('a', 0), [0, 1, 1]);
   assert.equal(mdRel({ rel: 'wiki/a.md', ruta: 'C:/x/vault/wiki/a.md' }), 'wiki/a.md');
   const a = mdLink('FR-001 · Login', { rel: 'specs/S.md' }, 12);
   assert.match(a, /data-md="specs\/S\.md"/);

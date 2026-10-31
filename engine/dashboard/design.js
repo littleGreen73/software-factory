@@ -251,7 +251,7 @@ export function bindDesign(root, ctx) {
       const n = prompt(`Nombre de la primera nota en ${b.dataset.carpeta}/:`); if (!n?.trim()) return;
       try {
         const r = await postJson('/api/md/nuevo', { project: ctx().project, ruta: `${b.dataset.carpeta}/${n.trim().replace(/\.md$/i, '').replace(/[\\/:*?"<>|]/g, '-')}.md`, markdown: `# ${n.trim()}\n` });
-        toast(`Creado ${r.ruta}`); (await import('./editor.js')).openEditor(ctx().project, r.ruta); ctx().refresh?.();
+        toast(`Creado ${r.ruta}`); (await import('./editor.js')).openEditor(ctx().project, r.ruta, 1); ctx().refresh?.();
       } catch (err) { toast(err.message, 'bad'); }
     }
     else if (!ctx().d) toast('Espera a que cargue el diseño', 'bad');

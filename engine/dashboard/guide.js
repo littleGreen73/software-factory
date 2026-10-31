@@ -63,7 +63,7 @@ function build() {
 }
 
 async function crearNota(ruta, titulo) {
-  try { const r = await postJson('/api/md/nuevo', { project: wikiProject, ruta, markdown: `# ${titulo}\n` }); toast(`Creado ${r.ruta}`); const { openEditor } = await import('./editor.js'); openEditor(wikiProject, r.ruta); }
+  try { const r = await postJson('/api/md/nuevo', { project: wikiProject, ruta, markdown: `# ${titulo}\n` }); toast(`Creado ${r.ruta}`); const { openEditor } = await import('./editor.js'); openEditor(wikiProject, r.ruta, 1); }
   catch (er) { toast(er.message, 'bad'); }
 }
 
