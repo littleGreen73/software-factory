@@ -650,7 +650,7 @@ export function createServer(opts = {}) {
           const propios = provStore.listar(provFile);
           const mapa = k => { const m = cfg.match(new RegExp(`^\\s*${k}\\s*=\\s*@\\{([^}]*)\\}`, 'm')); const o = {}; if (m) for (const x of m[1].matchAll(/(\w+)\s*=\s*'([^']*)'/g)) o[x[1]] = x[2]; return o; };
           const lista = (cfg.match(/^\s*ProviderFallback\s*=\s*@\(([^)]*)\)/m) || [])[1] || '';
-          return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES });
+          return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES, limites: provStore.leerLimites(cfg) });
         }
         if (u.pathname === '/api/live') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, liveSummary(h, await documentIndex.call(h, 'live'))); }
         if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(await designStatus(h, u.searchParams.get('fase') || ''), h)); }
@@ -684,9 +684,10 @@ export function createServer(opts = {}) {
         }
         throw new HttpError(404, 'No encontrado');
       }
-      if (req.method === 'POST' && ['/api/proveedores/guardar', '/api/proveedores/borrar', '/api/proveedores/asignar', '/api/proveedores/proteger'].includes(u.pathname)) {
+      if (req.method === 'POST' && ['/api/proveedores/guardar', '/api/proveedores/borrar', '/api/proveedores/asignar', '/api/proveedores/proteger', '/api/proveedores/limites'].includes(u.pathname)) {
         checkWrite(req, res);
         const body = await readBody(req, 16 * 1024);
+        if (u.pathname.endsWith('/limites')) return json(res, 200, { limites: provStore.guardarLimites(path.join(homeOf(body.project), 'factory.psd1'), body.limites || {}) });
         if (u.pathname.endsWith('/proteger')) return json(res, 200, provStore.protegerExistentes(provFile));
         if (u.pathname.endsWith('/guardar')) return json(res, 200, { nombre: provStore.alta(provFile, body) });
         if (u.pathname.endsWith('/borrar')) { provStore.baja(provFile, String(body.nombre || '')); return json(res, 200, { ok: true }); }

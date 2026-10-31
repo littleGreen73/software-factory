@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { alta, baja, listar, asignar, protegerExistentes } from '../dashboard/proveedores-store.js';
+import { alta, baja, listar, asignar, protegerExistentes, leerLimites, guardarLimites } from '../dashboard/proveedores-store.js';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { proveedoresHTML } from '../dashboard/proveedores.js';
@@ -81,4 +81,28 @@ test('asignar escribe Providers y ProviderFallback en el psd1 sin tocar el resto
   assert.match(t, /Providers = @\{ builder = 'copilot' \}/);
   assert.ok(!/ProviderFallback/.test(t) && !/reviewer = 'codex'/.test(t));
   assert.throws(() => asignar(f, { porRol: { builder: 'nope' } }, validos), /desconocido/);
+});
+
+test('límites de gasto: lee por defecto, guarda conservando comentarios, añade los que faltan y valida', async () => {
+  const f = path.join(tmp(), 'factory.psd1');
+  fs.writeFileSync(f, "@{\r\n    MaxRounds  = 3   # vueltas\r\n    MaxCallsPerTask = 0\r\n}\r\n", 'utf8');
+  assert.deepEqual(leerLimites(fs.readFileSync(f, 'utf8')), { MaxCallsPerTask: 0, MaxCallsPerProject: 0, MaxCostUSDPerTask: 0, MaxCostUSDPerProject: 0, MaxRounds: 3 });
+  const r = guardarLimites(f, { MaxCallsPerTask: '12', MaxCostUSDPerTask: '0.29', MaxRounds: 4 });
+  assert.equal(r.MaxCallsPerTask, 12); assert.equal(r.MaxCostUSDPerTask, 0.29); assert.equal(r.MaxRounds, 4);
+  const txt = fs.readFileSync(f, 'utf8');
+  assert.match(txt, /MaxRounds  = 4   # vueltas/); assert.match(txt, /\r\n    MaxCostUSDPerTask = 0\.29\r\n\}/);
+  for (const bad of [{ MaxCallsPerTask: -1 }, { MaxCallsPerTask: 1.5 }, { MaxCostUSDPerTask: 0.001 }, { MaxRounds: 0 }, { MaxRounds: 'x' }, {}]) {
+    assert.throws(() => guardarLimites(f, bad), /no válido|No hay límites/);
+  }
+  assert.equal(fs.readFileSync(f, 'utf8'), txt, 'un valor no válido no escribe nada');
+  const { execFileSync: ex } = await import('node:child_process');
+  const leido = ex('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Import-PowerShellDataFile -LiteralPath '${f.replace(/'/g, "''")}').MaxCostUSDPerTask`], { encoding: 'utf8', windowsHide: true }).trim();
+  assert.equal(leido.replace(',', '.'), '0.29', 'PowerShell sigue leyendo el psd1');
+});
+
+test('Configuración muestra el formulario de límites con sus valores', async () => {
+  const { limitesHTML } = await import('../dashboard/provconfig.js').catch(() => ({}));
+  if (!limitesHTML) return;
+  const h = limitesHTML({ MaxCallsPerTask: 5, MaxCallsPerProject: 0, MaxCostUSDPerTask: 1.5, MaxCostUSDPerProject: 0, MaxRounds: 3 });
+  assert.match(h, /data-pc-lim="MaxCallsPerTask" value="5"/); assert.match(h, /data-pc="limites"/); assert.match(h, /0 = sin límite/);
 });

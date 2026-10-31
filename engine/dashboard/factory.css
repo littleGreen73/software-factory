@@ -275,6 +275,7 @@ svg.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;st
 .app.collapsed .nav a{justify-content:center;padding:9px 0}.app.collapsed .brandrow{flex-direction:column}
 .oview{flex:1 1 0;min-height:0;overflow:auto;padding-bottom:20px}
 .otools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
+.opag{display:flex;gap:12px;align-items:center;justify-content:center;margin:12px 0 0}
 .filters{display:flex;gap:6px;flex-wrap:wrap}.filter{border:1px solid var(--line-strong);background:var(--card);border-radius:999px;padding:5px 12px;font:600 13px var(--font);color:var(--muted);cursor:pointer}
 .filter .n{opacity:.7;font-weight:500;margin-left:2px}.filter[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:transparent}
 .osearch{margin-left:auto;display:flex;align-items:center;gap:8px;background:var(--elev);border:1px solid var(--line);border-radius:10px;padding:6px 10px;min-width:200px}

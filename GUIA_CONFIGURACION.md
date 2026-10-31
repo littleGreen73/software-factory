@@ -119,7 +119,7 @@ ProviderModels   = @{ copilot = 'claude-sonnet-5.5'; codex = 'gpt-5-codex' }   #
 - Solo se cambia de proveedor por **cuota**; un timeout o una sesión caducada pausan la tarea. El proveedor queda en `usage.jsonl`, en los logs y en la actividad en vivo.
 - Pendiente: mostrar el proveedor en el panel, probar una tarea corta real por proveedor y la API directa con clave (DeepSeek, Gemini…).
 
-Los límites `MaxCallsPerTask`, `MaxCallsPerProject`, `MaxCostUSDPerTask` y `MaxCostUSDPerProject` se configuran en `factory.psd1`, no todavía mediante un formulario del panel. Ausentes o 0: desactivados. Consulta la guía de uso para el alcance de los contadores, reintentos y costes desconocidos.
+Los límites `MaxCallsPerTask`, `MaxCallsPerProject`, `MaxCostUSDPerTask` y `MaxCostUSDPerProject` se configuran en **Configuración → Límites de gasto** (junto con `MaxRounds`) o a mano en `factory.psd1`; el formulario valida (enteros ≥ 0, importes con hasta 2 decimales, vueltas 1–20), conserva los comentarios del fichero y no escribe nada si algún valor no es válido. Ausentes o 0: desactivados. Consulta la guía de uso para el alcance de los contadores, reintentos y costes desconocidos.
 
 ### Variables y claves de proveedores personalizados
 

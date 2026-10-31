@@ -1,7 +1,13 @@
 // Vistas por OBJETO (Specs y Tareas): tablas con filtros, búsqueda y agrupación por fase. Cada fila lleva su estado en el proceso (vía de chevrones).
 import { E, chip, formatCostUSD } from './ui.js';
 
-export const OBJ = { filtro: { specs: 'todas', tareas: 'todas' }, agrupar: false, q: '', fase: '' };
+export const OBJ = { filtro: { specs: 'todas', tareas: 'todas' }, agrupar: false, q: '', fase: '', pagina: { specs: 1, tareas: 1 } };
+export const POR_PAGINA = 50;
+// Página visible (1..n) de una lista ya filtrada; corrige la página si la lista encoge
+export function paginar(items, pagina, por = POR_PAGINA) {
+  const paginas = Math.max(1, Math.ceil(items.length / por)), p = Math.min(Math.max(1, pagina | 0 || 1), paginas);
+  return { items: items.slice((p - 1) * por, p * por), pagina: p, paginas, desde: items.length ? (p - 1) * por + 1 : 0, hasta: Math.min(p * por, items.length), total: items.length };
+}
 export const inPhase = it => !OBJ.fase || (it.fase || 'SIN-FASE') === OBJ.fase;
 const EN_CURSO = ['Spec', 'Build', 'Review', 'Tests', 'Cierre'];
 const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad', Descartada: '', 'En espera': 'warn' };
@@ -55,13 +61,16 @@ function tabla(kind, o) {
   const cab = kind === 'specs'
     ? '<th>ID</th><th>Título</th><th>Fase</th><th>RF</th><th>Estado</th><th>Tareas</th><th>Coste*</th>'
     : '<th>ID</th><th>Título</th><th>Spec</th><th>Fase</th><th>Proceso</th><th>Riesgo</th><th>Coste*</th>';
+  const pg = paginar(OBJ.agrupar ? grupos(vis, o.fases).flatMap(g => g.items) : vis, OBJ.pagina[kind]);
+  OBJ.pagina[kind] = pg.pagina;
   const cuerpo = OBJ.agrupar
-    ? grupos(vis, o.fases).map(g => `<tr class="grp"><td colspan="${cols}">${E(g.nombre)} · ${g.items.length}</td></tr>${g.items.map(fila).join('')}`).join('')
-    : vis.map(fila).join('');
+    ? grupos(pg.items, o.fases).map(g => `<tr class="grp"><td colspan="${cols}">${E(g.nombre)} · ${g.items.length}</td></tr>${g.items.map(fila).join('')}`).join('')
+    : pg.items.map(fila).join('');
+  const pie = pg.paginas > 1 ? `<div class="opag" role="navigation" aria-label="Páginas"><button class="btn sm sec" type="button" data-opagina="${pg.pagina - 1}" ${pg.pagina <= 1 ? 'disabled' : ''}>‹ Anterior</button><span class="small muted">${pg.desde}–${pg.hasta} de ${pg.total} · página ${pg.pagina} de ${pg.paginas}</span><button class="btn sm sec" type="button" data-opagina="${pg.pagina + 1}" ${pg.pagina >= pg.paginas ? 'disabled' : ''}>Siguiente ›</button></div>` : '';
   const vacio = !items.length
     ? (kind === 'specs' ? 'Este proyecto todavía no tiene specs. Se crean en Diseño (Specs aprobadas) o las escribe la factory.' : 'Todavía no hay tareas: llegan del TEC (Diseño → Desarrollo) o de la cola.')
     : 'Nada con ese filtro.';
-  return `<table class="otbl"><thead><tr>${cab}</tr></thead><tbody>${cuerpo || `<tr><td colspan="${cols}" class="muted">${vacio}</td></tr>`}</tbody></table>`;
+  return `<table class="otbl"><thead><tr>${cab}</tr></thead><tbody>${cuerpo || `<tr><td colspan="${cols}" class="muted">${vacio}</td></tr>`}</tbody></table>${pie}`;
 }
 
 export function objetosHTML(kind, o) {
@@ -89,9 +98,11 @@ export function bindObjetos(root, getKind, repaint, onOpen, onRestaurarTodas = (
     const m = e.target.closest('[data-omasiva]'); if (m) { onMasiva(m.dataset.omasiva); return; }
     if (e.target.closest('[data-odevolver-todas]')) { onDevolverTodas(); return; }
     if (e.target.closest('[data-orestaurar-todas]')) { onRestaurarTodas(); return; }
+    const pgb = e.target.closest('[data-opagina]');
+    if (pgb) { OBJ.pagina[getKind()] = +pgb.dataset.opagina || 1; repaint(); return; }
     const f = e.target.closest('[data-ofiltro]');
-    if (e.target.closest('[data-ofase-quitar]')) { OBJ.fase = ''; repaint(); return; }
-    if (f) { OBJ.filtro[getKind()] = f.dataset.ofiltro; repaint(); return; }
+    if (e.target.closest('[data-ofase-quitar]')) { OBJ.fase = ''; OBJ.pagina[getKind()] = 1; repaint(); return; }
+    if (f) { OBJ.filtro[getKind()] = f.dataset.ofiltro; OBJ.pagina[getKind()] = 1; repaint(); return; }
     const g = e.target.closest('[data-oagrupar]');
     if (g) { OBJ.agrupar = g.dataset.oagrupar === '1'; repaint(); return; }
     const o = e.target.closest('[data-obj]');
@@ -100,7 +111,7 @@ export function bindObjetos(root, getKind, repaint, onOpen, onRestaurarTodas = (
   root.addEventListener('keydown', e => { if (e.key === 'Enter') { const o = e.target.closest?.('tr[data-obj]'); if (o) { const [k, id] = o.dataset.obj.split(':'); onOpen(k, id); } } });
   root.addEventListener('input', e => {
     if (e.target.id !== 'osearch') return;
-    OBJ.q = e.target.value; const pos = e.target.selectionStart; repaint();
+    OBJ.q = e.target.value; OBJ.pagina[getKind()] = 1; const pos = e.target.selectionStart; repaint();
     const i = document.getElementById('osearch'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch { /* tipo search */ } }
   });
 }

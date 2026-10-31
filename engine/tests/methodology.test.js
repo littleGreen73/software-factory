@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { confirmTaskDiscard } from '../dashboard/ui.js';
 import { designHTML, designStates } from '../dashboard/design.js';
 import { destino } from '../dashboard/nav.js';
-import { OBJ, inPhase, objetosHTML } from '../dashboard/objetos.js';
+import { OBJ, inPhase, objetosHTML, paginar, POR_PAGINA } from '../dashboard/objetos.js';
 
 const text = relative => fs.readFileSync(new URL('../../' + relative, import.meta.url), 'utf8');
 
@@ -98,4 +98,20 @@ test('hallazgosHTML: resumen, confirmados primero, escape y prompts del reviewer
   assert.match(rev, /^`VEREDICTO: OK` o `VEREDICTO: FALLOS`$/m);
   assert.match(ver, /el hallazgo es falso/); assert.match(ver, /VERIFICACION: HECHA/);
   assert.match(text('engine/prompts/CHANGELOG.md'), /Reviewer 1\.1\.0/);
+});
+
+test('paginación de Specs/Tareas: 50 por página, corrige la página fuera de rango y pinta el pie', () => {
+  const xs = Array.from({ length: 120 }, (_, i) => i);
+  assert.equal(POR_PAGINA, 50);
+  const p1 = paginar(xs, 1); assert.equal(p1.items.length, 50); assert.equal(p1.paginas, 3); assert.equal(p1.desde, 1); assert.equal(p1.hasta, 50);
+  const p3 = paginar(xs, 3); assert.equal(p3.items.length, 20); assert.equal(p3.hasta, 120);
+  assert.equal(paginar(xs, 9).pagina, 3); assert.equal(paginar(xs, 0).pagina, 1); assert.equal(paginar([], 4).pagina, 1); assert.equal(paginar([], 1).desde, 0);
+  const tareas = Array.from({ length: 60 }, (_, i) => ({ id: `T-${String(i + 1).padStart(3, '0')}`, titulo: `t${i}`, etapa: 'En cola', fase: '', specs: [] }));
+  const prev = { ...OBJ, filtro: { ...OBJ.filtro }, pagina: { ...OBJ.pagina } };
+  try {
+    Object.assign(OBJ, { fase: '', q: '', agrupar: false, filtro: { specs: 'todas', tareas: 'todas' }, pagina: { specs: 1, tareas: 2 } });
+    const h = objetosHTML('tareas', { tareas, specs: [], fases: [], pathTarea: ['En cola', 'Hecha'] });
+    assert.match(h, /51–60 de 60 · página 2 de 2/); assert.match(h, /data-obj="task:T-051"/); assert.doesNotMatch(h, /data-obj="task:T-001"/);
+    assert.match(h, /data-opagina="1"/);
+  } finally { Object.assign(OBJ, prev); }
 });

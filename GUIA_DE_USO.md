@@ -206,7 +206,7 @@ La tarjeta **Trazabilidad por fase** muestra el árbol (fase → requisito → s
 
 **Navegación por objetos** (rediseño, etapa 1). A la izquierda hay una **barra lateral** que se oculta con el botón `«` o con la tecla `[` (queda solo con iconos y se recuerda). Tiene dos grupos: **Objetos** (Specs y Tareas, con su contador) y **Vistas actuales** (Diseño, Desarrollo y Estado, que seguirán un tiempo hasta que sus contenidos pasen a los objetos). El selector de proyecto está arriba de la barra.
 
-- **Specs** y **Tareas** son tablas con filtros por estado (con su recuento), búsqueda y el interruptor **Agrupar por fase**. Cada tarea lleva su **vía de chevrones**: En cola ▸ Spec ▸ Build ▸ Review ▸ Tests ▸ Cierre ▸ Hecha (verde lo hecho, índigo la etapa actual, rojo si está bloqueada); si la spec de una tarea no está aprobada, la fila dice que espera. En Tareas, encima de la tabla, está la **línea de montaje** de engranajes, ahora con vía de chevrones que se encienden en cadena cuando el trabajo fluye.
+- **Specs** y **Tareas** son tablas con filtros por estado (con su recuento), búsqueda y el interruptor **Agrupar por fase**. Las tablas se paginan de 50 en 50 (‹ Anterior / Siguiente ›; filtrar o buscar vuelve a la página 1). Cada tarea lleva su **vía de chevrones**: En cola ▸ Spec ▸ Build ▸ Review ▸ Tests ▸ Cierre ▸ Hecha (verde lo hecho, índigo la etapa actual, rojo si está bloqueada); si la spec de una tarea no está aprobada, la fila dice que espera. En Tareas, encima de la tabla, está la **línea de montaje** de engranajes, ahora con vía de chevrones que se encienden en cadena cuando el trabajo fluye.
 - En una **bóveda compartida** solo se ven las tareas del proyecto.
 
 **Ficha de una spec o una tarea** (rediseño, etapa 2). Pulsa una fila (o su ID en cualquier lista) y se abre un panel a la derecha; `Esc`, la ✕ o el fondo lo cierran. Arriba, las **migas** (`hodie / SPEC-900 › T-901`) permiten volver atrás, y la dirección de la página guarda la ficha abierta (`#hodie/tareas/T-901`), así que puedes compartirla o recargar.
@@ -337,13 +337,13 @@ El caso mayor incluye 100.000 registros de chat: base de 219,4 MiB y pico de mem
 
 Medición HTTP posterior con el esquema actual: `node engine\scripts\benchmark-http.mjs 10000` crea exclusivamente una fixture temporal (10.000 documentos, 1.000 tareas, 500 specs y 100.000 mensajes), sirve en un puerto libre y cierra servidor/worker al terminar. Verifica paginación sin duplicados, cantidades de objetos, chat acotado y actualización de una edición externa. No toca el registro real ni ejecuta proveedores.
 
-En este equipo, la primera indexación HTTP tardó 50,28 s y reconciliar sin cambios 11,71 s; listar las 10.000 rutas paginadas tardó 488 ms. Las búsquedas calientes tardaron 7,93–38,41 ms; las páginas de chat, 5,93–8,80 ms. La respuesta de objetos completa ocupó 590.261 bytes y Diseño 149.215 bytes: todavía no están paginadas. Base de 184.373.248 bytes y RSS muestreado de 196.194.304 bytes, no un pico aislado por worker. Es una prueba sintética con cachés y carga variable del equipo, no una garantía de capacidad ni instalación limpia. El coste de reconciliar metadatos sigue siendo una limitación visible.
+En este equipo, la primera indexación HTTP tardó 50,28 s y reconciliar sin cambios 11,71 s; listar las 10.000 rutas paginadas tardó 488 ms. Las búsquedas calientes tardaron 7,93–38,41 ms; las páginas de chat, 5,93–8,80 ms. La respuesta de objetos completa ocupó 590.261 bytes y Diseño 149.215 bytes: la API aún los devuelve completos (las tablas de Specs y Tareas se paginan en el panel, de 50 en 50; paginar la respuesta y Diseño queda pendiente). Base de 184.373.248 bytes y RSS muestreado de 196.194.304 bytes, no un pico aislado por worker. Es una prueba sintética con cachés y carga variable del equipo, no una garantía de capacidad ni instalación limpia. El coste de reconciliar metadatos sigue siendo una limitación visible.
 
 Son consultas directas al índice, no latencias HTTP completas ni garantías de capacidad. La caché del sistema y la carga del equipo afectan al resultado. Las lecturas medidas excluyen E/S nativa de SQLite y operaciones de metadatos; cero bytes Markdown no significa cero acceso al disco. La base incluye tanto documentos como historial, no solo el índice textual.
 
 ## 11. Límites de llamadas y gasto
 
-En `factory.psd1` de cada proyecto puedes añadir los límites siguientes; **0 los desactiva** y los proyectos existentes mantienen su comportamiento:
+Desde **Configuración → Límites de gasto** (o a mano en `factory.psd1` de cada proyecto) fijas los límites siguientes y las vueltas builder ↔ reviewer (`MaxRounds`); **0 los desactiva** y los proyectos existentes mantienen su comportamiento:
 
 ```powershell
 MaxCallsPerTask = 10
