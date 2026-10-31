@@ -176,6 +176,7 @@ Después, **rellena** (esto es lo que hace que la factory trabaje siempre igual)
 | `TestCmd` | Comando de tests en `target\` | `npm test` |
 | `BaseBranch` | Rama base del repo | `main` |
 | `MaxRounds` | Vueltas máximas builder ↔ reviewer | 3 |
+| `VerifyFindings` | `$true`: un agente verificador intenta refutar cada `blocker` del reviewer antes de devolver la tarea (1 llamada más por revisión con blockers) | `$false` |
 | `ProtectedPaths` | Ficheros que, si se tocan, fuerzan riesgo alto (PR humano) | `.github/*`, `.env*`, `package-lock.json`, `factory.psd1` |
 | `Models` | Modelo por agente | `claude-sonnet-5-5` |
 | `MaxContextChars` | Tope del paquete de contexto | 12000 |

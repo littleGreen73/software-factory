@@ -162,6 +162,17 @@ test('ficha de una spec: tareas, requisitos con y sin tarea, documentos y ficher
   assert.match(f.ruta, /SPEC-001-uno\.md$/);
 });
 
+test('ficha de una tarea: resumen de hallazgos de la última revisión (o null)', async () => {
+  w(path.join(home, '.factory', 'logs', 'T-001-hallazgos.json'), JSON.stringify({ reportados: 3, unicos: 2, confirmados: 1, refutados: 1, verificado: true, veredicto: 'FALLOS', veredictoReviewer: 'FALLOS', ronda: 1, lista: [{ severidad: 'blocker', confianza: 95, ubicacion: 'a.js:1', defecto: 'x', evidencia: 'e', arreglo: 'f', estado: 'confirmado' }, { severidad: 'blocker', confianza: 90, ubicacion: 'b.js:2', defecto: 'y', evidencia: 'e', arreglo: 'f', estado: 'refutado', motivo: 'm' }] }));
+  try {
+    const f = (await get('/api/ficha?project=p&kind=task&id=T-001')).json;
+    assert.equal(f.hallazgos.confirmados, 1); assert.equal(f.hallazgos.verificado, true);
+    assert.deepEqual(f.hallazgos.lista.map(x => x.estado), ['confirmado', 'refutado']);
+    assert.equal(f.hallazgos.lista[1].motivo, 'm');
+  } finally { fs.rmSync(path.join(home, '.factory', 'logs', 'T-001-hallazgos.json'), { force: true }); }
+  assert.equal((await get('/api/ficha?project=p&kind=task&id=T-002')).json.hallazgos, null);
+});
+
 test('ficha: identificadores no válidos y registros inexistentes', async () => {
   assert.equal((await get('/api/ficha?project=p&kind=task&id=../x')).status, 400);
   assert.equal((await get('/api/ficha?project=p&kind=otra&id=T-001')).status, 400);

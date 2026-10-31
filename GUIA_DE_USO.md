@@ -14,6 +14,7 @@ tarea → spec_writer → builder → reviewer → tests → cierre
 
 - **spec_writer** escribe la especificación de la tarea. **builder** programa primero los tests y luego el código, en una rama aparte. **reviewer** comprueba la spec y clasifica el riesgo. Después se ejecutan los tests y se cierra.
 - Si el reviewer o los tests ponen pegas, el builder corrige. **Máximo 3 vueltas**; si no se arregla, la tarea se bloquea y decides tú.
+- **Hallazgos del reviewer**: cada pega es un hallazgo con severidad (`blocker`, `should-fix`, `nit`), confianza y evidencia. Solo devuelve la tarea un `blocker` con confianza ≥ 80 % y evidencia; los duplicados se juntan y el resto se anota sin bloquear. Si pones `VerifyFindings = $true` en `factory.psd1`, un segundo agente (verificador) intenta refutar cada blocker antes de volver al builder (1 llamada más por revisión con blockers). El resumen («N reportados → M únicos → K confirmados (R refutados)») y el detalle salen en la ficha de la tarea, tarjeta **Revisión: hallazgos**, y en `.factory/logs/<tarea>-hallazgos.json`. Idea adaptada de ericrisco/rsc-harness (MIT).
 - Todo deja rastro: la bitácora del proyecto anota qué se hizo, con qué versión de prompt y con qué modelo.
 
 **Lo que no hace:** no decide qué construir (eso es tu tarea), no toca tu repo original ni hace push (salvo el PR opcional), y no fusiona nada de riesgo alto sin ti.

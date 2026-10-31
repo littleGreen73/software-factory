@@ -615,6 +615,18 @@ export function objetos(home, traza, consumo, state, source = null) {
 const gitLines = (cwd, args) => { try { return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).filter(Boolean); } catch { return []; } };
 const citaId = (texto, id) => new RegExp(`(^|[^0-9A-Za-z-])${id}(?![0-9])`).test(texto);
 
+// Resumen de la última revisión con hallazgos (lo escribe el motor en .factory/logs/<id>-hallazgos.json)
+export function hallazgosDe(home, id) {
+  const txt = readAll(path.join(home, '.factory', 'logs', `${id}-hallazgos.json`));
+  if (!txt.trim()) return null;
+  let h; try { h = JSON.parse(txt); } catch { return null; }
+  const n = v => Number.isFinite(+v) ? +v : 0, s = v => String(v ?? '').slice(0, 400);
+  const lista = (Array.isArray(h.lista) ? h.lista : h.lista ? [h.lista] : []).slice(0, 50).map(x => ({
+    severidad: s(x.severidad), confianza: n(x.confianza), ubicacion: s(x.ubicacion), defecto: s(x.defecto), evidencia: s(x.evidencia), arreglo: s(x.arreglo), estado: s(x.estado), motivo: s(x.motivo)
+  }));
+  return { reportados: n(h.reportados), unicos: n(h.unicos), confirmados: n(h.confirmados), refutados: n(h.refutados), verificado: !!h.verificado, veredicto: s(h.veredicto), veredictoReviewer: s(h.veredictoReviewer), ronda: n(h.ronda), fecha: s(h.fecha), lista };
+}
+
 export function ficha(home, kind, id, o, traza, indexedRuns = null) {
   const vault = path.join(home, 'vault');
   const arq = path.join(vault, '03_Arquitectura_y_Codigo');
@@ -646,7 +658,7 @@ export function ficha(home, kind, id, o, traza, indexedRuns = null) {
     const refs = (traza?.tareas || []).find(x => x.id === id)?.refs || [];
     const frs = refs.filter(r => r.fr).map(r => { const s2 = frsDe(r.spec), d = s2.frs.find(x => x.id === r.fr); return { spec: r.spec, id: r.fr, titulo: d?.titulo || '', md: d ? s2.md : '', linea: d?.linea || 0, falta: !d }; });
     const rfs = (t.rf || []).map(r => defs.get(r) || { id: r, titulo: '', md: '', linea: 0, falta: true });
-    return { kind, ...t, specTitulo: spec?.titulo || '', specEtapa: spec?.etapa || '', rfs, frs, runs, runsTotal: indexedRuns?.total ?? runs.length, commits, bitacora, bloqueo: nota ? readAll(path.join(vault, 'revisar', nota)).trim().slice(0, 700) : '', ruta: archivo };
+    return { kind, ...t, specTitulo: spec?.titulo || '', specEtapa: spec?.etapa || '', rfs, frs, runs, runsTotal: indexedRuns?.total ?? runs.length, commits, bitacora, bloqueo: nota ? readAll(path.join(vault, 'revisar', nota)).trim().slice(0, 700) : '', ruta: archivo, hallazgos: hallazgosDe(home, id) };
   }
   const s = o.specs.find(x => x.id === id);
   if (!s) return null;

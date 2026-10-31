@@ -51,6 +51,19 @@ export async function postJson(url, body) {
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status, data: j });
   return j;
 }
+// Hallazgos de la última revisión (verificador de hallazgos; idea adaptada de ericrisco/rsc-harness, MIT)
+const H_ESTADO = { confirmado: ['confirmado', 'bad'], refutado: ['refutado', 'ok'], 'sin-evidencia': ['sin evidencia: no bloquea', 'warn'], 'no-bloquea': ['no bloquea', ''] };
+export function hallazgosResumen(h) {
+  return h ? `${h.reportados} reportados → ${h.unicos} únicos → ${h.confirmados} confirmados (${h.refutados} refutados)` : '';
+}
+export function hallazgosHTML(h) {
+  if (!h) return '';
+  const orden = { confirmado: 0, refutado: 1, 'sin-evidencia': 2, 'no-bloquea': 3 };
+  const lista = [...(h.lista || [])].sort((a, b) => (orden[a.estado] ?? 9) - (orden[b.estado] ?? 9));
+  return `<p class="small">${E(hallazgosResumen(h))} · ${h.verificado ? 'verificados por un segundo agente' : 'sin verificador'} · veredicto ${E(h.veredicto)}${h.veredictoReviewer && h.veredictoReviewer !== h.veredicto ? ` <span class="muted">(el reviewer dijo ${E(h.veredictoReviewer)})</span>` : ''}${h.ronda ? ` · vuelta ${h.ronda}` : ''}</p>
+<ul class="tl">${lista.map(x => { const [t, c] = H_ESTADO[x.estado] || [x.estado, '']; return `<li><span class="tm">${E(x.severidad)} · ${x.confianza}%</span><span>${chip(t, c)} <b>${E(x.ubicacion)}</b> ${E(x.defecto)}${x.evidencia ? `<br><span class="muted small">Evidencia: ${E(x.evidencia)}</span>` : ''}${x.arreglo ? `<br><span class="muted small">Arreglo: ${E(x.arreglo)}</span>` : ''}${x.motivo ? `<br><span class="muted small">Verificador: ${E(x.motivo)}</span>` : ''}</span></li>`; }).join('')}</ul>`;
+}
+
 // Resumen legible de un plan de acción masiva (/api/plan): qué se hará con cada tarea y cuáles se omiten
 const PLAN_VERBO = { descartar: 'Descartar', restaurar: 'Restaurar', devolver: 'Devolver al backlog', pausar: 'Poner en espera', reanudar: 'Reanudar', cerrar: 'Marcar como hechas', handoff: 'Enviar a Desarrollo' };
 export function planTexto(p) {

@@ -82,3 +82,20 @@ test('planTexto resume el plan masivo con aplicadas, omitidas y huella', async (
   assert.match(t, /Descartar \(motivo: fuera\)/); assert.match(t, /Se aplicará a 2: T-1, T-2/); assert.match(t, /T-3: ya está hecha/); assert.match(t, /abcdef012345…/);
   assert.match(planTexto({ op: 'handoff', planHash: 'x', efectos: { creadas: ['vault/03/tasks/pending/T-9-x.md'], omitidas: [] } }), /Enviar a Desarrollo[\s\S]*T-9-x/);
 });
+test('hallazgosHTML: resumen, confirmados primero, escape y prompts del reviewer/verificador', async () => {
+  const { hallazgosHTML, hallazgosResumen } = await import('../dashboard/ui.js');
+  const h = { reportados: 3, unicos: 2, confirmados: 1, refutados: 1, verificado: true, veredicto: 'FALLOS', veredictoReviewer: 'OK', ronda: 2, lista: [
+    { severidad: 'blocker', confianza: 90, ubicacion: 'b.js', defecto: 'refutado', estado: 'refutado', motivo: 'hay test' },
+    { severidad: 'blocker', confianza: 95, ubicacion: 'a.js:1', defecto: '<script>', evidencia: 'e', arreglo: 'f', estado: 'confirmado' }] };
+  assert.equal(hallazgosResumen(h), '3 reportados → 2 únicos → 1 confirmados (1 refutados)');
+  const html = hallazgosHTML(h);
+  assert.ok(html.indexOf('a.js:1') < html.indexOf('b.js'), 'confirmados primero');
+  assert.match(html, /&lt;script&gt;/); assert.doesNotMatch(html, /<script>/);
+  assert.match(html, /el reviewer dijo OK/); assert.match(html, /Verificador: hay test/);
+  assert.equal(hallazgosHTML(null), '');
+  const rev = text('engine/prompts/reviewer.md'), ver = text('engine/prompts/verifier.md');
+  assert.match(rev, /prompt-version: 1\.1\.0/); assert.match(rev, /HALLAZGO: <severidad> \| <confianza/);
+  assert.match(rev, /^`VEREDICTO: OK` o `VEREDICTO: FALLOS`$/m);
+  assert.match(ver, /el hallazgo es falso/); assert.match(ver, /VERIFICACION: HECHA/);
+  assert.match(text('engine/prompts/CHANGELOG.md'), /Reviewer 1\.1\.0/);
+});

@@ -1,6 +1,6 @@
 // Ficha lateral de una spec o una tarea: dónde está en el proceso (path), sus datos y sus relacionados en tarjetas plegables.
 // Cada registro enlaza con su padre y sus hijos (spec → tareas → ejecuciones y commits) y las migas permiten volver atrás.
-import { $, E, chip, getJson, postJson, store, toast, formatCostUSD, confirmTaskDiscard, mdLink } from './ui.js';
+import { $, E, chip, getJson, postJson, store, toast, formatCostUSD, confirmTaskDiscard, mdLink, hallazgosHTML } from './ui.js';
 import { miniVia } from './objetos.js';
 
 const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
@@ -61,6 +61,7 @@ ${f.espera ? `<div class="warnbox">${E(f.espera)}. ${f.spec ? `<button class="bt
       ${f.rfs?.length ? `<dt>Requisito (RF)</dt><dd><ul class="reqs">${f.rfs.map(r => `<li>${reqLink(r)}</li>`).join('')}</ul></dd>` : ''}
       <dt>Fichero</dt><dd>${fichero(f.ruta, f.rel)}</dd></dl></div>
     <div style="height:10px"></div>
+    ${f.hallazgos ? acc('t-hall', 'Revisión: hallazgos', chip(`${f.hallazgos.confirmados} confirmados`, f.hallazgos.confirmados ? 'bad' : 'ok'), hallazgosHTML(f.hallazgos)) : ''}
     ${acc('t-runs', 'Ejecuciones de agentes', `${chip(`${f.runs.length} de ${f.runsTotal ?? f.runs.length}`)} ${chip(coste(f.costeUSD, f.sinCosteUSD))}`, `${f.runsTotal > f.runs.length ? '<p class="muted small">Se muestran las últimas 100 ejecuciones. El historial completo se conserva en usage.jsonl.</p>' : ''}<table class="rel"><tbody>${f.runs.map(r => `<tr><td><b>${E(r.agente)}</b>${r.reintento ? ' <span class="muted small">reintento</span>' : ''}</td><td class="muted">${E(r.proveedor && r.proveedor !== 'claude' ? r.proveedor + ' · ' : '')}${E(r.modelo)}</td><td>${r.seg} s</td><td>${r.medido ? coste(r.costeUSD) : '<span class="muted small">coste desconocido</span>'}</td><td class="muted small">${E((r.ts || '').slice(5, 16).replace('T', ' '))}</td></tr>`).join('')}</tbody></table>`, !f.runs.length)}
     ${acc('t-commits', 'Commits', chip(String(f.commits.length)), `<ul class="tl">${f.commits.map(c => `<li><span class="tm">${E(c.hash)}</span><span>${E(c.asunto)} <span class="muted small">${E(c.fecha)}</span></span></li>`).join('')}</ul>`, !f.commits.length)}
     ${acc('t-bit', 'Bitácora', chip(String(f.bitacora.length)), `<ul class="tl">${f.bitacora.map(l => `<li><span>${E(l.replace(/^[-*]\s*/, ''))}</span></li>`).join('')}</ul>`, !f.bitacora.length)}

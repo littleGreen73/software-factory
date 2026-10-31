@@ -87,6 +87,7 @@ $Contracts = @{
     spec_writer = @{ Rx = @('(?m)^(SPEC:\s*\S.*|RESULTADO:\s*BLOQUEADA)\s*$'); Help = 'La última línea debe ser `SPEC: <ruta de la spec>` o `RESULTADO: BLOQUEADA`. Si en tu respuesta anterior no consta una ruta de spec creada, responde `RESULTADO: BLOQUEADA`.' }
     builder     = @{ Rx = @('(?m)^RESULTADO:\s*(LISTO|BLOQUEADO)\s*$'); Help = 'La última línea debe ser `RESULTADO: LISTO` o `RESULTADO: BLOQUEADO`. Si en tu respuesta anterior no consta que terminaste con los tests en verde, responde `RESULTADO: BLOQUEADO`.' }
     reviewer    = @{ Rx = @('(?m)^VEREDICTO:\s*(OK|FALLOS)\s*$', '(?m)^RIESGO:\s*(bajo|alto)\s*$'); Help = 'Termina con dos líneas: `VEREDICTO: OK` o `VEREDICTO: FALLOS`, y `RIESGO: bajo` o `RIESGO: alto`. Si en tu respuesta anterior no consta un veredicto claro, responde `VEREDICTO: FALLOS` y `RIESGO: alto`.' }
+    verifier    = @{ Rx = @('(?m)^VERIFICACION:\s*HECHA\s*$'); Help = 'Responde una línea `H<n>: CONFIRMADO | motivo` o `H<n>: REFUTADO | motivo` por hallazgo y termina con `VERIFICACION: HECHA`. Si dudas de alguno, márcalo CONFIRMADO.' }
 }
 function Test-Contract($Name, $Out) { foreach ($rx in $Contracts[$Name].Rx) { if ($Out -notmatch $rx) { return $false } }; return $true }
 
@@ -280,7 +281,10 @@ function Invoke-Agent($Name, $Workdir, $Extra, $Tools) {
     $model = Get-Model $Name
     $ap = Get-AgentPrompt $Name
     Add-AgentMeta $Name $model $ap
-    if ($env:FACTORY_AGENT_STUB) { $out = $env:FACTORY_AGENT_STUB }   # solo para tests del motor: no llama a claude
+    # Solo para tests del motor (no llama a la IA): FACTORY_AGENT_STUB_<AGENTE> tiene prioridad sobre FACTORY_AGENT_STUB
+    $stub = [Environment]::GetEnvironmentVariable("FACTORY_AGENT_STUB_$($Name.ToUpper())")
+    if (-not $stub) { $stub = $env:FACTORY_AGENT_STUB }
+    if ($stub) { $out = $stub }
     else {
         $prompt = $ap.Text + "`n`n---`n" + $Extra
         # Cadena de proveedores: si uno se queda sin cuota se prueba el siguiente (timeout y sesión caducada no cambian de proveedor)
@@ -298,7 +302,7 @@ function Invoke-Agent($Name, $Workdir, $Extra, $Tools) {
     if (-not (Test-Contract $Name $out)) {
         $issue = Get-AgentIssue $out
         if ($issue) { $script:AgentIssue = $issue; return $out }   # cuota o sesión: pausar, no reintentar
-        if ($env:FACTORY_AGENT_STUB) { if ($env:FACTORY_AGENT_STUB2) { $out = $env:FACTORY_AGENT_STUB2 } }
+        if ($stub) { if ($env:FACTORY_AGENT_STUB2) { $out = $env:FACTORY_AGENT_STUB2 } }
         else {
             $retry = "Tu respuesta anterior no terminó con el formato exigido. $($Contracts[$Name].Help)`n`nRespuesta anterior:`n$out`n`nResponde ÚNICAMENTE con la(s) línea(s) final(es) exigida(s), sin más texto."
             $out = Invoke-Claude $retry $Workdir 'Read' $script:LastModel "$Name-reintento" $script:LastProvider
@@ -306,6 +310,59 @@ function Invoke-Agent($Name, $Workdir, $Extra, $Tools) {
         }
     }
     return $out
+}
+# Hallazgos del reviewer (idea adaptada de ericrisco/rsc-harness, MIT): cada defecto es una línea HALLAZGO con severidad, confianza y evidencia.
+# Se deduplican; solo un blocker con confianza >= 80 y evidencia es candidato a devolver la tarea, y (opcional, VerifyFindings) un verificador intenta refutarlo.
+function Get-Findings($Out) {
+    $rank = @{ 'blocker' = 3; 'should-fix' = 2; 'nit' = 1 }
+    $all = @()
+    foreach ($m in [regex]::Matches([string]$Out, '(?m)^\s*HALLAZGO:\s*(.+?)\s*$')) {
+        $f = @($m.Groups[1].Value -split '\s*\|\s*')
+        if ($f.Count -lt 4) { continue }
+        $sev = $f[0].Trim().ToLower(); if (-not $rank.ContainsKey($sev)) { $sev = 'should-fix' }
+        $conf = 0; [void][int]::TryParse(($f[1] -replace '[^\d]', ''), [ref]$conf)
+        $all += [pscustomobject]@{
+            severidad = $sev; confianza = [Math]::Min(100, $conf); ubicacion = $f[2].Trim(); defecto = $f[3].Trim()
+            evidencia = $(if ($f.Count -gt 4) { $f[4].Trim() } else { '' })
+            arreglo   = $(if ($f.Count -gt 5) { ($f[5..($f.Count - 1)] -join ' | ').Trim() } else { '' })
+            estado    = ''
+        }
+    }
+    $uniq = [ordered]@{}
+    foreach ($h in $all) {
+        $k = (($h.ubicacion + '|' + ($h.defecto -replace '^\[pregunta\]\s*', '')).ToLower() -replace '\s+', ' ').Trim()
+        $prev = $uniq[$k]
+        if (-not $prev -or $rank[$h.severidad] -gt $rank[$prev.severidad] -or ($rank[$h.severidad] -eq $rank[$prev.severidad] -and $h.confianza -gt $prev.confianza)) { $uniq[$k] = $h }
+    }
+    $list = @($uniq.Values)
+    foreach ($h in $list) {
+        if ($h.severidad -ne 'blocker') { $h.estado = 'no-bloquea'; continue }
+        if ($h.confianza -lt 80 -or -not $h.evidencia -or $h.defecto -match '^\[pregunta\]') { $h.severidad = 'should-fix'; $h.estado = 'sin-evidencia' }
+        else { $h.estado = 'candidato' }
+    }
+    return [pscustomobject]@{ reportados = $all.Count; lista = $list }
+}
+function Invoke-FindingsVerifier($Cands, $Extra) {
+    $n = 0
+    $txt = ($Cands | ForEach-Object { $n++; "H$n | $($_.ubicacion) | $($_.defecto) | evidencia: $($_.evidencia)" }) -join "`n"
+    $out = Invoke-Agent 'verifier' $s.worktree ("=== HALLAZGOS A VERIFICAR ===`n$txt`n" + $Extra) 'Read,Glob,Grep,Bash(git diff:*),Bash(git log:*),Bash(git status:*)'
+    if ($script:AgentIssue) { return $false }
+    $valid = Test-Contract 'verifier' $out
+    for ($i = 0; $i -lt $Cands.Count; $i++) {
+        $c = $Cands[$i]
+        if ($valid -and $out -match "(?m)^\s*H$($i + 1):\s*REFUTADO\b\s*\|?\s*(.*)$") { $c.estado = 'refutado'; $c | Add-Member motivo $Matches[1].Trim() -Force }
+        else { $c.estado = 'confirmado' }   # sin respuesta clara se confirma: es más seguro volver al builder
+    }
+    return $true
+}
+function Format-FindingsFeedback($List) {
+    $sb = [Text.StringBuilder]::new()
+    [void]$sb.AppendLine('Hallazgos confirmados del reviewer (corrige los blocker; los should-fix si es razonable):')
+    $i = 0
+    foreach ($h in @($List | Where-Object { $_.estado -eq 'confirmado' }) + @($List | Where-Object { $_.severidad -eq 'should-fix' })) {
+        $i++; [void]$sb.AppendLine("$i. [$($h.severidad)] $($h.ubicacion): $($h.defecto)$(if ($h.evidencia) { " — evidencia: $($h.evidencia)" })$(if ($h.arreglo) { " — arreglo: $($h.arreglo)" })")
+    }
+    return $sb.ToString()
 }
 # Máquina de estados: cada etapa deja dicho cuál es la siguiente
 function Set-Next($s, $stage) { Set-Prop $s nextStage $stage; Set-Prop $s status 'en curso'; Save-State $s }
@@ -481,14 +538,41 @@ switch ($Stage) {
     if ($script:AgentIssue) { Stop-Paused $s 'review' }
     $ok = [bool]($out -match '(?m)^VEREDICTO:\s*OK')
     $risk = if ($out -match '(?m)^RIESGO:\s*alto' -or $g.Protected.Count) { 'alto' } else { 'bajo' }
+    $fd = Get-Findings $out
+    $resumen = $null
+    if ($fd.lista.Count) {
+        $cands = @($fd.lista | Where-Object { $_.estado -eq 'candidato' })
+        $verificado = $false
+        if ($cands.Count -and [bool](Get-Cfg 'VerifyFindings' $false)) {
+            $verificado = Invoke-FindingsVerifier $cands $extra
+            if ($script:AgentIssue) { Stop-Paused $s 'review' }
+        }
+        foreach ($c in $cands) { if ($c.estado -eq 'candidato') { $c.estado = 'confirmado' } }
+        $conf = @($fd.lista | Where-Object { $_.estado -eq 'confirmado' }).Count
+        $ok = ($conf -eq 0)
+        $resumen = [ordered]@{
+            reportados = $fd.reportados; unicos = $fd.lista.Count; confirmados = $conf
+            refutados = @($fd.lista | Where-Object { $_.estado -eq 'refutado' }).Count; verificado = $verificado
+            veredictoReviewer = $(if ($out -match '(?m)^VEREDICTO:\s*OK') { 'OK' } else { 'FALLOS' }); veredicto = $(if ($ok) { 'OK' } else { 'FALLOS' })
+            ronda = $s.round; fecha = (Get-Date -Format 's')
+        }
+        Set-Prop $s hallazgos ([pscustomobject]$resumen)
+        $resumen.lista = $fd.lista
+        New-Item -ItemType Directory -Force $LogDir | Out-Null
+        [IO.File]::WriteAllText((Join-Path $LogDir "$($s.id)-hallazgos.json"), ($resumen | ConvertTo-Json -Depth 5), [Text.UTF8Encoding]::new($false))
+    }
+    else { Remove-Item (Join-Path $LogDir "$($s.id)-hallazgos.json") -ErrorAction SilentlyContinue }
     $exhausted = (-not $ok -and $s.round -ge $Cfg.MaxRounds)
     $fb = Join-Path $LogDir "$($s.id)-feedback.txt"
-    if ($ok) { Remove-Item $fb -ErrorAction SilentlyContinue } else { Set-Content $fb $out -Encoding utf8 }
+    if ($ok) { Remove-Item $fb -ErrorAction SilentlyContinue }
+    elseif ($resumen) { Set-Content $fb (Format-FindingsFeedback $fd.lista) -Encoding utf8 }
+    else { Set-Content $fb $out -Encoding utf8 }
     Set-Prop $s reviewRisk $risk
     if ($ok) { Set-Next $s 'gate' }
     elseif ($exhausted) { Set-Prop $s blockReason "Agotadas $($Cfg.MaxRounds) vueltas con el reviewer"; Set-Next $s 'block' }
     else { Set-Next $s 'build' }
-    Out-Json @{ ok = $ok; risk = $risk; round = $s.round; exhausted = $exhausted; guard = $(if ($g.Protected.Count) { 'rutas-protegidas' } else { '' }) }
+    $hs = if ($resumen) { "$($resumen.reportados) reportados -> $($resumen.unicos) unicos -> $($resumen.confirmados) confirmados ($($resumen.refutados) refutados)" } else { '' }
+    Out-Json @{ ok = $ok; risk = $risk; round = $s.round; exhausted = $exhausted; guard = $(if ($g.Protected.Count) { 'rutas-protegidas' } else { '' }); hallazgos = $hs }
   }
   'gate' {
     $tl = Join-Path $LogDir "$($s.id)-tests.log"
