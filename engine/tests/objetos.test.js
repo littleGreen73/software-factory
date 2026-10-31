@@ -102,6 +102,28 @@ test('specs: etapa del proceso, tareas hechas y coste acumulado', async () => {
   assert.deepEqual(r.fases.map(f => f.codigo), ['F0', 'F1']);
 });
 
+test('/api/objetos: páginas, filtros y modo completo explícito sin romper el modo legacy', async () => {
+  const first = await get('/api/objetos?project=p&kind=specs&limite=1&pagina=1');
+  const second = await get('/api/objetos?project=p&kind=specs&limite=1&pagina=2');
+  assert.equal(first.status, 200); assert.equal(second.status, 200);
+  assert.equal(first.json.specs.length, 1); assert.equal(second.json.specs.length, 1);
+  assert.equal(first.json.paginacion.paginas, 2);
+  assert.equal(first.json.paginacion.desde, 1); assert.equal(second.json.paginacion.desde, 2);
+  assert.notEqual(first.json.specs[0].id, second.json.specs[0].id);
+  assert.equal(second.json.paginacion.filtros.Borrador, 1);
+  const filtered = await get('/api/objetos?project=p&kind=specs&filtro=Borrador');
+  assert.deepEqual(filtered.json.specs.map(s => s.id), ['SPEC-002']);
+  const all = await get('/api/objetos?project=p&kind=specs&all=1&fase=F1');
+  assert.deepEqual(all.json.specs.map(s => s.id), ['SPEC-002']);
+  assert.deepEqual(all.json.tareas, []);
+  assert.equal((await get('/api/objetos?project=p&kind=specs&pagina=0')).status, 400);
+  assert.equal((await get('/api/objetos?project=p&kind=specs&limite=101')).status, 400);
+  const legacy = await get('/api/objetos?project=p');
+  assert.ok(legacy.json.tareas.length > 0);
+  assert.ok(legacy.json.specs.length > 0);
+  assert.equal(legacy.json.paginacion, undefined);
+});
+
 test('tarea pausada: se marca y conserva su etapa', async () => {
   fs.writeFileSync(path.join(home, '.factory', 'state.json'), JSON.stringify({ id: 'T-003', status: 'pausada', pauseReason: 'cuota', nextStage: 'build', round: 1 }));
   await new Promise(r => setTimeout(r, 2200));                               // la caché del servidor dura 2 s

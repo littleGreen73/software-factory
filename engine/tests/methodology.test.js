@@ -116,3 +116,29 @@ test('paginación de Specs/Tareas: 50 por página, corrige la página fuera de r
     assert.match(h, /data-opagina="1"/);
   } finally { Object.assign(OBJ, prev); }
 });
+
+test('paginación recibida del servidor conserva totales/filtros y Diseño expone páginas por colección', () => {
+  const prev = { filtro: { ...OBJ.filtro }, fase: OBJ.fase, q: OBJ.q, pagina: { ...OBJ.pagina } };
+  try {
+    OBJ.filtro.tareas = 'En cola'; OBJ.fase = ''; OBJ.q = ''; OBJ.pagina.tareas = 1;
+    const tareas = Array.from({ length: 10 }, (_, i) => ({ id: `T-${i + 1}`, titulo: `Task ${i + 1}`, fase: 'F1', etapa: 'En cola', rf: [], costeUSD: 0 }));
+    const html = objetosHTML('tareas', {
+      tareas, specs: [], fases: [], pathTarea: ['En cola', 'Hecha'],
+      paginacion: { items: tareas, page: 2, pagina: 2, pages: 3, paginas: 3, desde: 51, hasta: 100, total: 120, baseTotal: 125, filtros: { todas: 120, 'En cola': 100 }, acciones: {} },
+    });
+    assert.match(html, /51–100 de 120 · página 2 de 3/);
+    assert.match(html, />En cola <span class="n">100<\/span>/);
+
+    const docs = (n, prefix) => Array.from({ length: n }, (_, i) => ({ nombre: `${prefix}-${i + 1}.md`, titulo: `${prefix} ${i + 1}`, ruta: `02/${prefix}-${i + 1}.md` }));
+    const stages = Object.fromEntries(['propuesta', 'wiki', 'requisitos', 'specs', 'arquitectura', 'backlog'].map(k => [k, { estado: 'empty', resumen: k }]));
+    const design = designHTML({
+      fase: 'todas', fases: [], stages, siguiente: 'propuesta',
+      docs: { propuestas: docs(50, 'PROP'), inputs: [], inputsTotal: 0, reqs: docs(50, 'REQ'), specs: docs(50, 'SPEC'), tec: [], tecDocs: [], wiki: {}, dudas: 0 },
+      cola: { pendientes: 0, hechas: 0, bloqueadas: 0 }, handoff: [], handoffTotal: 0,
+      paginacion: { propuestas: { page: 1, pages: 2, desde: 1, hasta: 50, total: 51 }, reqs: { page: 1, pages: 1 }, specs: { page: 1, pages: 1 }, tecDocs: { page: 1, pages: 1 }, inputs: { page: 1, pages: 1 } },
+    });
+    assert.match(design, /data-dpage="propuestas" data-page="2"/);
+    assert.match(design, /1–50 de 51 · página 1 de 2/);
+    assert.match(design, /REQ 50/);
+  } finally { Object.assign(OBJ, prev); }
+});

@@ -20,6 +20,8 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const appVersion = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version;
 const PORT = Number(process.env.FACTORY_PORT) || 5680;
 const MAX_UPLOAD = 10 * 1024 * 1024;
+const PAGE_SIZE = 50;
+const MAX_PAGE_SIZE = 100;
 const UPLOAD_EXT = new Set(['.md', '.txt', '.csv', '.json', '.pdf', '.docx', '.xlsx', '.pptx', '.png', '.jpg', '.jpeg']);
 const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
@@ -43,6 +45,22 @@ const WIKI = {
   reuniones: { label: 'Reuniones', dir: 'wiki/reuniones' },
   dudas: { label: 'Dudas', dir: 'revisar', dudas: true },
 };
+function positiveInt(value, fallback, label, max = Number.MAX_SAFE_INTEGER) {
+  if (value == null || value === '') return fallback;
+  const n = Number(value);
+  if (!Number.isSafeInteger(n) || n < 1 || n > max) throw new HttpError(400, `${label} no válido`);
+  return n;
+}
+function paginateRows(items, page, limit) {
+  const pages = Math.max(1, Math.ceil(items.length / limit));
+  const current = Math.min(page, pages);
+  const start = (current - 1) * limit;
+  return {
+    items: items.slice(start, start + limit),
+    page: current, pagina: current, pages, paginas: pages, total: items.length,
+    desde: items.length ? start + 1 : 0, hasta: Math.min(start + limit, items.length), porPagina: limit,
+  };
+}
 const GUIDES = { uso: ['GUIA_DE_USO.md', 'Guía de uso'], configuracion: ['GUIA_CONFIGURACION.md', 'Guía de configuración'] };
 
 const NAME_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,40}$/;
@@ -148,7 +166,7 @@ export function createServer(opts = {}) {
 
   // ---------- Diseño: estado leído de la bóveda ----------
   const taskId = f => (f.match(/^(T-\d+)/) || [])[1] || null;
-  async function designStatus(home, requestedPhase = '') {
+  async function designStatus(home, requestedPhase = '', pageOptions = {}) {
     const vault = path.join(home, 'vault');
     const reqDir = path.join(vault, '02_Requisitos_y_Consultoria');
     const inDir = path.join(reqDir, 'inputs_cliente');
@@ -212,15 +230,27 @@ export function createServer(opts = {}) {
     const stages = summary(reqs, specs, tec, tecFiles);
     const sinCola = fase === 'todas' ? sinColaTotal : sinColaTotal.filter(t => phaseOf(t) === fase);
     // Avisos de calidad: documentos, FR y RF sin título (el panel los enlaza por su título)
-    const avisos = [
+    const avisosAll = [
       ...[...propuestas, ...reqs, ...specs.filter(s => !s.factory)].filter(x => !x.titulo || x.titulo === x.nombre || x.titulo === x.nombre.replace(/\.md$/i, '')).map(x => ({ tipo: 'doc', texto: `${x.nombre} no tiene título (añade «# Título» o «titulo:» en el frontmatter)`, ruta: x.ruta })),
       ...specs.filter(s => !s.factory && s.frSinTitulo?.length).map(s => ({ tipo: 'fr', texto: `${s.id}: ${s.frSinTitulo.join(', ')} sin título`, ruta: s.ruta })),
       ...reqs.filter(r => r.rfSinTitulo?.length).map(r => ({ tipo: 'rf', texto: `${r.nombre.replace(/\.md$/, '')}: ${r.rfSinTitulo.join(', ')} sin título`, ruta: r.ruta })),
     ];
+    const handoffAll = ordenPrioridad(sinCola).map(t => ({ id: t.id, titulo: t.titulo, fase: t.fase, spec: t.spec, specAprobada: t.spec ? !!data.specs.find(s => s.id === t.spec && s.aprobada) : null, hecho: t.hecho, prioridad: t.prioridad, dependeDe: t.dependeDe, enEspera: enEsperaTec.has(t.id), motivoEspera: enEsperaTec.get(t.id) || '', entorno: t.entorno, manual: esManual(t.entorno) }));
+    const tecDocsAll = data.tecs.filter(t => tecFiles.includes(t.nombre));
+    const limit = pageOptions.limit || PAGE_SIZE, pages = pageOptions.pages || {}, all = !!pageOptions.all;
+    const entries = {
+      propuestas, reqs, specs, tecDocs: tecDocsAll, tec: tecFiles, dudasLista: data.dudasLista,
+      handoff: handoffAll, avisos: avisosAll, inputs,
+    };
+    const paginacion = {};
+    for (const [key, items] of Object.entries(entries)) {
+      paginacion[key] = paginateRows(items, all ? 1 : (pages[key] || 1), all ? Math.max(limit, items.length || 1) : limit);
+    }
+    const visible = key => paginacion[key].items;
     return {
-      fase, fases, stages, siguiente: orden.find(k => stages[k].estado !== 'ok') || null, avisos,
-      docs: { propuestas, inputs, reqs, specs, tec: tecFiles, tecDocs: data.tecs.filter(t => tecFiles.includes(t.nombre)), wiki, dudas, dudasLista: data.dudasLista },
-      handoff: ordenPrioridad(sinCola).map(t => ({ id: t.id, titulo: t.titulo, fase: t.fase, spec: t.spec, specAprobada: t.spec ? !!data.specs.find(s => s.id === t.spec && s.aprobada) : null, hecho: t.hecho, prioridad: t.prioridad, dependeDe: t.dependeDe, enEspera: enEsperaTec.has(t.id), motivoEspera: enEsperaTec.get(t.id) || '', entorno: t.entorno, manual: esManual(t.entorno) })),
+      fase, fases, stages, siguiente: orden.find(k => stages[k].estado !== 'ok') || null, avisos: visible('avisos'), paginacion,
+      docs: { propuestas: visible('propuestas'), inputs: visible('inputs'), inputsTotal: inputs.length, reqs: visible('reqs'), specs: visible('specs'), tec: visible('tec'), tecDocs: visible('tecDocs'), wiki, dudas, dudasLista: visible('dudasLista') },
+      handoff: visible('handoff'), handoffTotal: handoffAll.length,
       cola: Object.fromEntries([['pendientes', 'pending'], ['hechas', 'done'], ['bloqueadas', 'blocked']].map(([key, state]) => [
         key, data.tasks.filter(t => t.k === state && (fase === 'todas' || taskPhase(t) === fase)).length,
       ])),
@@ -634,6 +664,57 @@ export function createServer(opts = {}) {
           const o = { ...e.objetos };
           o.compartida = /SharedVault\s*=\s*\$true/.test(cfg) && !!yo;
           if (o.compartida) o.tareas = o.tareas.filter(t => !t.proyecto || t.proyecto === yo);   // bóveda compartida: solo las de este proyecto (y las que aún no dicen de quién son, avisadas)
+          const kind = u.searchParams.get('kind'), all = u.searchParams.get('all') === '1';
+          if (!kind) return json(res, 200, realRutas(o, h)); // API existente: respuesta completa para clientes anteriores
+          if (!['specs', 'tareas'].includes(kind)) throw new HttpError(400, 'Tipo de objetos no válido');
+          const fase = u.searchParams.get('fase') || '';
+          const sourceItems = o[kind];
+          const phaseItems = sourceItems.filter(x => !fase || (x.fase || 'SIN-FASE') === fase);
+          if (all) {
+            o[kind] = phaseItems;
+            o[kind === 'specs' ? 'tareas' : 'specs'] = [];
+            return json(res, 200, realRutas(o, h));
+          }
+          const filtro = u.searchParams.get('filtro') || 'todas';
+          const porFiltro = kind === 'specs'
+            ? {
+              todas: x => true, Borrador: x => x.etapa === 'Borrador', Aprobada: x => x.etapa === 'Aprobada',
+              'En cola': x => x.etapa === 'En cola', 'En desarrollo': x => x.etapa === 'En desarrollo', Implementada: x => x.etapa === 'Implementada',
+            }
+            : {
+              todas: x => x.etapa !== 'Descartada', 'Sin enviar': x => x.etapa === 'Sin enviar',
+              'En cola': x => x.etapa === 'En cola', 'En espera': x => x.etapa === 'En espera',
+              'En curso': x => ['Spec', 'Build', 'Review', 'Tests', 'Cierre'].includes(x.etapa),
+              Bloqueada: x => x.etapa === 'Bloqueada', Hecha: x => x.etapa === 'Hecha', Descartada: x => x.etapa === 'Descartada',
+            };
+          if (!porFiltro[filtro]) throw new HttpError(400, 'Filtro de objetos no válido');
+          const q = u.searchParams.get('q') || '';
+          if (q.length > 200) throw new HttpError(400, 'Búsqueda demasiado larga');
+          const query = q.trim().toLocaleLowerCase('es');
+          const counts = Object.fromEntries(Object.entries(porFiltro).map(([key, match]) => [key, phaseItems.filter(match).length]));
+          let selected = phaseItems.filter(porFiltro[filtro]).filter(it => !query || [it.id, it.titulo, it.fase, it.spec, it.etapa, (it.rf || []).join(' ')].join(' ').toLocaleLowerCase('es').includes(query));
+          if (u.searchParams.get('agrupar') === '1') {
+            const order = new Map((o.fases || []).map((f, i) => [f.codigo, i]));
+            selected = [...selected].sort((a, b) => {
+              const ak = a.fase || '', bk = b.fase || '';
+              return (order.get(ak) ?? 999) - (order.get(bk) ?? 999) || String(a.id).localeCompare(String(b.id), 'es', { numeric: true });
+            });
+          }
+          const porPagina = positiveInt(u.searchParams.get('limite'), PAGE_SIZE, 'Límite', MAX_PAGE_SIZE);
+          const pagina = positiveInt(u.searchParams.get('pagina'), 1, 'Página');
+          const page = paginateRows(selected, pagina, porPagina);
+          const paginacion = {
+            ...page, baseTotal: phaseItems.length, filtros: counts,
+            acciones: kind === 'tareas' ? {
+              descartadas: phaseItems.filter(t => t.descartada).length,
+              pausar: ['En cola', 'Sin enviar'].includes(filtro) ? phaseItems.filter(t => t.etapa === filtro && !t.vuelta).length : 0,
+              reanudar: filtro === 'En espera' ? phaseItems.filter(t => t.etapa === 'En espera').length : 0,
+              devolver: filtro === 'En cola' ? phaseItems.filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).length : 0,
+            } : {},
+          };
+          o[kind] = page.items;
+          o[kind === 'specs' ? 'tareas' : 'specs'] = [];
+          o.paginacion = paginacion;
           return json(res, 200, realRutas(o, h));
         }
         if (u.pathname === '/api/ficha') {
@@ -653,7 +734,14 @@ export function createServer(opts = {}) {
           return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES, limites: provStore.leerLimites(cfg) });
         }
         if (u.pathname === '/api/live') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, liveSummary(h, await documentIndex.call(h, 'live'))); }
-        if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(await designStatus(h, u.searchParams.get('fase') || ''), h)); }
+        if (u.pathname === '/api/design') {
+          const h = homeOf(u.searchParams.get('project'));
+          const pageOptions = { all: u.searchParams.get('all') === '1', limit: positiveInt(u.searchParams.get('limite'), PAGE_SIZE, 'Límite', MAX_PAGE_SIZE), pages: {} };
+          for (const key of ['propuestas', 'reqs', 'specs', 'tecDocs', 'tec', 'dudasLista', 'handoff', 'avisos', 'inputs']) {
+            pageOptions.pages[key] = positiveInt(u.searchParams.get(`p_${key}`), 1, `Página ${key}`);
+          }
+          return json(res, 200, realRutas(await designStatus(h, u.searchParams.get('fase') || '', pageOptions), h));
+        }
         if (u.pathname === '/api/estado') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(await estado(h), h)); }
         if (u.pathname === '/api/doc') {
           const d = DOCS[u.searchParams.get('doc')];

@@ -20,6 +20,7 @@ import { bindTutorial } from './tutorial.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, objetosData = {}, timer = null;
 const designPhase = {};
+const designPages = {};
 const [h0, h1, h2] = location.hash.slice(1).split('/');
 let fichaPendiente = /^(T|SPEC)-\d+$/.test(h2 || '') ? h2 : '';
 let fichaId = '';
@@ -227,21 +228,56 @@ async function loadEstado() {
   if (!sel) return;
   try { estadoData[sel] = await getJson(`/api/estado?project=${encodeURIComponent(sel)}`); } catch { delete estadoData[sel]; }
 }
-async function loadObjetos() {
+async function loadObjetos({ all = false } = {}) {
   if (!sel) return;
-  try { objetosData[sel] = await getJson(`/api/objetos?project=${encodeURIComponent(sel)}`); } catch { delete objetosData[sel]; }
+  const project = sel, kind = ['specs', 'tareas'].includes(tab) ? tab : '';
+  const params = new URLSearchParams({ project });
+  if (kind) {
+    params.set('kind', kind);
+    if (all) { params.set('all', '1'); if (OBJ.fase) params.set('fase', OBJ.fase); }
+    else {
+      params.set('pagina', String(OBJ.pagina[kind]));
+      params.set('limite', '50');
+      params.set('filtro', OBJ.filtro[kind]);
+      if (OBJ.q.trim()) params.set('q', OBJ.q.trim());
+      if (OBJ.fase) params.set('fase', OBJ.fase);
+      if (OBJ.agrupar) params.set('agrupar', '1');
+    }
+  }
+  try {
+    const result = await getJson(`/api/objetos?${params}`);
+    if (sel === project && !all && kind === tab) objetosData[project] = result;
+    return result;
+  } catch (err) {
+    if (sel === project) delete objetosData[project];
+    if (sel === project && !all) toast(err.message, 'bad');
+    throw err;
+  }
 }
-async function loadDesign() {
+async function loadDesign({ all = false } = {}) {
   if (!sel) return;
   const project = sel, phase = designPhase[project] || 'auto';
   try {
-    const result = await getJson(`/api/design?project=${encodeURIComponent(project)}&fase=${encodeURIComponent(phase)}`);
-    if (phase === (designPhase[project] || 'auto')) designData[project] = result;
+    const params = new URLSearchParams({ project, fase: phase, limite: '50' });
+    if (all) params.set('all', '1');
+    else for (const [key, page] of Object.entries(designPages[project] || {})) params.set(`p_${key}`, String(page));
+    const result = await getJson(`/api/design?${params}`);
+    if (phase === (designPhase[project] || 'auto')) {
+      if (!all) {
+        designData[project] = result;
+        for (const [key, page] of Object.entries(result.paginacion || {})) {
+          designPages[project] ||= {};
+          designPages[project][key] = page.page;
+        }
+      }
+    }
+    return result;
   } catch (err) {
     if (phase === (designPhase[project] || 'auto')) {
       delete designData[project];
-      if (sel === project) toast(err.message, 'bad');
+      if (sel === project && !all) toast(err.message, 'bad');
     }
+    if (all) throw err;
   }
 }
 
@@ -293,9 +329,12 @@ $('detail').addEventListener('click', e => {
     if (d.go === 'scroll') { const el = document.getElementById(d.to); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } return; }
     const dest = destino(d);
     if (!dest) return;
-    OBJ.fase = dest.fase; OBJ.q = ''; if (dest.go in FILTROS) OBJ.filtro[dest.go] = dest.filtro;
+    OBJ.fase = dest.fase; OBJ.q = ''; if (dest.go in FILTROS) { OBJ.filtro[dest.go] = dest.filtro; OBJ.pagina[dest.go] = 1; }
     if (dest.id) fichaPendiente = dest.id;
-    if (dest.go === tab) { render(); abrirPendiente(); } else irA(dest.go);
+    if (dest.go === tab) {
+      if (tab === 'specs' || tab === 'tareas') loadObjetos().then(() => { render(); abrirPendiente(); });
+      else { render(); abrirPendiente(); }
+    } else irA(dest.go);
     return;
   }
   if (dd) { openDocs(sel, dd.dataset.doc); return; }
@@ -309,7 +348,10 @@ $('detail').addEventListener('click', e => {
 });
 // Barra lateral: secciones, contadores y ocultar/mostrar
 function renderNav() {
-  const o = objetosData[sel], n = { specs: o?.specs.length, tareas: o?.tareas.filter(t => !t.descartada).length };
+  const o = objetosData[sel], n = {
+    specs: o?.paginacion?.baseTotal ?? o?.specs.length,
+    tareas: o?.paginacion?.baseTotal != null ? o.paginacion.baseTotal - (o.paginacion.filtros?.Descartada || 0) : o?.tareas.filter(t => !t.descartada).length,
+  };
   const herr = `<div class="ng">Herramientas</div><a href="#" data-consola title="Consola de la factory: acciones y prompts de la bóveda"${consolaAbierta() ? ' aria-current="true"' : ''}><span class="ic" aria-hidden="true">›_</span><span class="lb">Consola</span></a>`;
   $('nav').innerHTML = NAV.map(([grupo, items]) => `<div class="ng">${grupo}</div>${items.map(([k, ic, l]) => `<a href="#${E(sel)}/${k}" data-tab="${k}" title="${l}"${tab === k ? ' aria-current="page"' : ''}><span class="ic" aria-hidden="true">${ic}</span><span class="lb">${l}</span>${n[k] != null ? `<span class="nn">${n[k]}</span>` : ''}</a>`).join('')}`).join('') + herr;
 }
@@ -334,11 +376,14 @@ document.addEventListener('keydown', e => { if (e.key === '[' && !['INPUT', 'SEL
 if (store.get('side') === '1') toggleSide(true);
 // «Restaurar todas»: devuelve todas las tareas descartadas del proyecto (las de la cola vuelven a la cola; las del TEC, a «Enviar a Desarrollo»)
 async function restaurarTodas() {
-  const ids = (objetosData[sel]?.tareas || []).filter(inPhase).filter(t => t.descartada).map(t => t.id);
-  if (!ids.length) return;
-  if (ids.length === 1 && !confirm('¿Restaurar la tarea descartada? Si estaba en la cola vuelve a la cola; si era del TEC vuelve a ofrecerse en «Enviar a Desarrollo».')) return;
+  const project = sel, phase = OBJ.fase;
   try {
-    const r = await postConPlan('/api/tareas/restaurar', 'restaurar', { project: sel, ids });
+    const o = await loadObjetos({ all: true });
+    if (sel !== project || OBJ.fase !== phase) return;
+    const ids = (o?.tareas || []).filter(inPhase).filter(t => t.descartada).map(t => t.id);
+    if (!ids.length) return;
+    if (ids.length === 1 && !confirm('¿Restaurar la tarea descartada? Si estaba en la cola vuelve a la cola; si era del TEC vuelve a ofrecerse en «Enviar a Desarrollo».')) return;
+    const r = await postConPlan('/api/tareas/restaurar', 'restaurar', { project, ids });
     if (!r) return;
     toast(`${r.restauradas.length} restaurada(s)${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
     OBJ.filtro.tareas = 'todas';
@@ -347,11 +392,14 @@ async function restaurarTodas() {
 }
 // «Devolver todas al backlog»: saca de la cola las tareas del TEC que aún no se han ejecutado (vuelven a «Sin enviar»)
 async function devolverTodas() {
-  const ids = (objetosData[sel]?.tareas || []).filter(inPhase).filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).map(t => t.id);
-  if (!ids.length) return;
-  if (ids.length === 1 && !confirm('¿Devolver la tarea al backlog? Sale de la cola y vuelve a «Sin enviar»; podrás enviarla más adelante desde Diseño → Enviar a Desarrollo.')) return;
+  const project = sel, phase = OBJ.fase;
   try {
-    const r = await postConPlan('/api/tareas/devolver', 'devolver', { project: sel, ids });
+    const o = await loadObjetos({ all: true });
+    if (sel !== project || OBJ.fase !== phase) return;
+    const ids = (o?.tareas || []).filter(inPhase).filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).map(t => t.id);
+    if (!ids.length) return;
+    if (ids.length === 1 && !confirm('¿Devolver la tarea al backlog? Sale de la cola y vuelve a «Sin enviar»; podrás enviarla más adelante desde Diseño → Enviar a Desarrollo.')) return;
+    const r = await postConPlan('/api/tareas/devolver', 'devolver', { project, ids });
     if (!r) return;
     toast(`${r.devueltas.length} devuelta(s) al backlog${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
     OBJ.filtro.tareas = 'todas';
@@ -360,20 +408,23 @@ async function devolverTodas() {
 }
 // «Poner en espera todas» / «Reanudar todas»: la tarea sigue en la cola pero la factory no la coge mientras esté en espera
 async function masiva(accion) {
+  const project = sel, phase = OBJ.fase;
   const etapa = accion === 'pausar' ? (OBJ.filtro.tareas === 'Sin enviar' ? 'Sin enviar' : 'En cola') : 'En espera';
-  const ids = (objetosData[sel]?.tareas || []).filter(inPhase).filter(t => t.etapa === etapa && !t.vuelta).map(t => t.id);
-  if (!ids.length) return;
-  const motivo = accion === 'pausar' ? (prompt(`Poner ${ids.length} tarea(s) en espera. Motivo (opcional):`, '') ?? null) : '';
-  if (motivo === null) return;
   try {
-    const r = await postConPlan(`/api/tareas/${accion}`, accion, { project: sel, ids, motivo });
+    const o = await loadObjetos({ all: true });
+    if (sel !== project || OBJ.fase !== phase) return;
+    const ids = (o?.tareas || []).filter(inPhase).filter(t => t.etapa === etapa && !t.vuelta).map(t => t.id);
+    if (!ids.length) return;
+    const motivo = accion === 'pausar' ? (prompt(`Poner ${ids.length} tarea(s) en espera. Motivo (opcional):`, '') ?? null) : '';
+    if (motivo === null) return;
+    const r = await postConPlan(`/api/tareas/${accion}`, accion, { project, ids, motivo });
     if (!r) return;
     toast(`${(r.enEspera || r.reanudadas).length} ${accion === 'pausar' ? 'en espera' : 'reanudada(s)'}${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
     OBJ.filtro.tareas = 'todas';
     await Promise.all([loadObjetos(), loadEstado(), load()]); render();
   } catch (e) { toast(e.message, 'bad'); }
 }
-bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas, devolverTodas, masiva);
+bindObjetos($('detail'), () => tab, async () => { try { await loadObjetos(); render(); } catch { /* el helper ya notifica */ } }, (k, id) => openFicha(k, id), restaurarTodas, devolverTodas, masiva);
 // Todo documento (data-md, «Editar» del wiki, notas nuevas) se abre en la vista Documentos, en su pestaña y en su línea
 async function abrirEnDocumentos(project, ruta, linea) {
   if (fichaAbierta()) closeFicha();
@@ -401,13 +452,35 @@ async function vigilar() {
 setInterval(vigilar, 8000);
 bindConsola($('codock'), () => sel, () => load(), () => renderNav(), () => load());
 $('nav').addEventListener('click', e => { if (e.target.closest('[data-consola]')) { e.preventDefault(); toggleConsola(); } });
-bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
+bindDesign($('detail'), () => ({
+  project: sel, d: designData[sel], estado: estadoData[sel],
+  refresh: async () => { await load(); },
+  setPage: async (key, page) => {
+    designPages[sel] ||= {};
+    designPages[sel][key] = page;
+    await loadDesign(); render();
+  },
+  loadFull: async () => {
+    const project = sel, phase = designPhase[project] || 'auto';
+    const result = await loadDesign({ all: true });
+    if (sel !== project || phase !== (designPhase[project] || 'auto')) throw new Error('Cambió el proyecto o la fase mientras cargaba Diseño');
+    return { project, d: result, estado: estadoData[project], refresh: async () => { await load(); } };
+  },
+}));
 // Etapa del tren de Diseño ↔ su tarjeta (modo foco); el segundo clic abre su contenido
-function abrirEtapa(key) {
+async function abrirEtapa(key) {
   const act = STAGE_OPEN[key];
   if (act === 'wiki') return openWiki(sel);
-  if (act === 'handoff' && !designData[sel]?.handoff.length) return irA('tareas');
-  if (act) openDialog(act, { project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } });
+  if (act === 'handoff' && !designData[sel]?.handoffTotal) return irA('tareas');
+  if (!act) return;
+  const project = sel, phase = designPhase[project] || 'auto';
+  let d = designData[project];
+  if (act === 'handoff' || act === 'new:tarea') {
+    try { d = await loadDesign({ all: true }); }
+    catch (err) { toast(err.message, 'bad'); return; }
+    if (sel !== project || phase !== (designPhase[project] || 'auto')) return;
+  }
+  openDialog(act, { project, d, estado: estadoData[project], refresh: async () => { await load(); } });
 }
 function focoEtapa(key) {
   if (tab !== 'diseno' || !designData[sel]) return;
@@ -419,6 +492,7 @@ document.addEventListener('click', e => { if (focoActivo() && !e.target.closest?
 $('detail').addEventListener('change', async e => {
   if (e.target.id !== 'design-phase') return;
   designPhase[sel] = e.target.value;
+  delete designPages[sel];
   await loadDesign(); render();
   $('design-phase')?.focus();
 });
