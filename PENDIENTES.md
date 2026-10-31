@@ -15,6 +15,16 @@
 | **H · LLM por API** (adaptadores `copilot` y `codex` hechos 2026-10-30; falta API directa) | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## v1.0 vendible (PR #3, rama `feat/v1-vendible`)
+Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/ericrisco/rsc-harness) (MIT), evaluadas contra ODD→SDD→TDD y la puerta de fase:
+- ✅ **Plan con hash antes de acciones masivas** (2026-10-31): `POST /api/plan {op, ids, motivo, altos}` simula la acción sin escribir (mismas funciones del servidor en modo simulación) y devuelve `efectos` + `planHash` (SHA-256 de acción, tareas, motivo, efectos y huella de los ficheros de esas tareas, sus filas del TEC y la tarea en curso). Con 2+ tareas, `descartar`, `restaurar`, `devolver`, `pausar`, `reanudar`, `cerrar` y `design/handoff` exigen `planHash`; si no coincide responden **409 `PLAN_CAMBIADO`** con el plan nuevo y no escriben nada. El panel muestra el plan exacto (aplicadas, omitidas y motivo, huella) y solo aplica ese; con una sola tarea sigue la confirmación de siempre. Tests: `objetos.test.js` (plan), `methodology.test.js` (`planTexto`).
+- ⏳ **Verificador de hallazgos en Review**: en curso.
+- 🗂️ **Backlog posterior a v1.0** (decisión del usuario, sin implementar):
+  - **Carril rápido FTD**, variante (a) compatible: `tipo: rapida` + documento FTD como spec ligera que una persona pone en `estado: Aprobada`; respeta la puerta de fase y «Depende», solo riesgo bajo, TDD con un test por punto de la lista y botón «Promover a spec». Se descartan saltarse la puerta de fase (b) y la spec.
+  - **Memoria entre sesiones**: punto de control observable (rama, HEAD, ficheros cambiados, estado; sin prompts, contenido ni secretos), ≤4 KB, local, 30 días, desactivable; se inyecta al reanudar tareas pausadas/interrumpidas.
+  - `gaps.md` como formato de las «dudas» del wiki; carpeta por herramienta con `.env.example`, README y test de conexión de solo lectura; rúbrica objetiva antes de aceptar prompts/skills; hooks que hagan cumplir reglas (no commit en main, confirmar comandos destructivos, documentar antes del primer cambio); memoria/consejos de equipo compartidos.
+  - No se adopta su instalador, su catálogo de skills ni la dependencia de Claude Code para las guardas.
+
 ## Hecho: Documentos, FR/RF y wiki enlazados, modo foco (2026-10-31, PR #2)
 - **Títulos clicables:** documentos relacionados y seleccionados como `{ruta, rel, nombre, titulo, tipo}`; el título abre el editor (`data-md` relativo a la bóveda). Fuera los botones «Abrir»/«Abrir en el editor» de Diseño, Estado y fichas; se mantiene «Copiar ruta».
 - **Causa del «enlace fuera de la bóveda»:** `realRutas` daba la ruta real de la unión y `mdstore.resolver` la rechazaba. Ahora el servidor añade `rel` y `resolver` traduce rutas absolutas de la bóveda real a la unión.

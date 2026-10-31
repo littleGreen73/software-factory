@@ -48,8 +48,29 @@ export async function getJson(url) {
 export async function postJson(url, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-factory-token': token() }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status, data: j });
   return j;
+}
+// Resumen legible de un plan de acción masiva (/api/plan): qué se hará con cada tarea y cuáles se omiten
+const PLAN_VERBO = { descartar: 'Descartar', restaurar: 'Restaurar', devolver: 'Devolver al backlog', pausar: 'Poner en espera', reanudar: 'Reanudar', cerrar: 'Marcar como hechas', handoff: 'Enviar a Desarrollo' };
+export function planTexto(p) {
+  const omit = p.efectos?.omitidas || [];
+  const hechas = Object.entries(p.efectos || {}).filter(([k]) => k !== 'omitidas').flatMap(([, v]) => Array.isArray(v) ? v : []);
+  const id = h => typeof h === 'string' ? h.split('/').pop().replace(/\.md$/, '') : h.id;
+  return `Plan · ${PLAN_VERBO[p.op] || p.op}${p.motivo ? ` (motivo: ${p.motivo})` : ''}\n\nSe aplicará a ${hechas.length}: ${hechas.map(id).join(', ') || '—'}`
+    + (omit.length ? `\nSe omitirán ${omit.length}:\n${omit.map(o => `  · ${o.id}: ${o.motivo}`).join('\n')}` : '')
+    + `\n\nHuella del plan: ${String(p.planHash).slice(0, 12)}…\nSi el estado cambia antes de aplicar, no se escribirá nada y verás el plan nuevo. ¿Aplicar este plan?`;
+}
+// Acción masiva (2+ tareas): pide el plan, lo muestra y aplica solo ese plan (planHash). Si cambió entretanto, enseña el nuevo plan.
+export async function postConPlan(url, op, body, dialogs = globalThis) {
+  if ((body.ids || []).length < 2) return postJson(url, body);
+  let plan = await postJson('/api/plan', { ...body, op });
+  for (let i = 0; i < 3; i++) {
+    if (!dialogs.confirm(planTexto(plan))) return null;
+    try { return await postJson(url, { ...body, planHash: plan.planHash }); }
+    catch (e) { if (e.data?.codigo !== 'PLAN_CAMBIADO' || !e.data.plan) throw e; plan = e.data.plan; dialogs.alert?.('El estado ha cambiado desde que viste el plan; no se ha aplicado nada. Revisa el plan nuevo.'); }
+  }
+  throw new Error('El estado sigue cambiando: inténtalo de nuevo más tarde');
 }
 
 let toastTimer;

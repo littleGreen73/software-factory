@@ -75,3 +75,10 @@ test('Design selector and chips carry phase; object counters and batch scope exc
     assert.equal(inPhase({ fase: 'F1' }), false);
   } finally { OBJ.fase = ''; OBJ.filtro.tareas = 'todas'; }
 });
+
+test('planTexto resume el plan masivo con aplicadas, omitidas y huella', async () => {
+  const { planTexto } = await import('../dashboard/ui.js');
+  const t = planTexto({ op: 'descartar', motivo: 'fuera', planHash: 'abcdef0123456789', efectos: { descartadas: [{ id: 'T-1' }, { id: 'T-2' }], omitidas: [{ id: 'T-3', motivo: 'ya está hecha' }] } });
+  assert.match(t, /Descartar \(motivo: fuera\)/); assert.match(t, /Se aplicará a 2: T-1, T-2/); assert.match(t, /T-3: ya está hecha/); assert.match(t, /abcdef012345…/);
+  assert.match(planTexto({ op: 'handoff', planHash: 'x', efectos: { creadas: ['vault/03/tasks/pending/T-9-x.md'], omitidas: [] } }), /Enviar a Desarrollo[\s\S]*T-9-x/);
+});
