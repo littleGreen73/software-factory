@@ -92,7 +92,7 @@ $vivos | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction Sile
 Write-Host 'Build con la salida redirigida (2>&1): git escribe en stderr y no debe abortar (fallo hallado por la regresión)'
 $d = New-Case 'wt' 'src\ok.js' 'export const a = 1;'
 git -C (Join-Path $d 'target') worktree remove (Join-Path $d 'work\T-9') --force 2>&1 | Out-Null
-$env:FACTORY_AGENT_STUB = 'RESULTADO: LISTO'
+$env:FACTORY_AGENT_STUB = "FICHEROS: src/ok.js`nRESULTADO: LISTO"
 try { $o = & $factory -Project $d -Stage build 2>&1 } finally { Remove-Item Env:\FACTORY_AGENT_STUB -ErrorAction SilentlyContinue }
 $errs = @($o | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] })
 Check 'ningún ErrorRecord' ($errs.Count -eq 0)

@@ -28,7 +28,7 @@ $d = New-Case 'c4' 'src\ok.js' 'export const a = 1;'
 $r = Run-Stage $d 'build' 'He terminado.'
 Check 'sin marcador = ready false' ($r.ready -eq $false)
 $d = New-Case 'c4b' 'src\ok.js' 'export const a = 1;'
-$r = Run-Stage $d 'build' "Hecho`nRESULTADO: LISTO"
+$r = Run-Stage $d 'build' "Hecho`nFICHEROS: src/ok.js`nRESULTADO: LISTO"
 Check 'con marcador = ready true' ($r.ready -eq $true)
 
 Write-Host 'Contexto: el paquete es determinista, ordenado y con tope'

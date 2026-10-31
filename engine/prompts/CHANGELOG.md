@@ -4,7 +4,12 @@ Cada prompt base lleva su versión en la primera línea (`<!-- prompt-version: X
 
 Un proyecto puede **añadir** ajustes (nunca quitar reglas) con `vault\prompts\<agente>.override.md`; se anexan al final del prompt base.
 
-## Reviewer 1.1.1 · 2026-11-02
+## Builder 1.2.0 · Reviewer 1.1.2 · 2026-10-31
+- Builder: declara `FICHEROS: <rutas>` (la lista de `git diff --no-renames --name-only <base>...HEAD`, origen y destino en renombrados) antes de `RESULTADO`. Puerta del motor **diff_matches_claims** (idea adaptada de [disler/super-simple-software-factory](https://github.com/disler/super-simple-software-factory), texto propio): si lo declarado no coincide con el diff real (fichero sin commit, cambio sin declarar, sin línea `FICHEROS`), la tarea vuelve al builder con un hallazgo del motor; agotadas las vueltas, se bloquea. Desactivable con `DiffMatchesClaims = $false`.
+- Reviewer: la sección «Independencia» indica que no puede modificar el repositorio. El motor fotografía rama, HEAD, referencias, índice y contenido del worktree (incluidos no versionados e ignorados) antes del reviewer/verifier; compara después, restaura la fotografía previa y bloquea con riesgo alto si detecta cambios.
+- Tests: `engine\tests\review-integrity.tests.ps1`. Sin cuota real.
+
+## Reviewer 1.1.1 · 2026-10-31
 - Independencia del revisor (idea de Foreman): el motor entrega al reviewer (y al verifier) solo la tarea, la spec aprobada, el contexto del proyecto, el **diff real** generado por el motor (`MaxDiffChars`, 40 000 por defecto) y el estado de los tests según el motor. Nunca la salida, el razonamiento, el resumen, el feedback ni los mensajes de commit del builder: se retira `git log` de sus herramientas.
 - El prompt deja de suponer «tests en verde» (la puerta de tests va después) y añade la sección «Independencia».
 - Test: `engine\tests\reviewer-independence.tests.ps1` (marca única del builder que no debe aparecer en el prompt capturado). Sin cuota real.

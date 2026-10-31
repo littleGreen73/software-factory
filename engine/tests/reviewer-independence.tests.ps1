@@ -20,7 +20,7 @@ Set-Content (Join-Path $logs 'T-9-tests.log') 'MARCA-LOG-TESTS'
 (Get-Content (Join-Path $d 'factory.psd1') -Raw) -replace 'VerifyFindings = \$false', 'VerifyFindings = $true' | Set-Content (Join-Path $d 'factory.psd1') -Encoding UTF8
 $env:FACTORY_PROMPT_CAPTURE = $cap
 try {
-    $b = Run-Stage $d 'build' "MARCA-RAZONAMIENTO-BUILDER: resumen de lo que hice`nRESULTADO: LISTO"
+    $b = Run-Stage $d 'build' "MARCA-RAZONAMIENTO-BUILDER: resumen de lo que hice`nFICHEROS: src/ok.js, src/otro.js`nRESULTADO: LISTO"
     Check 'el builder termina' ($b.ready -eq $true)
     $env:FACTORY_AGENT_STUB_VERIFIER = "H1: CONFIRMADO | sí`nVERIFICACION: HECHA"
     $r = Run-Stage $d 'review' "HALLAZGO: blocker | 95 | src/ok.js:1 | Falta validar | sin test | añadir test`nVEREDICTO: FALLOS`nRIESGO: bajo"

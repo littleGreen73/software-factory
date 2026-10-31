@@ -39,7 +39,10 @@ Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/eric
   - `gaps.md` como formato de las «dudas» del wiki; carpeta por herramienta con `.env.example`, README y test de conexión de solo lectura; rúbrica objetiva antes de aceptar prompts/skills; hooks que hagan cumplir reglas (no commit en main, confirmar comandos destructivos, documentar antes del primer cambio); memoria/consejos de equipo compartidos.
   - No se adopta su instalador, su catálogo de skills ni la dependencia de Claude Code para las guardas.
 
-## Hecho: independencia del revisor (2026-11-02, v1.0, idea de Foreman)
+## Hecho: independencia del revisor (2026-10-31, v1.0, idea de Foreman)
+- Ampliación: comparación efectiva de rama/HEAD, índice y contenido del worktree antes/después del reviewer y verifier. Restaura cambios no autorizados preservando cambios previos, incluso archivos no versionados/ignorados, y bloquea con riesgo alto; una recuperación incompleta conserva la copia y avisa.
+- Puerta `diff_matches_claims` (idea de disler/super-simple-software-factory): exige `FICHEROS:` igual al diff real y ningún cambio pendiente de commit. Diferencias/ausencia vuelven al builder con hallazgo, y bloquean al agotar vueltas. Renombrados declaran origen y destino. Activa por defecto, compatibilidad explícita con `DiffMatchesClaims = $false`.
+- Prompts: builder 1.2.0, reviewer 1.1.2. Tests: `review-integrity.tests.ps1` (restauración, commits/rama, excepciones, verifier, declaraciones exactas/ausentes/diferentes, renombrados y cambios sin commit). Plan actualizado.
 - El reviewer y el verifier reciben solo la tarea, la spec aprobada, el contexto del proyecto, el **diff real** que genera el motor (`git diff <base>...HEAD`, tope `MaxDiffChars` = 40 000) y el estado de los tests según el motor (la puerta de tests va después de la revisión).
 - Nunca la salida, el razonamiento, el resumen, el feedback ni los mensajes de commit del builder: se retira `git log` de sus herramientas. El feedback del reviewer sigue yendo solo al builder.
 - `reviewer.md` 1.1.1 (sección «Independencia»; ya no supone «tests en verde»). Hook de test `FACTORY_PROMPT_CAPTURE` (guarda el prompt que recibiría cada agente, sin llamar a la IA).

@@ -26,7 +26,7 @@ test('ODD and BDD contracts preserve phase outcomes and single-line FR/SC parsin
   assert.match(text('template/vault/prompts/req_analisis.md'), /REQ-Fn-NN/);
   assert.match(text('template/vault/prompts/spec_revision.md'), /EA-NNN/);
   const builder = text('engine/prompts/builder.md');
-  assert.match(builder, /^<!-- prompt-version: 1\.1\.0 -->/);
+  assert.match(builder, /^<!-- prompt-version: 1\.2\.\d+ -->/); assert.match(builder, /FICHEROS:/);
   assert.match(builder, /tests antes de implementar/);
   assert.match(builder, /rojo y verde/);
   assert.match(builder, /BLOQUEADO/);
