@@ -81,7 +81,7 @@ function gitLinks(home, entries) {
     if (!pointer) throw new Error('Puntero de worktree Git no válido');
     const metadata = fs.realpathSync(path.resolve(home, path.dirname(entry.ruta), pointer[1]));
     const id = path.basename(metadata), expected = path.join(git, 'worktrees', id);
-    if (path.relative(expected, metadata) !== '' || !paths.has(`target/.git/worktrees/${id}/gitdir`) || !paths.has(`target/.git/worktrees/${id}/commondir`)) throw new Error('El worktree apunta fuera del repositorio copiado; requiere recuperación específica');
+    if (!fs.existsSync(expected) || path.relative(fs.realpathSync(expected), metadata) !== '' || !paths.has(`target/.git/worktrees/${id}/gitdir`) || !paths.has(`target/.git/worktrees/${id}/commondir`)) throw new Error(`El worktree apunta fuera del repositorio copiado; requiere recuperación específica (${metadata}; esperado ${expected})`);
     const back = fs.readFileSync(path.join(metadata, 'gitdir'), 'utf8').trim();
     const common = fs.readFileSync(path.join(metadata, 'commondir'), 'utf8').trim();
     if (path.relative(fs.realpathSync(path.resolve(metadata, back)), path.join(home, ...entry.ruta.split('/'))) !== '' || path.relative(fs.realpathSync(path.resolve(metadata, common)), git) !== '' || ids.has(id)) throw new Error('Los enlaces Git no son coherentes; no se crea una copia incompleta');
