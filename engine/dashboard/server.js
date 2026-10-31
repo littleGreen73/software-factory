@@ -17,7 +17,11 @@ import { checkNew, createProject, loadRequired } from './newproject.js';
 import { parseStatus, parseTec, compare, listPartes, parteMarkdown, liveSummary, ficha, ordenPrioridad, esManual, normPhase, docTitle, dudaInfo } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-const appVersion = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version;
+const appVersion = fs.readFileSync(path.join(here, '..', 'VERSION'), 'utf8').trim();
+const packageVersion = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version;
+if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?$/.test(appVersion) || appVersion !== packageVersion) {
+  throw new Error('engine/VERSION no coincide con engine/package.json; no se iniciará el dashboard con una versión ambigua.');
+}
 const PORT = Number(process.env.FACTORY_PORT) || 5680;
 const MAX_UPLOAD = 10 * 1024 * 1024;
 const PAGE_SIZE = 50;

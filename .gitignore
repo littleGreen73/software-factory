@@ -4,3 +4,4 @@ engine/projects.json
 engine/providers.json
 **/.factory/documents.sqlite
 **/.factory/documents.sqlite-journal
+**/.factory/global-run.lock
