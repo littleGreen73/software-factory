@@ -9,7 +9,7 @@ Comprueba y lista lo que falte o falle:
 - **Historias:** con prioridad (P1, P2…), prueba independiente y escenarios «Dado/Cuando/Entonces» identificados EA-NNN y vinculados a FR/SC. Verifica estado inicial, acción y resultado observable; incluye errores/casos límite. Cada FR debe estar cubierto. Distingue SC técnicos automatizables de resultados de negocio que necesitan evidencia externa.
 - **ODD de la fase:** la spec enlaza el REQ-Fn-NN vigente y explica cómo contribuye a su resultado esperado. No inventes un resultado ni apruebes su cumplimiento por pasar pruebas.
 - **Casos límite:** al menos sin datos, primera vez y sin conexión (si aplica).
-- **Requisitos (`FR-xxx`):** uno por línea (`- **FR-001**: …`), con DEBE / NO DEBE, comprobables y sin decir el CÓMO (eso va en el TEC-01). Cada uno se tiene que entender solo: viaja copiado en las issues.
+- **Requisitos (`FR-xxx`):** uno por línea y con título corto (`- **FR-001**: Título corto — La app DEBE …`; el panel lo enseña como «FR-001 · Título corto» y avisa si falta), con DEBE / NO DEBE, comprobables y sin decir el CÓMO (eso va en el TEC-01). Cada uno se tiene que entender solo: viaja copiado en las issues.
 - **Criterios de éxito (`SC-xxx`):** uno por línea, medibles y sin tecnología.
 - **Principios:** cada uno marcado o justificado.
 - **Dudas:** todos los `[NECESITA ACLARACIÓN]`, cada uno como pregunta cerrada con 2–3 opciones y una recomendada.

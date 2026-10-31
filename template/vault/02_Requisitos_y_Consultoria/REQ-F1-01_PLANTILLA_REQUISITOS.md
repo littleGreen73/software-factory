@@ -16,7 +16,7 @@
 
 #### 2. Requisitos Funcionales
 
-- **RF-NN**: [sustituir NN por el siguiente RF libre del proyecto; comportamiento necesario para el resultado de negocio; enlazar la spec que lo concreta]
+- **RF-NN**: [Título corto] — [sustituir NN por el siguiente RF libre del proyecto; comportamiento necesario para el resultado de negocio; enlazar la spec que lo concreta]
 
 #### 3. Criterios de Aceptación
 

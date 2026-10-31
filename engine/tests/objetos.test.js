@@ -147,8 +147,16 @@ test('ficha de una tarea: ejecuciones, commits exactos, bitácora, bloqueo y fic
 test('ficha de una spec: tareas, requisitos con y sin tarea, documentos y fichero', async () => {
   const f = (await get('/api/ficha?project=p&kind=spec&id=SPEC-001')).json;
   assert.equal(f.titulo, 'Primera'); assert.equal(f.tareas.length, 4);
-  assert.deepEqual(f.requisitos, [{ id: 'FR-001', cubierto: true }]);
-  assert.ok(f.docs.includes('TEC-01-x-Planificacion'));
+  assert.deepEqual(f.requisitos, [{ id: 'FR-001', titulo: 'algo', linea: 7, md: '02_Requisitos_y_Consultoria/specs/SPEC-001-uno.md', cubierto: true }]);
+  const tec = f.docs.find(d => d.nombre === 'TEC-01-x-Planificacion');
+  assert.ok(tec);
+  assert.equal(tec.md, '03_Arquitectura_y_Codigo/TEC-01-x-Planificacion.md');
+  assert.equal(tec.titulo, 'TEC-01');
+  assert.equal(tec.tipo, 'TEC');
+  assert.ok(f.rfs.some(r => r.id === 'RF-01'));
+  const t = (await get('/api/ficha?project=p&kind=task&id=T-001')).json;
+  assert.deepEqual(t.frs.map(x => [x.spec, x.id, x.titulo, x.linea]), [['SPEC-001', 'FR-001', 'algo', 7]]);
+  assert.match(t.frs[0].md, /^02_Requisitos_y_Consultoria\/specs\/SPEC-001-uno\.md$/);
   assert.match(f.ruta, /SPEC-001-uno\.md$/);
 });
 

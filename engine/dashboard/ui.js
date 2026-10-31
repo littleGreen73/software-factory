@@ -24,6 +24,14 @@ export const chip = (t, c) => `<span class="chip ${c || ''}" title="${E(t)}">${G
 // Chip que enlaza a otra vista con filtro (attrs: data-go, data-filtro, data-id, data-fase ya escapados por nav.js goAttrs)
 export const chipGo = (t, c, attrs, titulo = '') => `<button class="chip chipbtn ${c || ''}" type="button" ${attrs} title="${E(titulo || t)}">${GLIFO[c] ? `<i aria-hidden="true">${GLIFO[c]}</i>` : ''}${E(t)}</button>`;
 
+// Enlace a un documento de la bóveda: el propio nombre/título abre el editor del panel (ruta relativa a la bóveda; opcionalmente en una línea)
+export const mdRel = d => (typeof d === 'string' ? d : d?.rel || d?.md || d?.ruta || '');
+export const mdLink = (texto, doc, linea = 0, titulo = '') => {
+  const ruta = mdRel(doc);
+  if (!ruta) return E(texto);
+  return `<button class="lnk doclnk" type="button" data-md="${E(ruta)}"${linea ? ` data-linea="${Number(linea) | 0}"` : ''} title="${E(titulo || `Abrir ${ruta}${linea ? ` (línea ${linea})` : ''} en el editor`)}">${E(texto)}</button>`;
+};
+
 export function ring(pct, size, cls) {
   const r = size * 0.375, c = 2 * Math.PI * r, h = size / 2;
   return `<svg class="ring ${cls}" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" role="img" aria-label="${Math.round(pct)}%"><circle class="track" cx="${h}" cy="${h}" r="${r}"/><circle class="bar" cx="${h}" cy="${h}" r="${r}" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - pct / 100)).toFixed(1)}"/><text x="${h}" y="${h}" style="font-size:${(size * 0.26).toFixed(1)}px">${Math.round(pct)}%</text></svg>`;

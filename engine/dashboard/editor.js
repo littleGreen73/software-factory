@@ -42,9 +42,25 @@ function build() {
   dlg.addEventListener('cancel', e => { e.preventDefault(); cerrar(); });
 }
 
-// ruta: relativa a la bóveda (o absoluta dentro de ella) · nuevo: { nombre, markdown } para un borrador que aún no existe
-export async function openEditor(project, ruta, nuevo) {
+// Selecciona una línea (1-based) del textarea y la deja visible
+export function lineaRango(texto, linea) {
+  const lineas = String(texto).split('\n'), n = Math.min(Math.max(1, Number(linea) | 0), lineas.length);
+  const a = lineas.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0);
+  return [a, a + lineas[n - 1].length, n];
+}
+function irALinea(linea) {
+  if (!linea) return;
+  const ta = $('me-ta'), [a, b, n] = lineaRango(ta.value, linea);
+  ta.focus(); ta.setSelectionRange(a, b);
+  ta.scrollTop = Math.max(0, (n - 4) * (parseFloat(getComputedStyle(ta).lineHeight) || 20));
+}
+
+// ruta: relativa a la bóveda (o absoluta dentro de ella) · nuevo: { nombre, markdown } para un borrador que aún no existe · linea: 1-based
+export async function openEditor(project, ruta, nuevo, linea = 0) {
   build();
+  // Mismo documento ya abierto: se reutiliza (no se recarga ni se pierden cambios), solo salta a la línea
+  if (!nuevo && dlg.open && st.project === project && !st.nuevo && (st.ruta === ruta || String(ruta).replace(/\\/g, '/').endsWith('/' + st.ruta))) { irALinea(linea); return; }
+  if (!nuevo && dlg.open && dirty() && !confirm('Hay cambios sin guardar. ¿Abrir otro documento y perderlos?')) return;
   try {
     if (nuevo) Object.assign(st, { project, ruta: '', nuevo: true, nombre: nuevo.nombre || 'documento', version: '', orig: '' }), $('me-ta').value = nuevo.markdown || '';
     else { const r = await getJson(`/api/md?project=${encodeURIComponent(project)}&ruta=${encodeURIComponent(ruta)}`); Object.assign(st, { project, ruta: r.ruta, nuevo: false, version: r.version, orig: r.markdown }); $('me-ta').value = r.markdown; }
@@ -52,9 +68,10 @@ export async function openEditor(project, ruta, nuevo) {
   estado(); previa();
   if (!dlg.open) dlg.showModal();
   $('me-ta').focus();
+  irALinea(linea);
 }
 
-// Cualquier botón con data-md="ruta" abre el editor del proyecto actual
+// Cualquier botón con data-md="ruta" (y opcional data-linea) abre el editor del proyecto actual
 export function bindEditor(getProject) {
-  document.addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (b) { e.preventDefault(); openEditor(getProject(), b.dataset.md); } });
+  document.addEventListener('click', e => { const b = e.target.closest('[data-md]'); if (b) { e.preventDefault(); openEditor(getProject(), b.dataset.md, null, Number(b.dataset.linea) || 0); } });
 }

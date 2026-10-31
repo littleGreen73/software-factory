@@ -6,7 +6,8 @@
   Una spec dice QUÉ y POR QUÉ; el CÓMO va en el TEC-01 y en el código.
   Formato que lee `scripts/backlog_github.py` para meter la spec en las issues:
     - título `# SPEC-NNN · Nombre`, línea `**Estado**: …`;
-    - cada requisito en UNA línea: `- **FR-001**: …`; cada criterio: `- **SC-001**: …`.
+    - cada requisito en UNA línea con título corto: `- **FR-001**: Título corto — La app DEBE …`; cada criterio: `- **SC-001**: …`.
+    - el panel muestra «FR-001 · Título corto» y avisa en Diseño de los FR sin título.
   Antes de aprobarla, pásale `prompts/spec_revision.md`.
 -->
 
@@ -113,11 +114,11 @@ Los casos límite relevantes también se expresan como escenarios EA-NNN con Dad
   [NECESITA ACLARACIÓN: …] y se resuelve en la revisión (`prompts/spec_revision.md`) antes de aprobar.
 -->
 
-- **FR-001**: La app DEBE [capacidad concreta].
-- **FR-002**: La app DEBE [capacidad concreta].
-- **FR-003**: El usuario DEBE poder [interacción clave].
-- **FR-004**: La app DEBE [dato que guarda o regla que aplica].
-- **FR-005**: La app DEBE [comportamiento], [NECESITA ACLARACIÓN: qué falta por decidir].
+- **FR-001**: [Título corto] — La app DEBE [capacidad concreta].
+- **FR-002**: [Título corto] — La app DEBE [capacidad concreta].
+- **FR-003**: [Título corto] — El usuario DEBE poder [interacción clave].
+- **FR-004**: [Título corto] — La app DEBE [dato que guarda o regla que aplica].
+- **FR-005**: [Título corto] — La app DEBE [comportamiento], [NECESITA ACLARACIÓN: qué falta por decidir].
 
 ### Entidades clave *(si la función maneja datos)*
 

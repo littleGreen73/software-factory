@@ -3,7 +3,7 @@ import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, wat
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
 import { destino, goAttrs, idDeTarea, FILTROS } from './nav.js';
 import { getAssembly, hideTip } from './assembly.js';
-import { designHTML, designStates, designDetails, designNextIndex, bindDesign } from './design.js';
+import { designHTML, designStates, designDetails, designNextIndex, bindDesign, stageLabel, enfocarEtapa, salirFoco, focoActivo, STAGE_OPEN, openDialog } from './design.js';
 import { openGuide, openDocs, openWiki } from './guide.js';
 import { openNuevo } from './nuevo.js';
 import { startLive, liveHTML, liveState } from './live.js';
@@ -167,6 +167,7 @@ function renderInner() {
   if (!names.length) { det.innerHTML = ''; return; }
   if (!d || d.error) { det.innerHTML = skeleton(3); return; }
   const s = summary(d);
+  if (tab !== 'diseno') salirFoco();
   const titulo = { specs: 'Specs', tareas: 'Tareas', diseno: 'Diseño', desarrollo: 'Desarrollo', estado: 'Estado', documentos: 'Documentos', proveedores: 'Proveedores de IA', provconfig: 'Configuración de proveedores' }[tab];
   if (tab === 'documentos') {
     det.innerHTML = `<div class="toolbar"><div class="h1s">${titulo}<span class="muted small"> · ${E(sel)}</span></div></div>${documentosHTML(sel)}`;
@@ -202,9 +203,11 @@ function renderInner() {
   } else if (tab === 'diseno') {
     const dd = designData[sel];
     const a = getAssembly(`${sel}:diseno`, DESIGN_STAGES);
-    if (dd) a.update(designStates(dd), designDetails(dd), { next: designNextIndex(dd), pkg: designNextIndex(dd) });
+    if (dd) a.update(designStates(dd), designDetails(dd), { next: designNextIndex(dd), pkg: designNextIndex(dd), labels: DESIGN_STAGES.map(st => stageLabel(dd, st.key)) });
     else a.update([], []);
     slot.replaceWith(a.el);
+    // Tras un refresco se conserva el modo foco (sin repetir la animación)
+    const k = focoActivo(); if (k) enfocarEtapa(det, k, a, null, { reaplicar: true });
   } else if (tab === 'estado') {
     const e = estadoData[sel];
     const m = e && phaseModel(e);
@@ -280,6 +283,8 @@ $('detail').addEventListener('keydown', e => {
   if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-go][tabindex]') && !e.target.matches('button,a')) { e.preventDefault(); e.target.click(); }
 });
 $('detail').addEventListener('click', e => {
+  const sg = e.target.closest('[data-stage-go]');
+  if (sg) { focoEtapa(sg.dataset.stageGo); return; }
   const dd = e.target.closest('[data-doc]');
   const go = e.target.closest('[data-go]');
   if (go) {
@@ -385,6 +390,20 @@ setInterval(vigilar, 8000);
 bindConsola($('codock'), () => sel, () => load(), () => renderNav(), () => load());
 $('nav').addEventListener('click', e => { if (e.target.closest('[data-consola]')) { e.preventDefault(); toggleConsola(); } });
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
+// Etapa del tren de Diseño ↔ su tarjeta (modo foco); el segundo clic abre su contenido
+function abrirEtapa(key) {
+  const act = STAGE_OPEN[key];
+  if (act === 'wiki') return openWiki(sel);
+  if (act === 'handoff' && !designData[sel]?.handoff.length) return irA('tareas');
+  if (act) openDialog(act, { project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } });
+}
+function focoEtapa(key) {
+  if (tab !== 'diseno' || !designData[sel]) return;
+  enfocarEtapa($('detail'), key, getAssembly(`${sel}:diseno`, DESIGN_STAGES), abrirEtapa);
+}
+$('detail').addEventListener('stage-select', e => { if (e.detail.key) focoEtapa(e.detail.key); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && focoActivo()) salirFoco(); });
+document.addEventListener('click', e => { if (focoActivo() && !e.target.closest?.('.dcard.focus-on,.st,[data-stage-go],dialog,#drawer,#tip')) salirFoco(); });
 $('detail').addEventListener('change', async e => {
   if (e.target.id !== 'design-phase') return;
   designPhase[sel] = e.target.value;

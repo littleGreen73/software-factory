@@ -45,8 +45,8 @@ function tip() {
   return tipEl;
 }
 export function hideTip() { if (tipEl) tipEl.classList.remove('on'); tipFor = null; }
-function showTip(g, def, estado, detalle) {
-  const t = tip(), [lbl, cls] = ESTADO[estado] || ESTADO.empty;
+function showTip(g, def, estado, detalle, etiqueta) {
+  const t = tip(), [lbl, cls] = etiqueta || ESTADO[estado] || ESTADO.empty;
   const row = (k, v) => `<div class="t-r"><b>${k}</b><span>${E(v)}</span></div>`;
   t.innerHTML = `<div class="t-h">${E(def.nombre)} ${chip(lbl, cls)}</div>` +
     row('Quién', def.quien) + row('Qué hace', def.que) + row('Entra', def.entra) + row('Sale', def.sale) + row('Hecho cuando', def.listo) +
@@ -72,33 +72,43 @@ export function getAssembly(key, stages) {
   const groups = [...svg.querySelectorAll('.st')];
   const belts = [...svg.querySelectorAll('.belt')];
   const pkg = svg.querySelector('.pkg');
-  let current = { states: [], det: [] };
-  const open = g => showTip(g, stages[+g.dataset.i], current.states[+g.dataset.i] || 'empty', current.det[+g.dataset.i]);
+  let current = { states: [], det: [], labels: [] }, viaHasta = -1, belt = [];
+  const open = g => showTip(g, stages[+g.dataset.i], current.states[+g.dataset.i] || 'empty', current.det[+g.dataset.i], current.labels[+g.dataset.i]);
+  const select = g => el.dispatchEvent(new CustomEvent('stage-select', { bubbles: true, detail: { i: +g.dataset.i, key: stages[+g.dataset.i].key } }));
+  const pintaBelts = () => belts.forEach((b, i) => b.setAttribute('class', `${belt[i] || 'belt'}${i < viaHasta ? ' via' : ''}`));
   groups.forEach(g => {
     g.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') open(g); });
     g.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') hideTip(); });
     g.addEventListener('focus', () => open(g));
     g.addEventListener('blur', hideTip);
-    g.addEventListener('click', () => { if (tipFor === g) hideTip(); else open(g); });
+    g.addEventListener('click', () => { if (tipFor === g) hideTip(); else open(g); select(g); });
+    g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select(g); } });
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTip(); });
   document.addEventListener('click', e => { if (!e.target.closest?.('.st')) hideTip(); });
 
   a = {
     el,
-    // states: 'ok' | 'active' | 'paused' | 'bad' | 'wip' | 'empty' · opts.next = índice a resaltar · opts.pkg = índice del paquete (-1 = oculto)
+    // states: 'ok' | 'active' | 'paused' | 'bad' | 'wip' | 'empty' · opts.next = índice a resaltar · opts.pkg = índice del paquete (-1 = oculto) · opts.labels = etiqueta por etapa
     update(states, det = [], opts = {}) {
-      current = { states, det };
+      current = { states, det, labels: opts.labels || [] };
       groups.forEach((g, i) => {
         const s = states[i] || 'empty';
-        g.setAttribute('class', `st s-${s}${opts.next === i ? ' next' : ''}`);
-        g.setAttribute('aria-label', `${stages[i].nombre}: ${(ESTADO[s] || ESTADO.empty)[0]}`);
+        g.setAttribute('class', `st s-${s}${opts.next === i ? ' next' : ''}${i === viaHasta ? ' focus' : ''}`);
+        g.setAttribute('aria-label', `${stages[i].nombre}: ${current.labels[i]?.[0] || (ESTADO[s] || ESTADO.empty)[0]}`);
         if (tipFor === g) open(g);
       });
-      belts.forEach((b, i) => b.setAttribute('class', `belt${states[i] === 'ok' ? ' b-ok' : ''}${states[i] === 'ok' && states[i + 1] === 'active' ? ' flow' : ''}`));
+      belt = belts.map((b, i) => `belt${states[i] === 'ok' ? ' b-ok' : ''}${states[i] === 'ok' && states[i + 1] === 'active' ? ' flow' : ''}`);
+      pintaBelts();
       const p = opts.pkg ?? -1;
       pkg.style.opacity = p < 0 ? '0' : '1';
       if (p >= 0) pkg.style.transform = `translate(${X0 + p * STEP}px, 17px)`;
+    },
+    // Ilumina la vía desde el inicio hasta la etapa i (−1 la apaga)
+    via(i) {
+      viaHasta = i;
+      groups.forEach((g, k) => g.classList.toggle('focus', k === i));
+      pintaBelts();
     },
   };
   cache.set(key, a);

@@ -339,3 +339,32 @@ test('chat API paginates history with stable proposal references and requires th
   assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '' }, {})).status, 403);
   assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '' })).status, 200);
 });
+
+test('ampliación: Diseño da títulos, rel y avisos; wiki «dudas» por páginas; resolver duda con token y confirmación', async () => {
+  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'REQ-F1-02-sin-titulo.md'), 'texto\n- **RF-31**:\n- **RF-32**: Exportar — CSV\n');
+  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-031-fr.md'), '# SPEC-031 · Exportar\n\n**Estado**: Borrador\n- **FR-001**:\n- **FR-002**: Botón — La app DEBE\n');
+  fs.mkdirSync(vaultPath('revisar'), { recursive: true });
+  fs.writeFileSync(vaultPath('revisar', 'iva.md'), '---\norigen: reunion-01\n---\n# ¿IVA?\n\nNo está claro.\n');
+  fs.writeFileSync(vaultPath('revisar', 'T-9-bloqueada.md'), '# Bloqueo\n');
+  await get('/api/md/indice?project=p');
+  const d = (await get('/api/design?project=p&fase=todas')).json;
+  const req = d.docs.reqs.find(r => r.nombre.startsWith('REQ-F1-02'));
+  assert.equal(req.rel, '02_Requisitos_y_Consultoria/REQ-F1-02-sin-titulo.md');
+  assert.ok(d.avisos.some(a => a.tipo === 'doc' && /REQ-F1-02/.test(a.texto)));
+  assert.ok(d.avisos.some(a => a.tipo === 'rf' && /RF-31/.test(a.texto) && !/RF-32/.test(a.texto)));
+  assert.ok(d.avisos.some(a => a.tipo === 'fr' && /SPEC-031: FR-001 sin/.test(a.texto)));
+  const w = (await get('/api/wiki?project=p&grupo=dudas')).json;
+  assert.equal(w.carpeta, 'revisar');
+  assert.deepEqual(w.paginas.map(p => p.rel), ['revisar/iva.md']);
+  assert.equal(w.paginas[0].titulo, '¿IVA?');
+  assert.match(w.paginas[0].origen, /reunion-01/);
+  assert.match(w.paginas[0].descripcion, /No está claro/);
+  assert.equal((await post('/api/wiki/resolver-duda', { ruta: 'revisar/iva.md', confirmar: true }, {})).status, 403);
+  assert.equal((await post('/api/wiki/resolver-duda', { ruta: 'revisar/iva.md' })).status, 400);
+  assert.equal((await post('/api/wiki/resolver-duda', { ruta: 'revisar/T-9-bloqueada.md', confirmar: true })).status, 403);
+  const r = await post('/api/wiki/resolver-duda', { ruta: 'revisar/iva.md', confirmar: true });
+  assert.equal(r.status, 200);
+  assert.equal(exists('revisar', 'iva.md'), false);
+  assert.match(read('revisar', 'resueltas', 'iva.md'), /estado: resuelta/);
+  assert.equal((await get('/api/wiki?project=p&grupo=dudas')).json.paginas.length, 0);
+});

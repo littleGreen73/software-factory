@@ -259,6 +259,49 @@ export function parteMarkdown({ fecha, notas, horas, fase }, status, audit, cmp)
 function rfTitle(rest) {
   return clean(rest.replace(/^[\s:·|\-–—.)*#]+/, '')).split(/\s\|\s|\s{2,}/)[0].slice(0, 90);
 }
+// Título legible de un documento: `titulo:`/`title:` del frontmatter, si no el primer «# H1», si no el nombre del fichero
+export function docTitle(text, nombre = '') {
+  const t = String(text || '').replace(/^\uFEFF/, '');
+  const fm = t.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  const f = fm && (fm[1].match(/^(?:titulo|title):\s*"?(.+?)"?\s*$/mi) || [])[1];
+  if (f && f.trim()) return f.trim().slice(0, 140);
+  const h = (t.match(/^#\s+(.+?)\s*#*\s*$/m) || [])[1];
+  return (h && h.trim() ? h.trim() : String(nombre).replace(/\.md$/i, '')).slice(0, 140);
+}
+// Nota de revisar/ (duda): título, primera línea de texto y origen (frontmatter `origen:`/`fuente:`/`fuentes:`)
+export function dudaInfo(text, nombre = '') {
+  const t = String(text || '').replace(/^\uFEFF/, '');
+  const fm = (t.match(/^---\r?\n([\s\S]*?)\r?\n---/) || [])[1] || '';
+  const body = fm ? t.slice(t.indexOf('---', 3) + 3) : t;
+  const descripcion = body.split(/\r?\n/).map(l => l.trim()).find(l => l && !l.startsWith('#') && !/^[-*_]{3,}$/.test(l)) || '';
+  const origen = ((fm.match(/^(?:origen|fuentes?|source):\s*(.+)$/mi) || [])[1] || '').replace(/^["[\s]+|["\]\s]+$/g, '');
+  return { titulo: docTitle(t, nombre), descripcion: clean(descripcion).slice(0, 220), origen: clean(origen).slice(0, 160) };
+}
+// FR de una spec con su título y su línea (1-based): «- **FR-001**: título…»
+export function frDetalle(text) {
+  const out = [], vistos = new Set();
+  String(text || '').split(/\r?\n/).forEach((l, i) => {
+    const m = l.match(/^- \*\*(FR-\d+)\*\*:?\s*(.*)$/);
+    if (m && !vistos.has(m[1])) { vistos.add(m[1]); out.push({ id: m[1], titulo: rfTitle(m[2]).split(/\s[—–]\s/)[0].trim(), linea: i + 1 }); }
+  });
+  return out;
+}
+// Definición de cada RF en los REQ: { id, titulo, md (ruta relativa a la bóveda), linea }
+export function rfDefsDeTexto(text) {
+  const out = [], vistos = new Set();
+  String(text || '').split(/\r?\n/).forEach((l, i) => {
+    const m = l.match(/^\s*(?:#{1,6}\s*|[-*]\s*|\|\s*)?\**\s*(RF-\d+)\b\**(.*)$/);
+    if (m && !vistos.has(m[1])) { vistos.add(m[1]); out.push({ id: m[1], titulo: rfTitle(m[2]), linea: i + 1 }); }
+  });
+  return out;
+}
+export function rfDefiniciones(home) {
+  const dir = path.join(home, 'vault', '02_Requisitos_y_Consultoria'), defs = new Map();
+  for (const f of ls(dir).filter(x => /^REQ-.*\.md$/.test(x) && !/PLANTILLA/i.test(x)).sort()) {
+    for (const d of rfDefsDeTexto(readAll(path.join(dir, f)))) if (!defs.has(d.id)) defs.set(d.id, { ...d, md: `02_Requisitos_y_Consultoria/${f}` });
+  }
+  return defs;
+}
 export function specMetadata(filename, text) {
   const faseRaw = (text.match(/^\*\*Fase\*\*:\s*(.+)$/m) || [])[1] || '';
   const estado = (text.match(/^\*\*Estado\*\*:\s*(\w+)/m) || [])[1] || 'Borrador';
@@ -591,7 +634,19 @@ export function ficha(home, kind, id, o, traza, indexedRuns = null) {
     const nota = ls(path.join(vault, 'revisar')).find(f => f.includes(`-${id}-bloqueada`));
     const archivo = ['pending', 'done', 'blocked', 'discarded'].flatMap(k => ls(path.join(arq, 'tasks', k)).filter(f => f.startsWith(id + '-') || f === `${id}.md`).map(f => path.join(arq, 'tasks', k, f)))[0] || '';
     const spec = t.spec ? o.specs.find(s => s.id === t.spec) : null;
-    return { kind, ...t, specTitulo: spec?.titulo || '', specEtapa: spec?.etapa || '', runs, runsTotal: indexedRuns?.total ?? runs.length, commits, bitacora, bloqueo: nota ? readAll(path.join(vault, 'revisar', nota)).trim().slice(0, 700) : '', ruta: archivo };
+    const defs = rfDefiniciones(home), specDir = path.join(vault, '02_Requisitos_y_Consultoria', 'specs');
+    const frCache = new Map();
+    const frsDe = sid => {
+      if (!frCache.has(sid)) {
+        const f = ls(specDir).find(x => x.startsWith(sid + '-') || x === `${sid}.md`);
+        frCache.set(sid, f ? { md: `02_Requisitos_y_Consultoria/specs/${f}`, frs: frDetalle(readAll(path.join(specDir, f))) } : { md: '', frs: [] });
+      }
+      return frCache.get(sid);
+    };
+    const refs = (traza?.tareas || []).find(x => x.id === id)?.refs || [];
+    const frs = refs.filter(r => r.fr).map(r => { const s2 = frsDe(r.spec), d = s2.frs.find(x => x.id === r.fr); return { spec: r.spec, id: r.fr, titulo: d?.titulo || '', md: d ? s2.md : '', linea: d?.linea || 0, falta: !d }; });
+    const rfs = (t.rf || []).map(r => defs.get(r) || { id: r, titulo: '', md: '', linea: 0, falta: true });
+    return { kind, ...t, specTitulo: spec?.titulo || '', specEtapa: spec?.etapa || '', rfs, frs, runs, runsTotal: indexedRuns?.total ?? runs.length, commits, bitacora, bloqueo: nota ? readAll(path.join(vault, 'revisar', nota)).trim().slice(0, 700) : '', ruta: archivo };
   }
   const s = o.specs.find(x => x.id === id);
   if (!s) return null;
@@ -600,6 +655,12 @@ export function ficha(home, kind, id, o, traza, indexedRuns = null) {
   const fichero = ls(specDir).find(f => f.startsWith(id + '-') || f === `${id}.md`) || '';
   const txt = fichero ? readAll(path.join(specDir, fichero)) : '';
   const porque = (txt.match(/^##\s+Por qué\s*\r?\n+([\s\S]*?)(?=\r?\n##\s|$)/m) || [])[1] || '';
-  const docs = [path.join(vault, '02_Requisitos_y_Consultoria'), arq].flatMap(d => ls(d).filter(f => /^(REQ|TEC)-.*\.md$/.test(f) && !/PLANTILLA/i.test(f)).map(f => ({ nombre: f.replace(/\.md$/, ''), cita: citaId(readAll(path.join(d, f)), id) || s.rf.some(r => readAll(path.join(d, f)).includes(r)) }))).filter(d => d.cita).map(d => d.nombre);
-  return { kind, ...s, resumen: porque.trim().slice(0, 600), requisitos: z.frs.map(fr => ({ id: fr, cubierto: !z.frSinTarea.includes(fr) })), tareas: o.tareas.filter(t => t.specs.includes(id)), docs, ruta: fichero ? path.join(specDir, fichero) : '' };
+  const docs = [[path.join(vault, '02_Requisitos_y_Consultoria'), '02_Requisitos_y_Consultoria'], [arq, '03_Arquitectura_y_Codigo']].flatMap(([d, rel]) => ls(d).filter(f => /^(REQ|TEC)-.*\.md$/.test(f) && !/PLANTILLA/i.test(f)).map(f => {
+    const texto = readAll(path.join(d, f));
+    return { ruta: path.join(d, f), md: `${rel}/${f}`, nombre: f.replace(/\.md$/, ''), titulo: docTitle(texto, f), tipo: f.slice(0, 3), cita: citaId(texto, id) || s.rf.some(r => texto.includes(r)) };
+  })).filter(d => d.cita).map(({ cita, ...d }) => d);
+  const defs = rfDefiniciones(home), frDet = new Map(frDetalle(txt).map(f => [f.id, f])), specMd = fichero ? `02_Requisitos_y_Consultoria/specs/${fichero}` : '';
+  const requisitos = z.frs.map(fr => { const d = frDet.get(fr); return { id: fr, titulo: d?.titulo || '', linea: d?.linea || 0, md: d ? specMd : '', cubierto: !z.frSinTarea.includes(fr) }; });
+  const rfs = s.rf.map(r => defs.get(r) || { id: r, titulo: '', md: '', linea: 0, falta: true });
+  return { kind, ...s, resumen: porque.trim().slice(0, 600), requisitos, rfs, tareas: o.tareas.filter(t => t.specs.includes(id)), docs, ruta: fichero ? path.join(specDir, fichero) : '' };
 }

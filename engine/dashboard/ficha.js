@@ -1,6 +1,6 @@
 // Ficha lateral de una spec o una tarea: dónde está en el proceso (path), sus datos y sus relacionados en tarjetas plegables.
 // Cada registro enlaza con su padre y sus hijos (spec → tareas → ejecuciones y commits) y las migas permiten volver atrás.
-import { $, E, chip, getJson, postJson, store, toast, formatCostUSD, confirmTaskDiscard } from './ui.js';
+import { $, E, chip, getJson, postJson, store, toast, formatCostUSD, confirmTaskDiscard, mdLink } from './ui.js';
 import { miniVia } from './objetos.js';
 
 const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
@@ -24,7 +24,14 @@ const acc = (key, titulo, resumen, cuerpo, vacio = false) => vacio
   : `<details class="acc" data-facc="${key}"${abierto[key] ? ' open' : ''}><summary><span class="acc-t">${titulo}</span><span class="acc-s">${resumen}</span><span class="acc-c" aria-hidden="true">▸</span></summary><div class="acc-b">${cuerpo}</div></details>`;
 
 const enlace = (kind, id, texto) => `<button class="link" type="button" data-obj="${kind}:${E(id)}">${E(texto || id)}</button>`;
-const obsidian = ruta => (ruta ? `<button class="link" type="button" data-md="${E(ruta)}">Abrir en el editor</button> <button class="link" type="button" data-copiar="${E(ruta)}">Copiar ruta</button>` : '<span class="muted small">sin fichero</span>');
+// El nombre del fichero abre el editor del panel; «Copiar ruta» copia la ruta completa
+const fichero = (ruta, rel) => (ruta ? `${mdLink(String(rel || ruta).split(/[\\/]/).pop(), rel || ruta)} <button class="link" type="button" data-copiar="${E(ruta)}">Copiar ruta</button>` : '<span class="muted small">sin fichero</span>');
+// «FR-001 · título» / «RF-01 · título»: abre su documento en la línea que lo define; si no se encuentra, lo avisa
+export const reqLink = r => {
+  const texto = `${r.spec ? `${r.spec}/` : ''}${r.id}${r.titulo ? ` · ${r.titulo}` : ''}`;
+  if (r.falta || !r.md) return `<span class="mono">${E(texto)}</span> ${chip(r.id.startsWith('RF') ? 'RF no encontrado' : 'FR no encontrado', 'warn')}`;
+  return `${mdLink(texto, r.md, r.linea, `Abrir ${r.id} en su documento`)}${r.titulo ? '' : ` ${chip('sin título', 'warn')}`}`;
+};
 
 function fichaTarea(f) {
   const malo = f.etapa === 'Bloqueada';
@@ -50,7 +57,9 @@ ${f.espera ? `<div class="warnbox">${E(f.espera)}. ${f.spec ? `<button class="bt
       ${f.proyecto ? `<dt>Proyecto</dt><dd>${E(f.proyecto)}</dd>` : ''}
       <dt>Origen</dt><dd>${f.origen === 'TEC' ? 'TEC (planificación)' : 'cola de Desarrollo'}</dd>
       <dt>Coste*</dt><dd>${coste(f.costeUSD, f.sinCosteUSD)}${f.llamadas ? ` <span class="muted small">· ${f.llamadas} llamada(s)${f.reintentos ? `, ${f.reintentos} reintento(s)` : ''}</span>` : ''}</dd>
-      <dt>Fichero</dt><dd>${obsidian(f.ruta)}</dd></dl></div>
+      ${f.frs?.length ? `<dt>Requisitos (FR)</dt><dd><ul class="reqs">${f.frs.map(r => `<li>${reqLink(r)}</li>`).join('')}</ul></dd>` : ''}
+      ${f.rfs?.length ? `<dt>Requisito (RF)</dt><dd><ul class="reqs">${f.rfs.map(r => `<li>${reqLink(r)}</li>`).join('')}</ul></dd>` : ''}
+      <dt>Fichero</dt><dd>${fichero(f.ruta, f.rel)}</dd></dl></div>
     <div style="height:10px"></div>
     ${acc('t-runs', 'Ejecuciones de agentes', `${chip(`${f.runs.length} de ${f.runsTotal ?? f.runs.length}`)} ${chip(coste(f.costeUSD, f.sinCosteUSD))}`, `${f.runsTotal > f.runs.length ? '<p class="muted small">Se muestran las últimas 100 ejecuciones. El historial completo se conserva en usage.jsonl.</p>' : ''}<table class="rel"><tbody>${f.runs.map(r => `<tr><td><b>${E(r.agente)}</b>${r.reintento ? ' <span class="muted small">reintento</span>' : ''}</td><td class="muted">${E(r.proveedor && r.proveedor !== 'claude' ? r.proveedor + ' · ' : '')}${E(r.modelo)}</td><td>${r.seg} s</td><td>${r.medido ? coste(r.costeUSD) : '<span class="muted small">coste desconocido</span>'}</td><td class="muted small">${E((r.ts || '').slice(5, 16).replace('T', ' '))}</td></tr>`).join('')}</tbody></table>`, !f.runs.length)}
     ${acc('t-commits', 'Commits', chip(String(f.commits.length)), `<ul class="tl">${f.commits.map(c => `<li><span class="tm">${E(c.hash)}</span><span>${E(c.asunto)} <span class="muted small">${E(c.fecha)}</span></span></li>`).join('')}</ul>`, !f.commits.length)}
@@ -66,16 +75,16 @@ function fichaSpec(f) {
     ${f.etapa === 'Borrador' ? `<div class="warnbox">Esta spec está en <b>Borrador</b>: sus tareas esperan en la cola hasta que se apruebe. <button class="btn sm sec" type="button" data-fco="spec_revision.md" data-fnota="sobre ${E(f.id)}">Revisar con IA en la consola</button></div>` : ''}
     <div class="card"><dl class="fields">
       <dt>Fase</dt><dd>${E(f.faseNombre || f.fase || '—')}</dd>
-      <dt>Requisito</dt><dd>${E(f.rf.join(', ') || '—')}</dd>
+      <dt>Requisito</dt><dd>${f.rfs?.length ? `<ul class="reqs">${f.rfs.map(r => `<li>${reqLink(r)}</li>`).join('')}</ul>` : '—'}</dd>
       <dt>Estado en Diseño</dt><dd>${E(f.estado)}${f.autogenerada ? ` ${chip('de la factory')}` : ''}</dd>
       <dt>Tareas</dt><dd>${t.length ? `${hechas}/${t.length} hechas` : '<span class="muted">sin tareas todavía</span>'}</dd>
       <dt>Requisitos (FR)</dt><dd>${f.requisitos.length ? `${cub}/${f.requisitos.length} con tarea` : '<span class="muted">sin FR</span>'}</dd>
       <dt>Coste*</dt><dd>${coste(f.costeUSD, f.sinCosteUSD)}</dd>
-      <dt>Fichero</dt><dd>${obsidian(f.ruta)}</dd></dl>${f.resumen ? `<p class="small muted" style="margin:10px 0 0">${E(f.resumen)}</p>` : ''}</div>
+      <dt>Fichero</dt><dd>${fichero(f.ruta, f.rel)}</dd></dl>${f.resumen ? `<p class="small muted" style="margin:10px 0 0">${E(f.resumen)}</p>` : ''}</div>
     <div style="height:10px"></div>
     ${acc('s-tareas', 'Tareas', `${chip(String(t.length))} <span class="prog"><i><b style="width:${t.length ? Math.round(100 * hechas / t.length) : 0}%"></b></i></span>`, `<table class="rel"><tbody>${t.map(x => `<tr data-obj="task:${E(x.id)}" tabindex="0"><td><span class="id">${E(x.id)}</span></td><td>${E(x.titulo)}</td><td>${miniVia(x, PATH_TAREA)}</td><td class="muted">${coste(x.costeUSD, x.sinCosteUSD)}</td></tr>`).join('')}</tbody></table>`, !t.length)}
-    ${acc('s-fr', 'Requisitos de la spec (FR)', chip(`${cub}/${f.requisitos.length} con tarea`, cub === f.requisitos.length ? 'ok' : 'warn'), `<ul class="tl">${f.requisitos.map(r => `<li><span class="tm">${E(r.id)}</span><span>${r.cubierto ? chip('con tarea', 'ok') : chip('sin tarea', 'warn')}</span></li>`).join('')}</ul>`, !f.requisitos.length)}
-    ${acc('s-docs', 'Documentos relacionados', chip(String(f.docs.length)), `<ul class="tl">${f.docs.map(d => `<li><span>${E(d)}</span></li>`).join('')}</ul>`, !f.docs.length)}`;
+    ${acc('s-fr', 'Requisitos de la spec (FR)', chip(`${cub}/${f.requisitos.length} con tarea`, cub === f.requisitos.length ? 'ok' : 'warn'), `<ul class="tl">${f.requisitos.map(r => `<li><span class="frl">${reqLink(r)}</span><span>${r.cubierto ? chip('con tarea', 'ok') : chip('sin tarea', 'warn')}</span></li>`).join('')}</ul>`, !f.requisitos.length)}
+    ${acc('s-docs', 'Documentos relacionados', chip(String(f.docs.length)), `<ul class="tl">${f.docs.map(d => typeof d === 'string' ? `<li><span>${E(d)}</span></li>` : `<li><span class="tm">${E(d.tipo)}</span><span>${mdLink(d.titulo || d.nombre, d, 0, `Abrir ${d.nombre} en el editor`)}${d.titulo && d.titulo !== d.nombre ? ` <span class="muted small">${E(d.nombre)}</span>` : ''}</span></li>`).join('')}</ul>`, !f.docs.length)}`;
 }
 
 async function pintar(kind, id) {

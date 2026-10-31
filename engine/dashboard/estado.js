@@ -1,6 +1,6 @@
 // Pestaña Estado: panel de control del proyecto (STATUS declarado) frente a lo real según Git y tareas («auditoría dual»).
 // El panel NO edita el STATUS: registra partes de avance (ficheros nuevos) y muestra cómo actualizarlo con status_update.md.
-import { $, E, chip, ring, postJson, toast, formatCostUSD } from './ui.js';
+import { $, E, chip, ring, postJson, toast, formatCostUSD, mdLink } from './ui.js';
 import { coBtn } from './consola.js';
 
 const NIVEL = { ok: 'ok', warn: 'warn', bad: 'bad', na: '' };
@@ -141,8 +141,8 @@ export function estadoHTML(e) {
     <li><span class="dot ${a.limpio ? 'ok' : 'warn'}"></span><div class="main">Árbol de trabajo ${a.limpio ? 'limpio' : 'con cambios sin commitear'}</div></li>
     ${a.incoherencias.map(i => `<li><span class="dot warn"></span><div class="main">${E(i)}</div></li>`).join('') || '<li><span class="dot ok"></span><div class="main">Sin incoherencias entre tareas y commits</div></li>'}</ul>`;
 
-  const partes = e.partes.slice().reverse().map(p => `<li><span class="dot ${p.aplicado ? 'ok' : 'warn'}"></span><div class="main"><div>${E(p.fecha)}${p.fase ? ' · ' + E(p.fase) : ''}${p.horas ? ' · ' + h(p.horas) : ''}</div><div class="sub">${E(p.nombre)}</div></div>${chip(p.aplicado ? 'aplicado' : 'sin aplicar', p.aplicado ? 'ok' : 'warn')}
-    <div class="docact"><button class="lnk" type="button" data-md="${E(p.ruta)}">Abrir</button><button class="lnk" type="button" data-act="copy" data-text="${E(p.ruta)}">Copiar ruta</button></div></li>`).join('');
+  const partes = e.partes.slice().reverse().map(p => `<li><span class="dot ${p.aplicado ? 'ok' : 'warn'}"></span><div class="main"><div>${E(p.fecha)}${p.fase ? ' · ' + E(p.fase) : ''}${p.horas ? ' · ' + h(p.horas) : ''}</div><div class="sub">${mdLink(p.nombre, p)}</div></div>${chip(p.aplicado ? 'aplicado' : 'sin aplicar', p.aplicado ? 'ok' : 'warn')}
+    <div class="docact"><button class="lnk" type="button" data-act="copy" data-text="${E(p.ruta)}">Copiar ruta</button></div></li>`).join('');
 
   return `${banner}${sinFila}<div id="asm-slot"></div>
     <div class="grid pgrid">${fasesTarjetas.join('') || '<div class="card"><div class="muted">El STATUS no tiene tabla de fases; se muestran las fases del TEC en la línea de arriba.</div></div>'}</div>

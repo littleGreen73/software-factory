@@ -159,6 +159,14 @@ El botón **Guía** (arriba a la derecha) abre esta guía y la de configuración
 - **Documentos:** pestaña con el árbol de la bóveda, pestañas de edición, previa, `[[wikilinks]]` y backlinks. Guarda con Ctrl+S. Ya no hace falta Obsidian; queda «Abrir la bóveda en Obsidian» en el menú «Más».
 - **Consola → Chat con la IA:** pregunta lo que quieras del proyecto y su bóveda. Si propone cambios, verás un diff y solo se aplican si pulsas «Aplicar». Cada mensaje gasta cuota. Si la consola pierde la conexión, usa «Reintentar» (también reintenta sola).
 
+### Documentos, requisitos y wiki enlazados
+- **El título es el enlace.** En Diseño, Estado y las fichas ya no hay botones «Abrir»: pincha el título del documento (H1 o `titulo:` del frontmatter; si no hay, el nombre) y se abre en el editor. «Copiar ruta» sigue disponible. Las bóvedas adoptadas (unión a otra carpeta) ya no dan «enlace fuera de la bóveda».
+- **FR y RF con título.** Las fichas muestran «FR-001 · Título» y «RF-01 · Título»; al pincharlos se abre la spec o el REQ **en esa línea** (reutiliza la pestaña si ya estaba abierta). Si un RF no está definido en ningún REQ verás «no encontrado». Escribe cada FR como `- **FR-001**: Título corto — La app DEBE …` y cada RF como `- **RF-01**: Título corto — …`; Diseño lista en «Avisos» los documentos, FR y RF sin título.
+- **Wiki.** Los chips con 0 notas salen atenuados con «+» para crear la primera. Todos abren el visor del wiki, que enseña el frontmatter como chips (las fuentes son enlaces), navega los `[[wikilinks]]` (si no existe la nota, ofrece crearla) y tiene «Editar» en cada página.
+- **Dudas.** El chip «! N dudas» abre la pestaña **Dudas** del visor: título, descripción, origen y enlace de cada nota de `revisar/`. «Marcar resuelta» pide confirmación, pone `estado: resuelta` y la mueve a `revisar/resueltas/`. En Documentos las dudas llevan la etiqueta *duda*, un aviso encima del documento y el filtro «Solo dudas».
+- **Selector de fase** con el mismo estilo que el selector de proyecto.
+- **Modo foco.** Pulsa una etapa del tren (o «Siguiente acción»): se oscurecen las demás tarjetas, la vía hasta esa etapa se ilumina y su tarjeta se centra y resalta. Un segundo clic abre su contenido (Requisitos → «Nuevo REQ», Wiki → visor…). Sale con Esc o clic fuera. La etapa que toca dice «Siguiente»; las posteriores, «Bloqueada por …». Con «reducir movimiento» el resalte es estático.
+
 ## 6c. Estado y auditoría dual (paso 5 de la bóveda)
 
 La pestaña **Estado** es el panel de control del proyecto: lee `00_STATUS_CLIENTE.md` y lo compara con lo que **realmente** hay en el repo. Encima de las pestañas hay una **franja fija** con la fase activa, el % declarado, el % real, las horas y un semáforo.

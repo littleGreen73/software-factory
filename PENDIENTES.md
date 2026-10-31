@@ -15,6 +15,15 @@
 | **H · LLM por API** (adaptadores `copilot` y `codex` hechos 2026-10-30; falta API directa) | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
 
+## Hecho: Documentos, FR/RF y wiki enlazados, modo foco (2026-10-31, PR #2)
+- **Títulos clicables:** documentos relacionados y seleccionados como `{ruta, rel, nombre, titulo, tipo}`; el título abre el editor (`data-md` relativo a la bóveda). Fuera los botones «Abrir»/«Abrir en el editor» de Diseño, Estado y fichas; se mantiene «Copiar ruta».
+- **Causa del «enlace fuera de la bóveda»:** `realRutas` daba la ruta real de la unión y `mdstore.resolver` la rechazaba. Ahora el servidor añade `rel` y `resolver` traduce rutas absolutas de la bóveda real a la unión.
+- **FR/RF:** «FR-001 · título» y «RF-nn · título» con salto a línea (`frDetalle`, `rfDefiniciones`); «no encontrado» y «sin título»; avisos en Diseño; plantillas REQ/SPEC y `spec_revision.md` piden título corto.
+- **Wiki/Dudas:** chips a 0 atenuados con «+», pestaña Dudas, frontmatter en chips, wikilinks navegables o creables, Editar, «Marcar resuelta» (`POST /api/wiki/resolver-duda`, token + confirmación, mueve a `revisar/resueltas/`). Documentos: etiqueta *duda*, aviso y filtro «Solo dudas» (cierra el pendiente de filtro `revisar`); nombres largos alineados con tooltip.
+- **Selector de fase** con el estilo del selector de proyecto (también formularios y consola).
+- **Modo foco** de etapa (solo UI): vía animada, pulso a la tarjeta, Esc/clic fuera, «Siguiente» y «Bloqueada por …», `prefers-reduced-motion`.
+- Tests: `ampliacion.test.js` (11), `server.test.js` y `objetos.test.js` ampliados; suite Node completa (22 ficheros) y `contract`/`core` PowerShell en verde. Sin cuota real.
+
 ## Hecho: Fases, navegación, Documentos y chat con IA (2026-10-31)
 - **Puerta de fase:** `factory.ps1 next` no avanza a una tarea de otra fase mientras la anterior (diseño/desarrollo) no esté terminada, ni mientras falte alguna «Depende de». Excepción: `prioridad: urgente` o `tipo: hotfix`. `run.ps1` y el panel muestran el motivo de la espera. Tests en `shared.tests.ps1` y `objetos.test.js`.
 - **Consola:** si el servidor no responde muestra un aviso claro con «Reintentar» y reintento automático cada 5 s (antes: «Failed to fetch»).
@@ -22,7 +31,7 @@
 - **Vista Documentos:** árbol, pestañas, edición/previa/dividida, wikilinks `[[x]]`, backlinks, esquema, crear/duplicar/renombrar (reescribe wikilinks), búsqueda y aviso de cambios sin guardar (`documentos.js`, `mdstore.js`, `/api/md/*`).
 - **Obsidian:** los enlaces `obsidian://` se sustituyen por el editor; queda solo «Abrir la bóveda en Obsidian» en el menú «Más».
 - **Chat con la IA** (pestaña en la consola): conversación con historial sobre el proyecto y su bóveda (agente de solo lectura, cwd = bóveda). Propone cambios a documentos que se muestran como diff y solo se aplican al confirmar (máx. 5 por respuesta, sin borrados, con copia en `.factory/md-backups`). Cuesta cuota: exige confirmar. Tests `chat.test.js` y `console.test.js`.
-- Diagnóstico de CLI disponible en Configuración general. Chat y presupuestos probados con CLI falso. Los fallos de PR/publicación se reprodujeron: los fixtures bare no eran compatibles con `safe.bareRepository=explicit`; se corrigió el acceso de los tests, sin debilitar Git ni cambiar los remotos reales. Publicación evita además reutilizar un script falso aún bloqueado. Pendiente: filtro por carpeta `revisar` en Documentos.
+- Diagnóstico de CLI disponible en Configuración general. Chat y presupuestos probados con CLI falso. Los fallos de PR/publicación se reprodujeron: los fixtures bare no eran compatibles con `safe.bareRepository=explicit`; se corrigió el acceso de los tests, sin debilitar Git ni cambiar los remotos reales. Publicación evita además reutilizar un script falso aún bloqueado. El filtro de dudas (`revisar`) en Documentos quedó hecho en la ampliación siguiente.
 
 ## En curso: producto local, tutorial y almacenamiento
 

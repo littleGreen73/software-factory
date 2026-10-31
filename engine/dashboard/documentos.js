@@ -23,6 +23,8 @@ export const resolverWiki = (files, nombre) => {
   return files.find(f => f.replace(/\.md$/i, '').toLowerCase() === n) || files.find(f => stem(f) === n.split('/').pop()) || '';
 };
 export const esquema = txt => frontmatter(txt).body.split('\n').map((l, i) => ({ l, i })).filter(x => /^#{1,4}\s/.test(x.l)).map(x => ({ nivel: x.l.match(/^#+/)[0].length, texto: x.l.replace(/^#+\s+/, ''), linea: x.i }));
+// Una «duda» es una nota directa de revisar/ (no las notas de bloqueo de tareas)
+export const esDuda = f => /^revisar\/[^/]+\.md$/i.test(String(f || '')) && !/-bloqueada\.md$/i.test(f);
 
 function arbol(files, q) {
   const raiz = {};
@@ -30,9 +32,9 @@ function arbol(files, q) {
   const pinta = (n, pref) => {
     const dirs = Object.keys(n).filter(k => k !== '__f').sort((a, b) => a.localeCompare(b, 'es'));
     return dirs.map(d => {
-      const id = pref + d + '/', cerrada = S.cerradas.has(id) && !q;
-      return `<li class="dtree-d"><button class="lnk" type="button" data-dtoggle="${E(id)}" aria-expanded="${!cerrada}">${cerrada ? '▸' : '▾'} ${E(d)}</button>${cerrada ? '' : `<ul>${pinta(n[d], id)}</ul>`}</li>`;
-    }).join('') + (n.__f || []).map(f => `<li><button class="lnk dfile${cur() && cur().ruta === f ? ' on' : ''}" type="button" data-dopen="${E(f)}">${E(f.split('/').pop().replace(/\.md$/i, ''))}</button></li>`).join('');
+      const id = pref + d + '/', cerrada = S.cerradas.has(id) && !q && !S.soloDudas;
+      return `<li class="dtree-d"><button class="lnk" type="button" data-dtoggle="${E(id)}" aria-expanded="${!cerrada}" title="${E(id)}">${cerrada ? '▸' : '▾'} ${E(d)}</button>${cerrada ? '' : `<ul>${pinta(n[d], id)}</ul>`}</li>`;
+    }).join('') + (n.__f || []).map(f => `<li><button class="lnk dfile${cur() && cur().ruta === f ? ' on' : ''}${esDuda(f) ? ' duda' : ''}" type="button" data-dopen="${E(f)}" title="${E(f)}${esDuda(f) ? ' · duda pendiente' : ''}">${esDuda(f) ? '<span class="dtag" aria-label="Duda">duda</span>' : ''}<span class="dfn">${E(f.split('/').pop().replace(/\.md$/i, ''))}</span></button></li>`).join('');
   };
   return `<ul class="dtree">${pinta(raiz, '')}</ul>`;
 }
@@ -44,7 +46,7 @@ function barra() {
 
 function html() {
   const t = cur();
-  const lista = S.res ? `<ul class="dtree">${S.res.map(r => `<li><button class="lnk dfile" type="button" data-dopen="${E(r.ruta)}">${E(r.ruta)}</button>${r.linea ? `<div class="muted small">${E(r.linea)}</div>` : ''}</li>`).join('') || '<li class="muted small">Sin resultados</li>'}</ul>` : arbol(S.files, S.q);
+  const lista = S.res ? `<ul class="dtree">${S.res.map(r => `<li><button class="lnk dfile${esDuda(r.ruta) ? ' duda' : ''}" type="button" data-dopen="${E(r.ruta)}" title="${E(r.ruta)}">${esDuda(r.ruta) ? '<span class="dtag">duda</span>' : ''}<span class="dfn">${E(r.ruta)}</span></button>${r.linea ? `<div class="muted small">${E(r.linea)}</div>` : ''}</li>`).join('') || '<li class="muted small">Sin resultados</li>'}</ul>` : arbol(S.soloDudas ? S.files.filter(esDuda) : S.files, S.q);
   const tabs = S.tabs.map((x, i) => `<span class="dtab${i === S.active ? ' on' : ''}"><button class="lnk" type="button" data-dtab="${i}" title="${E(x.ruta)}">${E(x.ruta.split('/').pop())}${sucio(x) ? ' •' : ''}</button><button class="lnk" type="button" data-dclose="${i}" aria-label="Cerrar ${E(x.ruta)}">×</button></span>`).join('');
   const main = t ? `
     <div class="dbar"><span class="muted small">${E(t.ruta)}</span><span class="sp"></span>
@@ -53,10 +55,11 @@ function html() {
       <button class="btn sec sm" type="button" data-ddup>Duplicar</button><button class="btn sec sm" type="button" data-dren>Renombrar</button>
       <button class="btn sec sm" type="button" data-act="copy" data-text="${E(t.ruta)}">Copiar ruta</button></div>
     ${S.modo !== 'read' ? `<div class="dfmt">${barra()}</div>` : ''}
+    ${esDuda(t.ruta) ? '<div class="warnbox dduda"><span class="dtag">duda</span> Esta nota está pendiente de revisar. Cuando la resuelvas, márcala como resuelta desde el visor Wiki → Dudas.</div>' : ''}
     <div class="dpanes ${S.modo}">${S.modo !== 'read' ? `<textarea id="dta" spellcheck="false" aria-label="Contenido Markdown">${E(t.text)}</textarea>` : ''}${S.modo !== 'edit' ? '<div id="dpv" class="md" aria-label="Vista previa"></div>' : ''}</div>` : '<p class="muted" style="padding:16px">Elige un documento del árbol o crea uno nuevo.</p>';
   const lateral = t ? `<aside class="dside"><h4>Esquema</h4><ul id="dout">${esquema(t.text).map(h => `<li style="margin-left:${(h.nivel - 1) * 10}px"><button class="lnk" type="button" data-dline="${h.linea}">${E(h.texto)}</button></li>`).join('') || '<li class="muted small">Sin títulos</li>'}</ul>
     <h4>Enlazado desde</h4>${S.backError ? `<p role="alert">${E(S.backError)}</p>` : ''}<ul>${S.back.map(f => `<li><button class="lnk" type="button" data-dopen="${E(f)}">${E(f)}</button></li>`).join('') || '<li class="muted small">Nada enlaza aquí</li>'}</ul>${S.backNext !== null ? '<button class="btn sec sm" data-dbackmore>Más enlaces</button>' : ''}</aside>` : '';
-  return `<div id="docs-root" data-p="${E(S.project)}" class="docs"><div class="dleft"><div class="dbar"><input id="dq" type="search" placeholder="Buscar en la bóveda…" value="${E(S.q)}" aria-label="Buscar"><button class="btn sm" type="button" data-dnew title="Nuevo documento">+</button><button class="btn sec sm" data-drefresh title="Reconciliar cambios externos">Actualizar</button></div><p class="muted small" role="status">${S.res ? `${S.res.length} de ${S.searchTotal} resultados` : `${S.files.length} de ${S.total} documentos`} · ${E(S.indexInfo)}</p>${lista}${(S.res ? S.searchNext : S.next) !== null ? '<button class="btn sec sm" data-dmore>Cargar más</button>' : ''}</div>
+  return `<div id="docs-root" data-p="${E(S.project)}" class="docs"><div class="dleft"><div class="dbar"><input id="dq" type="search" placeholder="Buscar en la bóveda…" value="${E(S.q)}" aria-label="Buscar"><button class="btn sm" type="button" data-dnew title="Nuevo documento">+</button><button class="btn sec sm" data-drefresh title="Reconciliar cambios externos">Actualizar</button></div><label class="chk small"><input type="checkbox" id="dsolodudas"${S.soloDudas ? ' checked' : ''}> Solo dudas (${S.files.filter(esDuda).length})</label><p class="muted small" role="status">${S.res ? `${S.res.length} de ${S.searchTotal} resultados` : `${S.files.length} de ${S.total} documentos`} · ${E(S.indexInfo)}</p>${lista}${(S.res ? S.searchNext : S.next) !== null ? '<button class="btn sec sm" data-dmore>Cargar más</button>' : ''}</div>
     <div class="dmain"><div class="dtabs">${tabs}</div>${main}</div>${lateral}</div>`;
 }
 
@@ -91,14 +94,23 @@ async function backs(more = false) {
   } catch (e) { if (project === S.project && t === cur()) S.backError = `No se pudieron cargar los enlaces: ${e.message}`; }
 }
 
-async function abrir(ruta) {
+// Lleva el cursor del editor (y la previa) a una línea 1-based del documento
+function irALinea(linea) {
+  const ta = $('dta'), n = Number(linea) | 0; if (!ta || n < 1) return;
+  const lineas = ta.value.split('\n'), a = lineas.slice(0, n - 1).join('\n').length + (n > 1 ? 1 : 0), b = a + (lineas[n - 1] || '').length;
+  ta.focus(); ta.setSelectionRange(a, b);
+  const alto = parseFloat(getComputedStyle(ta).lineHeight) || 20; ta.scrollTop = Math.max(0, (n - 4) * alto);
+}
+async function abrir(ruta, linea = 0) {
   const project = S.project, request = ++openRequest;
   let i = S.tabs.findIndex(t => t.ruta === ruta);
   if (i < 0) {
-    try { const r = await api('', `&ruta=${encodeURIComponent(ruta)}`); if (project !== S.project || request !== openRequest) return; S.tabs.push({ ruta: r.ruta, orig: r.markdown, text: r.markdown, version: r.version }); i = S.tabs.length - 1; }
+    try { const r = await api('', `&ruta=${encodeURIComponent(ruta)}`); if (project !== S.project || request !== openRequest) return; i = S.tabs.findIndex(t => t.ruta === r.ruta); if (i < 0) { S.tabs.push({ ruta: r.ruta, orig: r.markdown, text: r.markdown, version: r.version }); i = S.tabs.length - 1; } }
     catch (e) { if (project === S.project && request === openRequest) toast(e.message, 'bad'); return; }
   }
+  if (linea && S.modo === 'read') S.modo = 'split';
   S.active = i; await backs(); pinta();
+  if (linea) irALinea(linea);
 }
 async function guardar() {
   const t = cur(); if (!t || !sucio(t) || t.saving) return;
@@ -135,7 +147,7 @@ export function documentosHTML(project) {
   return html();
 }
 export const documentosMontado = project => !!$('docs-root') && $('docs-root').dataset.p === project;
-export function abrirDocumento(ruta) { return abrir(ruta); }
+export function abrirDocumento(ruta, linea = 0) { return abrir(ruta, linea); }
 export const hayCambiosSinGuardar = () => S.tabs.some(sucio);
 
 let timer = 0;
@@ -156,6 +168,7 @@ export function bindDocumentos(root) {
     }
   });
   root.addEventListener('keydown', e => { if (e.target.id === 'dta' && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); guardar(); } });
+  root.addEventListener('change', e => { if (e.target.id === 'dsolodudas') { S.soloDudas = e.target.checked; S.res = null; S.q = ''; pinta(); } });
   root.addEventListener('click', async e => {
     const g = k => e.target.closest(`[${k}]`);
     let x;

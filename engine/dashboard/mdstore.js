@@ -19,7 +19,14 @@ export function resolver(home, ruta) {
   const raw = String(ruta || '');
   if (!raw || raw.includes('\0') || !/\.md$/i.test(raw)) throw new MdError(400, 'Solo se pueden abrir ficheros .md de la bóveda');
   const vault = path.resolve(vaultOf(home));
-  const abs = path.resolve(vault, raw);
+  let abs = path.resolve(vault, raw);
+  // Una ruta absoluta dentro de la bóveda REAL (vault es una unión a una bóveda adoptada) se traduce a la ruta por la unión.
+  if (path.isAbsolute(raw) && fuera(path.relative(vault, abs))) {
+    let rv = vault;
+    try { rv = fs.realpathSync.native(vault); } catch { /* sin bóveda */ }
+    const r = path.relative(rv, abs);
+    if (r && !fuera(r)) abs = path.join(vault, r);
+  }
   const rel = path.relative(vault, abs);
   if (!rel || fuera(rel)) throw new MdError(403, 'Esa ruta queda fuera de la bóveda');
   if (rel.split(path.sep).some(p => SKIP.has(p))) throw new MdError(403, 'Esa carpeta no es editable');
@@ -134,6 +141,27 @@ export function nuevo(home, { ruta, markdown }) {
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   try { fs.writeFileSync(abs, txt, { encoding: 'utf8', flag: 'wx' }); } catch (e) { if (e.code === 'EEXIST') throw new MdError(409, 'Ya existe un documento con ese nombre'); throw e; }
   return { ruta: rel, version: version(txt) };
+}
+
+// Marca una duda (nota directa de revisar/) como resuelta: añade «estado: resuelta» y la mueve a revisar/resueltas/ (no se borra nada)
+export function resolverDuda(home, { ruta, confirmar }) {
+  if (confirmar !== true) throw new MdError(400, 'Falta la confirmación expresa');
+  const { abs, rel } = resolver(home, ruta);
+  if (!/^revisar\/[^/]+\.md$/i.test(rel) || /-bloqueada\.md$/i.test(rel)) throw new MdError(403, 'Solo se pueden resolver dudas de revisar/');
+  let txt;
+  try { txt = fs.readFileSync(abs, 'utf8'); } catch { throw new MdError(404, 'La duda no existe'); }
+  const hoy = new Date().toISOString().slice(0, 10), fm = txt.match(/^(\uFEFF?)---\r?\n([\s\S]*?)\r?\n---/);
+  const out = fm
+    ? `${fm[1]}---\n${fm[2].replace(/^estado:.*\r?\n?/mi, '').replace(/\s+$/, '')}\nestado: resuelta\nresuelta: ${hoy}\n---${txt.slice(fm[0].length)}`
+    : `---\nestado: resuelta\nresuelta: ${hoy}\n---\n${txt}`;
+  const dir = path.join(path.dirname(abs), 'resueltas'), base = path.basename(abs, '.md');
+  fs.mkdirSync(dir, { recursive: true });
+  for (let i = 1; i < 100; i++) {
+    const name = `${base}${i > 1 ? `-${i}` : ''}.md`;
+    try { fs.writeFileSync(path.join(dir, name), out, { encoding: 'utf8', flag: 'wx' }); fs.unlinkSync(abs); return { ruta: `revisar/resueltas/${name}` }; }
+    catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  throw new MdError(409, 'Demasiadas dudas resueltas con ese nombre');
 }
 
 export function listar(home, max = Infinity) {

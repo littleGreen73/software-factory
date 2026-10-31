@@ -14,7 +14,7 @@ import { diagnostics } from './diagnostics.js';
 import { createIndexService } from './index-service.js';
 import * as provStore from './proveedores-store.js';
 import { checkNew, createProject, loadRequired } from './newproject.js';
-import { parseStatus, parseTec, compare, listPartes, parteMarkdown, liveSummary, ficha, ordenPrioridad, esManual, normPhase } from './status-lib.js';
+import { parseStatus, parseTec, compare, listPartes, parteMarkdown, liveSummary, ficha, ordenPrioridad, esManual, normPhase, docTitle, dudaInfo } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appVersion = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version;
@@ -41,6 +41,7 @@ const WIKI = {
   contexto: { label: 'Contexto', dir: 'wiki/contexto' },
   lecciones: { label: 'Lecciones', dir: 'wiki/lecciones' },
   reuniones: { label: 'Reuniones', dir: 'wiki/reuniones' },
+  dudas: { label: 'Dudas', dir: 'revisar', dudas: true },
 };
 const GUIDES = { uso: ['GUIA_DE_USO.md', 'Guía de uso'], configuracion: ['GUIA_CONFIGURACION.md', 'Guía de configuración'] };
 
@@ -79,13 +80,21 @@ export function createServer(opts = {}) {
   };
   // Si <proyecto>/vault es una unión a una bóveda adoptada, las rutas que se dan al panel (Abrir en Obsidian, Copiar ruta) deben ser las REALES:
   // Obsidian solo reconoce ficheros dentro de una bóveda que tenga registrada, no a través de la unión.
+  // Además, cada objeto con `ruta` dentro de la bóveda recibe `rel` (relativa a la bóveda, con «/»): es lo que el panel envía al editor.
   const realRutas = (obj, home) => {
     const base = path.join(home, 'vault'); let real = base;
     try { real = fs.realpathSync.native(base); } catch { /* aún no existe */ }
-    if (real === base) return obj;
+    const relDe = v => {
+      for (const b of [base, real]) if (v.toLowerCase().startsWith((b + path.sep).toLowerCase())) return v.slice(b.length + 1).split(path.sep).join('/');
+      return null;
+    };
     const walk = o => {
       if (Array.isArray(o)) return o.map(walk);
-      if (o && typeof o === 'object') return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'ruta' && typeof v === 'string' && v.startsWith(base) ? real + v.slice(base.length) : walk(v)]));
+      if (o && typeof o === 'object') {
+        const out = Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'ruta' && typeof v === 'string' && v.startsWith(base) && real !== base ? real + v.slice(base.length) : walk(v)]));
+        if (typeof o.ruta === 'string' && out.rel === undefined) { const r = relDe(o.ruta); if (r) out.rel = r; }
+        return out;
+      }
       return o;
     };
     return walk(obj);
@@ -202,9 +211,15 @@ export function createServer(opts = {}) {
     const { reqs, specs, tec, tecFiles } = fase === 'todas' ? data : scoped(fase);
     const stages = summary(reqs, specs, tec, tecFiles);
     const sinCola = fase === 'todas' ? sinColaTotal : sinColaTotal.filter(t => phaseOf(t) === fase);
+    // Avisos de calidad: documentos, FR y RF sin título (el panel los enlaza por su título)
+    const avisos = [
+      ...[...propuestas, ...reqs, ...specs.filter(s => !s.factory)].filter(x => !x.titulo || x.titulo === x.nombre || x.titulo === x.nombre.replace(/\.md$/i, '')).map(x => ({ tipo: 'doc', texto: `${x.nombre} no tiene título (añade «# Título» o «titulo:» en el frontmatter)`, ruta: x.ruta })),
+      ...specs.filter(s => !s.factory && s.frSinTitulo?.length).map(s => ({ tipo: 'fr', texto: `${s.id}: ${s.frSinTitulo.join(', ')} sin título`, ruta: s.ruta })),
+      ...reqs.filter(r => r.rfSinTitulo?.length).map(r => ({ tipo: 'rf', texto: `${r.nombre.replace(/\.md$/, '')}: ${r.rfSinTitulo.join(', ')} sin título`, ruta: r.ruta })),
+    ];
     return {
-      fase, fases, stages, siguiente: orden.find(k => stages[k].estado !== 'ok') || null,
-      docs: { propuestas, inputs, reqs, specs, tec: tecFiles, wiki, dudas },
+      fase, fases, stages, siguiente: orden.find(k => stages[k].estado !== 'ok') || null, avisos,
+      docs: { propuestas, inputs, reqs, specs, tec: tecFiles, tecDocs: data.tecs.filter(t => tecFiles.includes(t.nombre)), wiki, dudas, dudasLista: data.dudasLista },
       handoff: ordenPrioridad(sinCola).map(t => ({ id: t.id, titulo: t.titulo, fase: t.fase, spec: t.spec, specAprobada: t.spec ? !!data.specs.find(s => s.id === t.spec && s.aprobada) : null, hecho: t.hecho, prioridad: t.prioridad, dependeDe: t.dependeDe, enEspera: enEsperaTec.has(t.id), motivoEspera: enEsperaTec.get(t.id) || '', entorno: t.entorno, manual: esManual(t.entorno) })),
       cola: Object.fromEntries([['pendientes', 'pending'], ['hechas', 'done'], ['bloqueadas', 'blocked']].map(([key, state]) => [
         key, data.tasks.filter(t => t.k === state && (fase === 'todas' || taskPhase(t) === fase)).length,
@@ -610,11 +625,17 @@ export function createServer(opts = {}) {
           const g = WIKI[u.searchParams.get('grupo')];
           if (!g) throw new HttpError(404, 'Grupo del wiki desconocido');
           const vault = path.join(homeOf(u.searchParams.get('project')), 'vault');
-          if (g.file) return json(res, 200, { titulo: g.label, total: 1, markdown: readAll(path.join(vault, ...g.file.split('/'))).slice(0, 400000) });
+          // Cada página por separado (frontmatter aparte) para que el visor la pinte con su cabecera y su botón Editar
+          const pagina = rel => {
+            const txt = readAll(path.join(vault, ...rel.split('/'))), fm = txt.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?/);
+            const campos = fm ? [...fm[1].matchAll(/^([A-Za-z_áéíóúñ-]+):\s*(.*)$/gm)].map(m => [m[1], m[2].trim()]) : [];
+            return { rel, nombre: rel.split('/').pop().replace(/\.md$/, ''), titulo: docTitle(txt, rel.split('/').pop()), fm: campos, markdown: (fm ? txt.slice(fm[0].length) : txt).slice(0, 200000), ...(g.dudas ? dudaInfo(txt, rel.split('/').pop()) : {}) };
+          };
+          if (g.file) { const p = pagina(g.file); return json(res, 200, { titulo: g.label, total: 1, markdown: readAll(path.join(vault, ...g.file.split('/'))).slice(0, 400000), paginas: [p] }); }
           const dir = path.join(vault, ...g.dir.split('/'));
-          const pages = listMd(dir).sort();
+          const pages = listMd(dir).filter(f => !g.dudas || !f.endsWith('-bloqueada.md')).sort();
           const md = pages.map(f => `## ${f.replace(/\.md$/, '')}\n\n${readAll(path.join(dir, f)).replace(/^#{1,2}\s/gm, '### ').trim()}`).join('\n\n---\n\n');
-          return json(res, 200, { titulo: `${g.label} (${pages.length})`, total: pages.length, markdown: md.slice(0, 400000) });
+          return json(res, 200, { titulo: `${g.label} (${pages.length})`, total: pages.length, markdown: md.slice(0, 400000), carpeta: g.dir, paginas: pages.slice(0, 200).map(f => pagina(`${g.dir}/${f}`)) });
         }
         if (u.pathname === '/api/guide') {
           const g = GUIDES[u.searchParams.get('doc')];
@@ -647,6 +668,12 @@ export function createServer(opts = {}) {
           return json(res, 200, chatStore.aplicar(home, body, proposal));
         }
         catch (e) { if (e instanceof chatStore.ChatError) throw new HttpError(e.status, e.message); throw e; }
+      }
+      if (req.method === 'POST' && u.pathname === '/api/wiki/resolver-duda') {
+        checkWrite(req, res);
+        const body = await readBody(req, 4096);
+        try { return json(res, 200, mdStore.resolverDuda(homeOf(body.project), body)); }
+        catch (e) { if (e instanceof mdStore.MdError) throw new HttpError(e.status, e.message); throw e; }
       }
       if (req.method === 'POST' && ['/api/md/nuevo', '/api/md/duplicar', '/api/md/renombrar'].includes(u.pathname)) {
         checkWrite(req, res);
