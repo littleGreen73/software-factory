@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { confirmTaskDiscard } from '../dashboard/ui.js';
 import { designHTML, designStates } from '../dashboard/design.js';
 import { destino } from '../dashboard/nav.js';
-import { OBJ, inPhase, objetosHTML } from '../dashboard/objetos.js';
+import { OBJ, inPhase, objetosHTML, paginar, POR_PAGINA } from '../dashboard/objetos.js';
 
 const text = relative => fs.readFileSync(new URL('../../' + relative, import.meta.url), 'utf8');
 
@@ -26,7 +26,7 @@ test('ODD and BDD contracts preserve phase outcomes and single-line FR/SC parsin
   assert.match(text('template/vault/prompts/req_analisis.md'), /REQ-Fn-NN/);
   assert.match(text('template/vault/prompts/spec_revision.md'), /EA-NNN/);
   const builder = text('engine/prompts/builder.md');
-  assert.match(builder, /^<!-- prompt-version: 1\.1\.0 -->/);
+  assert.match(builder, /^<!-- prompt-version: 1\.2\.\d+ -->/); assert.match(builder, /FICHEROS:/);
   assert.match(builder, /tests antes de implementar/);
   assert.match(builder, /rojo y verde/);
   assert.match(builder, /BLOQUEADO/);
@@ -74,4 +74,45 @@ test('Design selector and chips carry phase; object counters and batch scope exc
     assert.equal(inPhase({ fase: null }), true);
     assert.equal(inPhase({ fase: 'F1' }), false);
   } finally { OBJ.fase = ''; OBJ.filtro.tareas = 'todas'; }
+});
+
+test('planTexto resume el plan masivo con aplicadas, omitidas y huella', async () => {
+  const { planTexto } = await import('../dashboard/ui.js');
+  const t = planTexto({ op: 'descartar', motivo: 'fuera', planHash: 'abcdef0123456789', efectos: { descartadas: [{ id: 'T-1' }, { id: 'T-2' }], omitidas: [{ id: 'T-3', motivo: 'ya está hecha' }] } });
+  assert.match(t, /Descartar \(motivo: fuera\)/); assert.match(t, /Se aplicará a 2: T-1, T-2/); assert.match(t, /T-3: ya está hecha/); assert.match(t, /abcdef012345…/);
+  assert.match(planTexto({ op: 'handoff', planHash: 'x', efectos: { creadas: ['vault/03/tasks/pending/T-9-x.md'], omitidas: [] } }), /Enviar a Desarrollo[\s\S]*T-9-x/);
+});
+test('hallazgosHTML: resumen, confirmados primero, escape y prompts del reviewer/verificador', async () => {
+  const { hallazgosHTML, hallazgosResumen } = await import('../dashboard/ui.js');
+  const h = { reportados: 3, unicos: 2, confirmados: 1, refutados: 1, verificado: true, veredicto: 'FALLOS', veredictoReviewer: 'OK', ronda: 2, lista: [
+    { severidad: 'blocker', confianza: 90, ubicacion: 'b.js', defecto: 'refutado', estado: 'refutado', motivo: 'hay test' },
+    { severidad: 'blocker', confianza: 95, ubicacion: 'a.js:1', defecto: '<script>', evidencia: 'e', arreglo: 'f', estado: 'confirmado' }] };
+  assert.equal(hallazgosResumen(h), '3 reportados → 2 únicos → 1 confirmados (1 refutados)');
+  const html = hallazgosHTML(h);
+  assert.ok(html.indexOf('a.js:1') < html.indexOf('b.js'), 'confirmados primero');
+  assert.match(html, /&lt;script&gt;/); assert.doesNotMatch(html, /<script>/);
+  assert.match(html, /el reviewer dijo OK/); assert.match(html, /Verificador: hay test/);
+  assert.equal(hallazgosHTML(null), '');
+  const rev = text('engine/prompts/reviewer.md'), ver = text('engine/prompts/verifier.md');
+  assert.match(rev, /prompt-version: 1\.1\.[1-9]/); assert.match(rev, /HALLAZGO: <severidad> \| <confianza/);
+  assert.match(rev, /## Independencia/); assert.doesNotMatch(rev, /git log/);
+  assert.match(rev, /^`VEREDICTO: OK` o `VEREDICTO: FALLOS`$/m);
+  assert.match(ver, /el hallazgo es falso/); assert.match(ver, /VERIFICACION: HECHA/);
+  assert.match(text('engine/prompts/CHANGELOG.md'), /Reviewer 1\.1\.0/);
+});
+
+test('paginación de Specs/Tareas: 50 por página, corrige la página fuera de rango y pinta el pie', () => {
+  const xs = Array.from({ length: 120 }, (_, i) => i);
+  assert.equal(POR_PAGINA, 50);
+  const p1 = paginar(xs, 1); assert.equal(p1.items.length, 50); assert.equal(p1.paginas, 3); assert.equal(p1.desde, 1); assert.equal(p1.hasta, 50);
+  const p3 = paginar(xs, 3); assert.equal(p3.items.length, 20); assert.equal(p3.hasta, 120);
+  assert.equal(paginar(xs, 9).pagina, 3); assert.equal(paginar(xs, 0).pagina, 1); assert.equal(paginar([], 4).pagina, 1); assert.equal(paginar([], 1).desde, 0);
+  const tareas = Array.from({ length: 60 }, (_, i) => ({ id: `T-${String(i + 1).padStart(3, '0')}`, titulo: `t${i}`, etapa: 'En cola', fase: '', specs: [] }));
+  const prev = { ...OBJ, filtro: { ...OBJ.filtro }, pagina: { ...OBJ.pagina } };
+  try {
+    Object.assign(OBJ, { fase: '', q: '', agrupar: false, filtro: { specs: 'todas', tareas: 'todas' }, pagina: { specs: 1, tareas: 2 } });
+    const h = objetosHTML('tareas', { tareas, specs: [], fases: [], pathTarea: ['En cola', 'Hecha'] });
+    assert.match(h, /51–60 de 60 · página 2 de 2/); assert.match(h, /data-obj="task:T-051"/); assert.doesNotMatch(h, /data-obj="task:T-001"/);
+    assert.match(h, /data-opagina="1"/);
+  } finally { Object.assign(OBJ, prev); }
 });

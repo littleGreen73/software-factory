@@ -41,7 +41,21 @@ export function configHTML(c) {
       <div class="pc-grid">${ROLES.map(([r, n]) => `<label>${n}<select class="pc-in" data-pc-rol="${r}">${opciones(c, prov(r), `Por defecto (${c.proveedor})`)}</select></label>`).join('')}</div>
       <div class="label pc-sub">Respaldo si se agota la cuota (en orden)</div>
       <div class="pc-grid">${[0, 1].map(i => `<label>Respaldo ${i + 1}<select class="pc-in" data-pc-resp="${i}">${opciones(c, c.respaldo[i] || '', 'Ninguno')}</select></label>`).join('')}</div>
-      <div class="actions"><button class="btn sm" type="button" data-pc="asignar">Guardar uso</button></div></div>`;
+      <div class="actions"><button class="btn sm" type="button" data-pc="asignar">Guardar uso</button></div></div>
+    ${limitesHTML(c.limites)}`;
+}
+
+const LIM_UI = [
+  ['MaxCallsPerTask', 'Llamadas máximas por tarea', '1'], ['MaxCostUSDPerTask', 'Gasto máximo por tarea (USD)', '0.01'],
+  ['MaxCallsPerProject', 'Llamadas máximas del proyecto', '1'], ['MaxCostUSDPerProject', 'Gasto máximo del proyecto (USD)', '0.01'],
+  ['MaxRounds', 'Vueltas builder ↔ reviewer', '1'],
+];
+export function limitesHTML(l) {
+  if (!l) return '';
+  return `<div class="card"><div class="label">Límites de gasto</div>
+      <div class="pc-grid">${LIM_UI.map(([k, n, step]) => `<label>${E(n)}<input class="pc-in" type="number" min="${k === 'MaxRounds' ? 1 : 0}" step="${step}" data-pc-lim="${k}" value="${E(l[k])}" inputmode="decimal"></label>`).join('')}</div>
+      <div class="actions"><button class="btn sm" type="button" data-pc="limites">Guardar límites</button></div>
+      <div class="sub">0 = sin límite. El motor reserva cada llamada (incluidos reintentos, respaldos y chat) antes de hacerla y, al llegar al tope, pausa la tarea por presupuesto. Una llamada ya en curso puede superar el saldo en USD; un coste desconocido cuenta como agotado si hay límite en USD. Se guardan en <code>factory.psd1</code> del proyecto.</div></div>`;
 }
 
 export function bindConfig(root, getProject, refresh) {
@@ -86,6 +100,10 @@ export function bindConfig(root, getProject, refresh) {
       }
       else if (a === 'asignar') {
         await postJson('/api/proveedores/asignar', { project: p, porRol: c.porRol, respaldo: c.respaldo }); toast('Uso guardado en el proyecto'); await loadConfig(p); refresh();
+      }
+      else if (a === 'limites') {
+        const limites = Object.fromEntries([...root.querySelectorAll('[data-pc-lim]')].map(i => [i.dataset.pcLim, i.value.trim()]));
+        await postJson('/api/proveedores/limites', { project: p, limites }); toast('Límites guardados en el proyecto'); await loadConfig(p); refresh();
       }
     } catch (err) { toast(err.message, 'bad'); }
   });

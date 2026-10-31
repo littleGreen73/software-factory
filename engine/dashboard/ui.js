@@ -48,8 +48,42 @@ export async function getJson(url) {
 export async function postJson(url, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-factory-token': token() }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status, data: j });
   return j;
+}
+// Hallazgos de la última revisión (verificador de hallazgos; idea adaptada de ericrisco/rsc-harness, MIT)
+const H_ESTADO = { confirmado: ['confirmado', 'bad'], refutado: ['refutado', 'ok'], 'sin-evidencia': ['sin evidencia: no bloquea', 'warn'], 'no-bloquea': ['no bloquea', ''] };
+export function hallazgosResumen(h) {
+  return h ? `${h.reportados} reportados → ${h.unicos} únicos → ${h.confirmados} confirmados (${h.refutados} refutados)` : '';
+}
+export function hallazgosHTML(h) {
+  if (!h) return '';
+  const orden = { confirmado: 0, refutado: 1, 'sin-evidencia': 2, 'no-bloquea': 3 };
+  const lista = [...(h.lista || [])].sort((a, b) => (orden[a.estado] ?? 9) - (orden[b.estado] ?? 9));
+  return `<p class="small">${E(hallazgosResumen(h))} · ${h.verificado ? 'verificados por un segundo agente' : 'sin verificador'} · veredicto ${E(h.veredicto)}${h.veredictoReviewer && h.veredictoReviewer !== h.veredicto ? ` <span class="muted">(el reviewer dijo ${E(h.veredictoReviewer)})</span>` : ''}${h.ronda ? ` · vuelta ${h.ronda}` : ''}</p>
+<ul class="tl">${lista.map(x => { const [t, c] = H_ESTADO[x.estado] || [x.estado, '']; return `<li><span class="tm">${E(x.severidad)} · ${x.confianza}%</span><span>${chip(t, c)} <b>${E(x.ubicacion)}</b> ${E(x.defecto)}${x.evidencia ? `<br><span class="muted small">Evidencia: ${E(x.evidencia)}</span>` : ''}${x.arreglo ? `<br><span class="muted small">Arreglo: ${E(x.arreglo)}</span>` : ''}${x.motivo ? `<br><span class="muted small">Verificador: ${E(x.motivo)}</span>` : ''}</span></li>`; }).join('')}</ul>`;
+}
+
+// Resumen legible de un plan de acción masiva (/api/plan): qué se hará con cada tarea y cuáles se omiten
+const PLAN_VERBO = { descartar: 'Descartar', restaurar: 'Restaurar', devolver: 'Devolver al backlog', pausar: 'Poner en espera', reanudar: 'Reanudar', cerrar: 'Marcar como hechas', handoff: 'Enviar a Desarrollo' };
+export function planTexto(p) {
+  const omit = p.efectos?.omitidas || [];
+  const hechas = Object.entries(p.efectos || {}).filter(([k]) => k !== 'omitidas').flatMap(([, v]) => Array.isArray(v) ? v : []);
+  const id = h => typeof h === 'string' ? h.split('/').pop().replace(/\.md$/, '') : h.id;
+  return `Plan · ${PLAN_VERBO[p.op] || p.op}${p.motivo ? ` (motivo: ${p.motivo})` : ''}\n\nSe aplicará a ${hechas.length}: ${hechas.map(id).join(', ') || '—'}`
+    + (omit.length ? `\nSe omitirán ${omit.length}:\n${omit.map(o => `  · ${o.id}: ${o.motivo}`).join('\n')}` : '')
+    + `\n\nHuella del plan: ${String(p.planHash).slice(0, 12)}…\nSi el estado cambia antes de aplicar, no se escribirá nada y verás el plan nuevo. ¿Aplicar este plan?`;
+}
+// Acción masiva (2+ tareas): pide el plan, lo muestra y aplica solo ese plan (planHash). Si cambió entretanto, enseña el nuevo plan.
+export async function postConPlan(url, op, body, dialogs = globalThis) {
+  if ((body.ids || []).length < 2) return postJson(url, body);
+  let plan = await postJson('/api/plan', { ...body, op });
+  for (let i = 0; i < 3; i++) {
+    if (!dialogs.confirm(planTexto(plan))) return null;
+    try { return await postJson(url, { ...body, planHash: plan.planHash }); }
+    catch (e) { if (e.data?.codigo !== 'PLAN_CAMBIADO' || !e.data.plan) throw e; plan = e.data.plan; dialogs.alert?.('El estado ha cambiado desde que viste el plan; no se ha aplicado nada. Revisa el plan nuevo.'); }
+  }
+  throw new Error('El estado sigue cambiando: inténtalo de nuevo más tarde');
 }
 
 let toastTimer;

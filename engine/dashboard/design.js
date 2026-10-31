@@ -1,5 +1,5 @@
 // Pestaña Diseño: estado de cada etapa leído de la bóveda + carga de datos (solo añade ficheros nuevos).
-import { $, E, chip, chipGo, postJson, toast, confirmTaskDiscard, mdLink } from './ui.js';
+import { $, E, chip, chipGo, postJson, postConPlan, toast, confirmTaskDiscard, mdLink } from './ui.js';
 import { goAttrs } from './nav.js';
 import { DESIGN_STAGES, DESIGN_PROMPTS } from './stages.js';
 import { openParteDialog } from './estado.js';
@@ -133,9 +133,10 @@ const FORMS = {
         });
         form.querySelector('#h-hechas').addEventListener('click', async () => {
           const marcadas = ids().filter(i => i.checked).map(i => i.value);
-          if (!marcadas.length || !confirm(`¿Marcar ${marcadas.length} tarea(s) como hechas? Se hicieron fuera de la factory: cuentan como hechas en su spec y en el avance y no se enviarán.`)) return;
+          if (!marcadas.length || (marcadas.length === 1 && !confirm('¿Marcar la tarea como hecha? Se hizo fuera de la factory: cuenta como hecha en su spec y en el avance y no se enviará.'))) return;
           try {
-            const r = await postJson('/api/tareas/cerrar', { project: ctx.project, ids: marcadas, motivo: form.querySelector('#h-motivo').value });
+            const r = await postConPlan('/api/tareas/cerrar', 'cerrar', { project: ctx.project, ids: marcadas, motivo: form.querySelector('#h-motivo').value });
+            if (!r) return;
             form.closest('dialog').close('ok');
             toast(`${r.cerradas.length} marcada(s) como hechas${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
             ctx.refresh();
@@ -147,7 +148,8 @@ const FORMS = {
           try {
             const motivo = confirmTaskDiscard(marcadas, form.querySelector('#h-motivo').value);
             if (motivo === null) return;
-            const r = await postJson('/api/tareas/descartar', { project: ctx.project, ids: marcadas, motivo, confirmar: true });
+            const r = await postConPlan('/api/tareas/descartar', 'descartar', { project: ctx.project, ids: marcadas, motivo, confirmar: true });
+            if (!r) return;
             form.closest('dialog').close('ok');
             toast(`${r.descartadas.length} descartada(s)${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
             ctx.refresh();
@@ -188,7 +190,8 @@ export function openDialog(kind, ctx) {
         for (const f of files) await postJson('/api/design/upload', { project: ctx.project, filename: f.name, contentBase64: await toB64(f) });
         msg = `${files.length} fichero(s) subido(s)`;
       } else if (kind === 'handoff') {
-        const r = await postJson('/api/design/handoff', { project: ctx.project, ids: fd.getAll('ids'), altos: fd.getAll('altos') });
+        const r = await postConPlan('/api/design/handoff', 'handoff', { project: ctx.project, ids: fd.getAll('ids'), altos: fd.getAll('altos') });
+        if (!r) { ok.disabled = false; return; }
         msg = `${r.creadas.length} tarea(s) enviada(s) a Desarrollo${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`;
       } else {
         const fields = Object.fromEntries([...fd.entries()].map(([k, v]) => [k, String(v)]));
@@ -248,7 +251,7 @@ export function bindDesign(root, ctx) {
       const n = prompt(`Nombre de la primera nota en ${b.dataset.carpeta}/:`); if (!n?.trim()) return;
       try {
         const r = await postJson('/api/md/nuevo', { project: ctx().project, ruta: `${b.dataset.carpeta}/${n.trim().replace(/\.md$/i, '').replace(/[\\/:*?"<>|]/g, '-')}.md`, markdown: `# ${n.trim()}\n` });
-        toast(`Creado ${r.ruta}`); (await import('./editor.js')).openEditor(ctx().project, r.ruta); ctx().refresh?.();
+        toast(`Creado ${r.ruta}`); (await import('./editor.js')).openEditor(ctx().project, r.ruta, 1); ctx().refresh?.();
       } catch (err) { toast(err.message, 'bad'); }
     }
     else if (!ctx().d) toast('Espera a que cargue el diseño', 'bad');

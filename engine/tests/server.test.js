@@ -38,6 +38,7 @@ function request(method, url, { body, headers = {} } = {}) {
 }
 const post = (url, body, headers = { 'x-factory-token': TOKEN }) => request('POST', url, { body: { project: 'p', ...body }, headers });
 const get = url => request('GET', url);
+const postPlan = async (url, body) => { const p = await post('/api/plan', { ...body, op: url.split('/').pop() }); assert.equal(p.status, 200); return post(url, { ...body, planHash: p.json.planHash }); };
 
 before(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-server-'));
@@ -199,7 +200,7 @@ test('enviar a Desarrollo: crea solo las tareas que faltan, con spec, y no repit
   assert.deepEqual(d.json.handoff.map(h => h.id), ['T-101', 'T-102']);
   assert.equal(d.json.handoff[0].spec, 'SPEC-006'); assert.equal(d.json.handoff[0].specAprobada, true);
   assert.equal(d.json.handoff[1].spec, null);
-  const h = await post('/api/design/handoff', { ids: ['T-101', 'T-102', 'T-999', 'x; rm'], altos: ['T-102'] });
+  const h = await postPlan('/api/design/handoff', { ids: ['T-101', 'T-102', 'T-999', 'x; rm'], altos: ['T-102'] });
   assert.equal(h.status, 201);
   assert.equal(h.json.creadas.length, 2);
   assert.ok(h.json.omitidas.some(o => o.id === 'T-999'));
@@ -207,7 +208,7 @@ test('enviar a Desarrollo: crea solo las tareas que faltan, con spec, y no repit
   assert.match(t101, /^spec: SPEC-006$/m); assert.match(t101, /El usuario entra/);
   const t102 = fs.readFileSync(path.join(home, h.json.creadas.find(c => c.includes('T-102'))), 'utf8');
   assert.match(t102, /^riesgo: alto$/m); assert.doesNotMatch(t102, /^spec:/m);
-  const again = await post('/api/design/handoff', { ids: ['T-101', 'T-102'] });
+  const again = await postPlan('/api/design/handoff', { ids: ['T-101', 'T-102'] });
   assert.equal(again.json.creadas.length, 0);
   assert.ok(again.json.omitidas.every(o => o.motivo === 'ya está en la cola'));
   const after = await get('/api/design?project=p');

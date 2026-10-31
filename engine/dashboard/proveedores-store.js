@@ -115,3 +115,41 @@ export function asignar(psd1, b, validos) {
   pone('ProviderFallback', !resp.length);
   fs.writeFileSync(psd1, t, 'utf8');
 }
+
+// Límites de gasto por proyecto (topes duros: el motor reserva antes de cada llamada y pausa la tarea al llegar al tope). 0 = sin límite.
+export const LIMITES = {
+  MaxCallsPerTask: { entero: true, max: 10000 },
+  MaxCallsPerProject: { entero: true, max: 1000000 },
+  MaxCostUSDPerTask: { entero: false, max: 100000 },
+  MaxCostUSDPerProject: { entero: false, max: 1000000 },
+  MaxRounds: { entero: true, max: 20, min: 1, defecto: 3 },
+};
+export function leerLimites(texto) {
+  const o = {};
+  for (const [k, d] of Object.entries(LIMITES)) {
+    const m = String(texto).match(new RegExp(`^[ \\t]*${k}[ \\t]*=[ \\t]*([\\d.]+)`, 'm'));
+    o[k] = m ? Number(m[1]) : (d.defecto ?? 0);
+  }
+  return o;
+}
+export function guardarLimites(psd1, b) {
+  const vals = {};
+  for (const [k, d] of Object.entries(LIMITES)) {
+    if (b[k] === undefined || b[k] === '') continue;
+    const n = Number(b[k]);
+    if (!Number.isFinite(n) || n < (d.min ?? 0) || n > d.max || (d.entero && !Number.isInteger(n)) || (!d.entero && Math.abs(Math.round(n * 100) - n * 100) > 1e-6)) {
+      throw new StoreError(`${k}: valor no válido (${d.entero ? 'entero' : 'importe con hasta 2 decimales'} entre ${d.min ?? 0} y ${d.max})`);
+    }
+    vals[k] = n;
+  }
+  if (!Object.keys(vals).length) throw new StoreError('No hay límites que guardar');
+  let t = fs.readFileSync(psd1, 'utf8');
+  const nl = t.includes('\r\n') ? '\r\n' : '\n';
+  for (const [k, n] of Object.entries(vals)) {
+    const rx = new RegExp(`^([ \\t]*${k}[ \\t]*=[ \\t]*)[^\\s#]+`, 'm');
+    if (rx.test(t)) t = t.replace(rx, (_, pre) => pre + String(n));
+    else { const i = t.lastIndexOf('}'); if (i < 0) throw new StoreError('factory.psd1 no tiene el formato esperado'); t = t.slice(0, i).replace(/[ \t]*$/, '') + `    ${k} = ${n}${nl}` + t.slice(i); }
+  }
+  fs.writeFileSync(psd1, t, 'utf8');
+  return leerLimites(t);
+}

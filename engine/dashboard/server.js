@@ -316,6 +316,46 @@ export function createServer(opts = {}) {
     throw new HttpError(400, 'Tipo de documento desconocido');
   }
 
+  // Simulaci?n (plan antes de una acci?n masiva): las mismas funciones de abajo, sin escribir nada, devuelven lo que har?an
+  // Idea adaptada de ericrisco/rsc-harness (MIT): plan con hash antes de una acción masiva; si el estado cambia entre ver el plan y aplicarlo, no se escribe nada.
+  const PLAN_OPS = ['descartar', 'restaurar', 'devolver', 'pausar', 'reanudar', 'cerrar', 'handoff'];
+  const sha256 = t => crypto.createHash('sha256').update(t).digest('hex');
+  function planIds(op, body) {
+    const xs = (Array.isArray(body.ids) ? body.ids : []).map(String).filter(i => /^T-\d+$/.test(i));
+    return op === 'handoff' ? xs.slice(0, 200) : [...new Set(xs)].slice(0, 300);
+  }
+  function ejecutarOp(home, op, ids, body) {
+    const altos = (Array.isArray(body.altos) ? body.altos : []).filter(i => /^T-\d+$/.test(i)).slice(0, 200);
+    if (op === 'handoff') { const quien = String(body.proyecto || body.project || ''); return handoff(home, ids, altos, NAME_OK.test(quien) && registry()[quien] ? quien : ''); }
+    return op === 'descartar' ? descartar(home, ids, body.motivo) : op === 'devolver' ? devolver(home, ids) : op === 'cerrar' ? cerrar(home, ids, body.motivo)
+      : op === 'pausar' ? enEspera(home, ids, true, body.motivo) : op === 'reanudar' ? enEspera(home, ids, false) : restaurar(home, ids);
+  }
+  // Huella de lo que toca el plan: ficheros de esas tareas (en todas las carpetas), sus filas del TEC y la tarea en curso
+  function huella(home, ids) {
+    const tasksDir = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks'), set = new Set(ids);
+    const fich = ['pending', 'blocked', 'done', 'discarded', 'waiting'].flatMap(k => ls(path.join(tasksDir, k)).filter(x => set.has(taskId(x))).map(x => `${k}/${x}:${sha256(readAll(path.join(tasksDir, k, x)))}`)).sort();
+    let activa = ''; try { activa = JSON.parse(readAll(path.join(home, '.factory', 'state.json'))).id || ''; } catch { /* sin tarea en curso */ }
+    return { fich, tec: parseTec(path.join(home, 'vault')).filter(t => set.has(t.id)).map(t => JSON.stringify(t)).sort(), activa: set.has(activa) ? activa : '' };
+  }
+  function planDe(home, op, ids, body) {
+    let efectos;
+    io.dry = true;
+    try { efectos = ejecutarOp(home, op, ids, body); } finally { io.dry = false; }
+    const motivo = oneLine(body.motivo, 200), altos = op === 'handoff' ? (Array.isArray(body.altos) ? body.altos.map(String).sort() : []) : [];
+    const planHash = sha256(JSON.stringify({ op, ids, motivo, altos, efectos, huella: huella(home, ids) }));
+    return { op, ids, motivo, efectos, planHash };
+  }
+  // Acción masiva (más de una tarea): exige el hash del plan que vio la persona; si no coincide, 409 PLAN_CAMBIADO con el plan nuevo y no se escribe nada
+  function planCambiado(res, home, op, ids, body) {
+    if (ids.length < 2 && !body.planHash) return false;
+    const p = planDe(home, op, ids, body);
+    if (body.planHash === p.planHash) return false;
+    json(res, 409, { error: body.planHash ? 'El estado ha cambiado desde que viste el plan: revísalo de nuevo; no se ha aplicado nada' : 'Acción masiva: revisa y confirma el plan antes de aplicarlo', codigo: 'PLAN_CAMBIADO', plan: p });
+    return true;
+  }
+  const io = { dry: false,
+    rm: p => { if (!io.dry) fs.unlinkSync(p); }, md: (p, o) => { if (!io.dry) fs.mkdirSync(p, o); }, wf: (p, d, o) => { if (!io.dry) fs.writeFileSync(p, d, o); },
+    wn: (dir, base, ext, data) => io.dry ? path.join(dir, base + ext) : writeNew(dir, base, ext, data) };
   function handoff(home, ids, altos, proyecto = '') {
     const vault = path.join(home, 'vault');
     const tec = parseTec(vault);
@@ -327,8 +367,8 @@ export function createServer(opts = {}) {
       if (!t) { omitidas.push({ id, motivo: 'no está en el TEC' }); continue; }
       if (enCola.has(id)) { omitidas.push({ id, motivo: 'ya está en la cola' }); continue; }
       const body = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nriesgo: ${altos.includes(id) ? 'alto' : 'bajo'}\n${t.entorno ? `entorno: ${oneLine(t.entorno, 20)}\n` : ''}${proyecto ? `proyecto: ${proyecto}\n` : ''}${t.spec ? `spec: ${t.spec}\n` : ''}${/\bhotfix\b/i.test(t.labels) ? 'tipo: hotfix\n' : ''}${/\burgente\b/i.test(t.labels) ? 'prioridad: urgente\n' : ''}estado: pendiente\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\n## Qué se pide\n${oneLine(t.titulo, 300)}\n\n(Etiquetas: ${oneLine(t.labels, 80) || '—'} · Depende de: ${oneLine(t.depende, 80) || '—'} · RF: ${oneLine(t.rf, 80) || '—'})\n\n## Criterio de «hecho»\n- [ ] ${oneLine(t.hecho, 300) || 'Tests en verde'}\n`;
-      creadas.push(rel(home, writeNew(path.join(tasksDir, 'pending'), `${t.id}-${slug(t.titulo)}`, '.md', body)));
-      for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) fs.unlinkSync(path.join(tasksDir, 'waiting', m));   // si estaba en espera, enviarla la reanuda
+      creadas.push(rel(home, io.wn(path.join(tasksDir, 'pending'), `${t.id}-${slug(t.titulo)}`, '.md', body)));
+      for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) io.rm(path.join(tasksDir, 'waiting', m));   // si estaba en espera, enviarla la reanuda
       enCola.add(id);
     }
     return { creadas, omitidas };
@@ -351,7 +391,7 @@ export function createServer(opts = {}) {
       const donde = ['pending', 'blocked', 'done', 'discarded'].map(k => ({ k, f: ls(path.join(tasksDir, k)).find(x => x.endsWith('.md') && !x.startsWith('_') && taskId(x) === id) })).find(x => x.f);
       if (donde?.k === 'done') { omitidas.push({ id, motivo: 'ya está hecha' }); continue; }
       if (donde?.k === 'discarded') { omitidas.push({ id, motivo: 'ya estaba descartada' }); continue; }
-      fs.mkdirSync(dir, { recursive: true });
+      io.md(dir, { recursive: true });
       if (donde) {
         const origen = path.join(tasksDir, donde.k, donde.f);
         let txt = readAll(origen);
@@ -359,18 +399,18 @@ export function createServer(opts = {}) {
         txt = /^---\n[\s\S]*?\n---/.test(txt.replace(/\r\n/g, '\n'))
           ? txt.replace(/\r\n/g, '\n').replace(/^estado:.*$/m, 'estado: descartada').replace(/^---\n([\s\S]*?)\n---/, (m, h) => `---\n${h.replace(/^estado:.*\n?/m, '')}\nestado: descartada\n${marca}---`)
           : `---\nid: ${id}\nestado: descartada\n${marca}---\n${txt}`;
-        const destino = writeNew(dir, donde.f.replace(/\.md$/, ''), '.md', txt);
-        fs.unlinkSync(origen);
+        const destino = io.wn(dir, donde.f.replace(/\.md$/, ''), '.md', txt);
+        io.rm(origen);
         hechas.push({ id, desde: donde.k, fichero: rel(home, destino) });
       } else {
         const t = tec.find(x => x.id === id);
         if (!t) { omitidas.push({ id, motivo: 'no está en el TEC ni en la cola' }); continue; }
-        for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) fs.unlinkSync(path.join(tasksDir, 'waiting', m));
+        for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) io.rm(path.join(tasksDir, 'waiting', m));
         const txt = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nestado: descartada\nstub: true\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\ndescartada: ${hoy}\nmotivo: ${yamlStr(why)}\n---\nTarea del TEC descartada: no se envía a la factory. Para volver a ofrecerla, restáurala desde el panel (o borra este fichero).\n`;
-        hechas.push({ id, desde: 'TEC', fichero: rel(home, writeNew(dir, `${t.id}-${slug(t.titulo)}`, '.md', txt)) });
+        hechas.push({ id, desde: 'TEC', fichero: rel(home, io.wn(dir, `${t.id}-${slug(t.titulo)}`, '.md', txt)) });
       }
     }
-    estadoCache.clear(); statusCache.clear();
+    if (!io.dry) { estadoCache.clear(); statusCache.clear(); }
     return { descartadas: hechas, omitidas };
   }
   // Devolver al backlog: saca de la cola una tarea que viene del TEC y que aún no se ha ejecutado; vuelve a «Sin enviar» y a la lista de «Enviar a Desarrollo».
@@ -385,12 +425,12 @@ export function createServer(opts = {}) {
       const f = ls(pend).find(x => x.endsWith('.md') && !x.startsWith('_') && taskId(x) === id);
       if (!f) { omitidas.push({ id, motivo: 'no está en la cola' }); continue; }
       if (!enTec.has(id)) { omitidas.push({ id, motivo: 'no viene del TEC (no se podría volver a enviar): usa «Descartar»' }); continue; }
-      fs.mkdirSync(dest, { recursive: true });
-      const guardada = writeNew(dest, `${today()}-${f.replace(/\.md$/, '')}`, '.md', readAll(path.join(pend, f)));
-      fs.unlinkSync(path.join(pend, f));
+      io.md(dest, { recursive: true });
+      const guardada = io.wn(dest, `${today()}-${f.replace(/\.md$/, '')}`, '.md', readAll(path.join(pend, f)));
+      io.rm(path.join(pend, f));
       hechas.push({ id, archivo: rel(home, guardada) });
     }
-    estadoCache.clear(); statusCache.clear();
+    if (!io.dry) { estadoCache.clear(); statusCache.clear(); }
     return { devueltas: hechas, omitidas };
   }
   // Poner en espera / reanudar: la tarea sigue en tasks/pending/ con `en_espera: true` en su cabecera; el motor (next) no la toma hasta que se reanude.
@@ -405,13 +445,13 @@ export function createServer(opts = {}) {
       if (!f) {
         // Aún no se ha enviado: la «espera» es una marca (stub) en tasks/waiting/; «Enviar a Desarrollo» la deja sin marcar y, al enviarla, se borra
         const marca = ls(espDir).find(x => x.endsWith('.md') && taskId(x) === id);
-        if (!poner) { if (!marca) { omitidas.push({ id, motivo: 'no estaba en espera' }); continue; } fs.unlinkSync(path.join(espDir, marca)); hechas.push({ id }); continue; }
+        if (!poner) { if (!marca) { omitidas.push({ id, motivo: 'no estaba en espera' }); continue; } io.rm(path.join(espDir, marca)); hechas.push({ id }); continue; }
         if (marca) { omitidas.push({ id, motivo: 'ya estaba en espera' }); continue; }
         const t = parseTec(path.join(home, 'vault')).find(x => x.id === id);
         const otra = ['done', 'blocked', 'discarded'].some(k => ls(path.join(tasksDir, k)).some(x => taskId(x) === id));
         if (!t || otra) { omitidas.push({ id, motivo: t ? 'ya está hecha, bloqueada o descartada' : 'no está en la cola ni en el TEC' }); continue; }
-        fs.mkdirSync(espDir, { recursive: true });
-        writeNew(espDir, `${t.id}-${slug(t.titulo)}`, '.md', `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nestado: en espera\nstub: true\nen_espera: true\nen_espera_motivo: ${yamlStr(why)}\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\nTarea del TEC en espera: no se ofrece marcada en «Enviar a Desarrollo». Para quitarle la espera, reanúdala desde el panel (o borra este fichero).\n`);
+        io.md(espDir, { recursive: true });
+        io.wn(espDir, `${t.id}-${slug(t.titulo)}`, '.md', `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nestado: en espera\nstub: true\nen_espera: true\nen_espera_motivo: ${yamlStr(why)}\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\nTarea del TEC en espera: no se ofrece marcada en «Enviar a Desarrollo». Para quitarle la espera, reanúdala desde el panel (o borra este fichero).\n`);
         hechas.push({ id }); continue;
       }
       const fich = path.join(pend, f);
@@ -422,10 +462,10 @@ export function createServer(opts = {}) {
         const marca = `en_espera: true\nen_espera_motivo: ${yamlStr(why)}`;
         txt = /^---\n[\s\S]*?\n---/.test(txt) ? txt.replace(/^---\n([\s\S]*?)\n---/, (m, h) => `---\n${h}\n${marca}\n---`) : `---\nid: ${id}\n${marca}\n---\n${txt}`;
       } else txt = txt.replace(/^en_espera(_motivo)?:.*\n?/gm, '');
-      fs.writeFileSync(fich, txt, 'utf8');
+      io.wf(fich, txt, 'utf8');
       hechas.push({ id });
     }
-    estadoCache.clear(); statusCache.clear();
+    if (!io.dry) { estadoCache.clear(); statusCache.clear(); }
     return { [poner ? 'enEspera' : 'reanudadas']: hechas, omitidas };
   }
   // Marcar como hecha a mano: la tarea se hizo fuera de la factory (a mano, con otra herramienta). Pasa a tasks/done/ con `cierre: manual`, así cuenta como hecha
@@ -439,7 +479,7 @@ export function createServer(opts = {}) {
       const donde = ['pending', 'blocked', 'done', 'discarded'].map(k => ({ k, f: ls(path.join(tasksDir, k)).find(x => x.endsWith('.md') && !x.startsWith('_') && taskId(x) === id) })).find(x => x.f);
       if (donde?.k === 'done') { omitidas.push({ id, motivo: 'ya estaba hecha' }); continue; }
       if (donde?.k === 'discarded') { omitidas.push({ id, motivo: 'está descartada: restáurala primero' }); continue; }
-      fs.mkdirSync(done, { recursive: true });
+      io.md(done, { recursive: true });
       const marca = `estado: hecha\ncierre: manual\ncerrada: ${hoy}\nnota: ${yamlStr(why)}\n`;
       if (donde) {
         const origen = path.join(tasksDir, donde.k, donde.f);
@@ -447,17 +487,17 @@ export function createServer(opts = {}) {
         const nuevo = /^---\n[\s\S]*?\n---/.test(txt)
           ? txt.replace(/^---\n([\s\S]*?)\n---/, (m, h) => `---\n${h.replace(/^(estado|en_espera|en_espera_motivo):.*\n?/gm, '').replace(/\n+$/, '')}\n${marca}---`)
           : `---\nid: ${id}\n${marca}---\n${txt}`;
-        writeNew(done, donde.f.replace(/\.md$/, ''), '.md', nuevo);
-        fs.unlinkSync(origen);
+        io.wn(done, donde.f.replace(/\.md$/, ''), '.md', nuevo);
+        io.rm(origen);
       } else {
         const t = tec.find(x => x.id === id);
         if (!t) { omitidas.push({ id, motivo: 'no está en el TEC ni en la cola' }); continue; }
-        for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) fs.unlinkSync(path.join(tasksDir, 'waiting', m));
-        writeNew(done, `${t.id}-${slug(t.titulo)}`, '.md', `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nstub: true\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n${marca}---\nTarea del TEC hecha a mano, fuera de la factory.\n`);
+        for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) io.rm(path.join(tasksDir, 'waiting', m));
+        io.wn(done, `${t.id}-${slug(t.titulo)}`, '.md', `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nstub: true\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n${marca}---\nTarea del TEC hecha a mano, fuera de la factory.\n`);
       }
       hechas.push({ id });
     }
-    estadoCache.clear(); statusCache.clear();
+    if (!io.dry) { estadoCache.clear(); statusCache.clear(); }
     return { cerradas: hechas, omitidas };
   }
   function restaurar(home, ids) {
@@ -468,14 +508,14 @@ export function createServer(opts = {}) {
       if (!f) { omitidas.push({ id, motivo: 'no está descartada' }); continue; }
       const origen = path.join(dir, f);
       const txt = readAll(origen).replace(/\r\n/g, '\n');
-      if (/^stub:\s*true/m.test(txt)) { fs.unlinkSync(origen); hechas.push({ id, a: 'TEC' }); continue; }   // nunca se envió: vuelve a «Enviar a Desarrollo»
+      if (/^stub:\s*true/m.test(txt)) { io.rm(origen); hechas.push({ id, a: 'TEC' }); continue; }   // nunca se envió: vuelve a «Enviar a Desarrollo»
       const limpio = txt.replace(/^estado:.*$/m, 'estado: pendiente').replace(/^descartada:.*\n/m, '').replace(/^motivo:.*\n/m, '');
-      fs.mkdirSync(path.join(tasksDir, 'pending'), { recursive: true });
-      writeNew(path.join(tasksDir, 'pending'), f.replace(/\.md$/, ''), '.md', limpio);
-      fs.unlinkSync(origen);
+      io.md(path.join(tasksDir, 'pending'), { recursive: true });
+      io.wn(path.join(tasksDir, 'pending'), f.replace(/\.md$/, ''), '.md', limpio);
+      io.rm(origen);
       hechas.push({ id, a: 'pending' });
     }
-    estadoCache.clear(); statusCache.clear();
+    if (!io.dry) { estadoCache.clear(); statusCache.clear(); }
     return { restauradas: hechas, omitidas };
   }
 
@@ -610,7 +650,7 @@ export function createServer(opts = {}) {
           const propios = provStore.listar(provFile);
           const mapa = k => { const m = cfg.match(new RegExp(`^\\s*${k}\\s*=\\s*@\\{([^}]*)\\}`, 'm')); const o = {}; if (m) for (const x of m[1].matchAll(/(\w+)\s*=\s*'([^']*)'/g)) o[x[1]] = x[2]; return o; };
           const lista = (cfg.match(/^\s*ProviderFallback\s*=\s*@\(([^)]*)\)/m) || [])[1] || '';
-          return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES });
+          return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES, limites: provStore.leerLimites(cfg) });
         }
         if (u.pathname === '/api/live') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, liveSummary(h, await documentIndex.call(h, 'live'))); }
         if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(await designStatus(h, u.searchParams.get('fase') || ''), h)); }
@@ -644,9 +684,10 @@ export function createServer(opts = {}) {
         }
         throw new HttpError(404, 'No encontrado');
       }
-      if (req.method === 'POST' && ['/api/proveedores/guardar', '/api/proveedores/borrar', '/api/proveedores/asignar', '/api/proveedores/proteger'].includes(u.pathname)) {
+      if (req.method === 'POST' && ['/api/proveedores/guardar', '/api/proveedores/borrar', '/api/proveedores/asignar', '/api/proveedores/proteger', '/api/proveedores/limites'].includes(u.pathname)) {
         checkWrite(req, res);
         const body = await readBody(req, 16 * 1024);
+        if (u.pathname.endsWith('/limites')) return json(res, 200, { limites: provStore.guardarLimites(path.join(homeOf(body.project), 'factory.psd1'), body.limites || {}) });
         if (u.pathname.endsWith('/proteger')) return json(res, 200, provStore.protegerExistentes(provFile));
         if (u.pathname.endsWith('/guardar')) return json(res, 200, { nombre: provStore.alta(provFile, body) });
         if (u.pathname.endsWith('/borrar')) { provStore.baja(provFile, String(body.nombre || '')); return json(res, 200, { ok: true }); }
@@ -706,7 +747,18 @@ export function createServer(opts = {}) {
           if (body.confirmar !== true) throw new HttpError(400, 'Confirma expresamente el descarte; puede cambiar el avance de una fase abierta');
           if (typeof body.motivo !== 'string' || !oneLine(body.motivo, 200).trim() || body.motivo.trim().length > 200) throw new HttpError(400, 'El descarte necesita un motivo (1–200 caracteres)');
         }
-        return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : u.pathname.endsWith('/devolver') ? devolver(home, ids) : u.pathname.endsWith('/cerrar') ? cerrar(home, ids, body.motivo) : u.pathname.endsWith('/pausar') ? enEspera(home, ids, true, body.motivo) : u.pathname.endsWith('/reanudar') ? enEspera(home, ids, false) : restaurar(home, ids));
+        const op = u.pathname.split('/').pop();
+        if (planCambiado(res, home, op, ids, body)) return;
+        return json(res, 200, ejecutarOp(home, op, ids, body));
+      }
+      if (req.method === 'POST' && u.pathname === '/api/plan') {
+        checkWrite(req, res);
+        const body = await readBody(req, 32 * 1024);
+        const op = String(body.op || '');
+        if (!PLAN_OPS.includes(op)) throw new HttpError(400, 'Acción desconocida');
+        const ids = planIds(op, body);
+        if (!ids.length) throw new HttpError(400, 'Indica al menos una tarea (T-nnn)');
+        return json(res, 200, planDe(homeOf(body.project), op, ids, body));
       }
       if (req.method === 'POST' && u.pathname === '/api/estado/parte') {
         checkWrite(req, res);
@@ -726,11 +778,9 @@ export function createServer(opts = {}) {
           return json(res, 201, { creado: rel(home, p) });
         }
         if (action === 'handoff') {
-          const only = a => (Array.isArray(a) ? a : []).filter(i => /^T-\d+$/.test(i)).slice(0, 200);
-          {
-          const quien = String(body.proyecto || body.project || '');
-          return json(res, 201, handoff(home, only(body.ids), only(body.altos), NAME_OK.test(quien) && registry()[quien] ? quien : ''));
-        }
+          const ids = planIds('handoff', body);
+          if (planCambiado(res, home, 'handoff', ids, body)) return;
+          return json(res, 201, ejecutarOp(home, 'handoff', ids, body));
         }
         throw new HttpError(404, 'Acción desconocida');
       }

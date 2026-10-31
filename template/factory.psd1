@@ -1,6 +1,8 @@
 @{
     TestCmd    = 'npm test'   # comando de tests en target/
     MaxRounds  = 3            # vueltas máximas builder <-> reviewer
+    VerifyFindings = $false   # $true: un agente verificador intenta refutar cada blocker del reviewer (1 llamada más por revisión con blockers)
+    DiffMatchesClaims = $true # el builder declara `FICHEROS:` y el motor lo compara con el diff real; si no coincide, vuelve al builder
     # 0 = sin limite. Contadores persistentes por proyecto/tarea; cada reintento o respaldo cuenta.
     # Los limites USD paran ANTES de nuevas llamadas: una llamada puede superar el saldo.
     # Un coste no medido (incluidos proveedores sin USD) impide nuevas llamadas si hay limite USD.

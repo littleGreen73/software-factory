@@ -147,7 +147,11 @@ export function documentosHTML(project) {
   return html();
 }
 export const documentosMontado = project => !!$('docs-root') && $('docs-root').dataset.p === project;
-export function abrirDocumento(ruta, linea = 0) { return abrir(ruta, linea); }
+// Abre (o reutiliza) la pestaña de un documento; si viene de otro proyecto, reinicia el estado como al montar la vista
+export function abrirDocumento(ruta, linea = 0, project = S.project) {
+  if (project && S.project !== project) Object.assign(S, { project, files: [], tabs: [], active: -1, q: '', res: null, back: [], next: null, total: 0, indexInfo: '', backNext: null, backError: '' });
+  return abrir(ruta, linea);
+}
 export const hayCambiosSinGuardar = () => S.tabs.some(sucio);
 
 let timer = 0;
