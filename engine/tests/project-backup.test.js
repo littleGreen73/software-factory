@@ -9,7 +9,7 @@ import { DocumentIndex } from '../dashboard/document-index.js';
 import { HistoryIndex } from '../dashboard/history-index.js';
 
 test('offline backup restores sources, histories and budgets, rebuilding the derived index', t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-')), home = path.join(root, 'project');
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-'))), home = path.join(root, 'project');
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   fs.mkdirSync(path.join(home, 'vault'), { recursive: true });
   fs.mkdirSync(path.join(home, '.factory'), { recursive: true });
@@ -62,7 +62,7 @@ test('restore rejects traversal and linked Git metadata instead of offering an i
 });
 
 test('portable worktrees resume at restored paths without changing any source Git pointers', t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-worktree-'));
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-worktree-')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const home = path.join(root, 'project'), target = path.join(home, 'target'), worktree = path.join(home, 'work', 'T-1');
   fs.mkdirSync(target, { recursive: true });
@@ -98,12 +98,17 @@ test('backup canonicalizes Windows short-name aliases through the native realpat
   fs.mkdirSync(path.join(home, 'vault'), { recursive: true });
   fs.writeFileSync(path.join(home, 'factory.psd1'), '@{}');
   fs.writeFileSync(path.join(home, 'vault', 'note.md'), '# Synthetic');
+  fs.mkdirSync(path.join(home, '.factory'));
+  fs.writeFileSync(path.join(home, '.factory', 'state.json'), JSON.stringify({ status: 'pausada', task: path.join(home, 'vault', 'note.md') }));
   const native = fs.realpathSync.native;
   const mock = t.mock.method(fs, 'realpathSync', () => { throw new Error('Legacy realpath can preserve 8.3 aliases'); });
   fs.realpathSync.native = native;
   try {
     backupProject(home, backup, { offline: true });
     assert.equal(JSON.parse(fs.readFileSync(path.join(backup, 'backup-manifest.json'))).sourceHome, native(home));
+    const restored = path.join(root, 'restored');
+    restoreProject(backup, restored, { offline: true });
+    assert.equal(JSON.parse(fs.readFileSync(path.join(restored, '.factory', 'state.json'))).task, path.join(native(restored), 'vault', 'note.md'));
   } finally { mock.mock.restore(); }
 });
 
@@ -124,7 +129,7 @@ test('adopted vaults become independent copies and cannot contain the backup des
 });
 
 test('backup rejects late edits, additions and deletions before publishing any recovery copy', t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-race-'));
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-race-')));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   for (const change of ['edit', 'add', 'delete']) {
     const home = path.join(root, change), backup = path.join(root, `${change}-backup`);

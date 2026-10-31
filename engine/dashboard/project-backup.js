@@ -97,6 +97,7 @@ function gitLinks(home, entries) {
   return links;
 }
 export function backupProject(home, destination, { offline = false } = {}) {
+  const requestedHome = path.resolve(home);
   home = fs.realpathSync.native(home); assertOffline(home, offline);
   const dest = newDestination(home, destination);
   const staging = `${dest}.partial-${crypto.randomUUID()}`;
@@ -116,7 +117,7 @@ export function backupProject(home, destination, { offline = false } = {}) {
     }
     if (!entries.some(e => e.ruta === 'factory.psd1')) throw new Error('No se ha encontrado factory.psd1');
     const links = gitLinks(home, entries);
-    fs.writeFileSync(path.join(staging, 'backup-manifest.json'), JSON.stringify({ version: 1, createdAt: new Date().toISOString(), sourceHome: home, sourceVault: fs.existsSync(path.join(home, 'vault')) ? fs.realpathSync.native(path.join(home, 'vault')) : null, derivedIndexIncluded: false, directories, gitLinks: links, entries }, null, 2));
+    fs.writeFileSync(path.join(staging, 'backup-manifest.json'), JSON.stringify({ version: 1, createdAt: new Date().toISOString(), sourceHome: home, sourceHomeAlias: requestedHome, sourceVault: fs.existsSync(path.join(home, 'vault')) ? fs.realpathSync.native(path.join(home, 'vault')) : null, derivedIndexIncluded: false, directories, gitLinks: links, entries }, null, 2));
     assertOffline(home, offline);
     const finalSources = projectSources(home);
     if (JSON.stringify(finalSources) !== JSON.stringify(sources)) throw new Error('El proyecto cambió durante la copia; detén todos sus escritores y repite');
@@ -172,6 +173,7 @@ export function restoreProject(backup, destination, { offline = false } = {}) {
         if (typeof value !== 'string' || !path.isAbsolute(value)) continue;
         if (manifest.sourceVault && inside(manifest.sourceVault, value)) state[key] = path.join(dest, 'vault', path.relative(manifest.sourceVault, value));
         else if (manifest.sourceHome && inside(manifest.sourceHome, value)) state[key] = path.join(dest, path.relative(manifest.sourceHome, value));
+        else if (typeof manifest.sourceHomeAlias === 'string' && path.isAbsolute(manifest.sourceHomeAlias) && inside(manifest.sourceHomeAlias, value)) state[key] = path.join(dest, path.relative(manifest.sourceHomeAlias, value));
         else throw new Error(`El estado contiene una ruta externa no recuperable: ${key}`);
       }
       rewrite(stateFile, JSON.stringify(state, null, 2));
