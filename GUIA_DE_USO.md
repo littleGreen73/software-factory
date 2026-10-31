@@ -369,15 +369,18 @@ Al alcanzar un límite la tarea se pausa por `presupuesto`; el chat deja un mens
 La utilidad de copia es **offline**: detén el dashboard, el motor, los agentes y cualquier editor que escriba en el proyecto. `--offline` es tu declaración, no una garantía de que se hayan detectado todos los escritores:
 
 ```powershell
+node engine\dashboard\project-backup.js inspect "C:\proyectos\mi-proyecto"
 node engine\dashboard\project-backup.js backup "C:\proyectos\mi-proyecto" "D:\copias\mi-proyecto-01" --offline
 node engine\dashboard\project-backup.js restore "D:\copias\mi-proyecto-01" "C:\proyectos\mi-proyecto-restaurado" --offline
 ```
+
+`inspect` es de solo lectura y devuelve JSON con compatibilidad, rama, nombres de remotos y hallazgos con acciones seguras; no muestra sus URL ni cambia HEAD, ramas, remotos o punteros. Sale con código 2 si encuentra un bloqueo. Antes de respaldar, la copia ejecuta el mismo preflight y falla antes de escribir ante disposiciones no portables. Detached HEAD y remotos configurados generan avisos: se conservan tal cual en la copia, así que revisa el destino antes de publicar desde una restauración.
 
 El directorio padre del destino debe existir; el destino no puede existir ni quedar dentro del origen. Se verifican tamaños y SHA-256, se conserva configuración, bóveda, historiales y contadores, y se excluye la base derivada para reconstruirla. La bóveda adoptada se copia como documentos independientes. Las rutas de tarea/worktree guardadas en un estado pausado se trasladan cuando pertenecen al proyecto o su bóveda. El proyecto restaurado **no se registra automáticamente**.
 
 Los worktrees normales de la factory (`work\T-…` vinculados a `target\.git\worktrees`) se copian y sus punteros se trasladan al destino nuevo, junto con las rutas del estado pausado. No se ejecuta `git repair` ni se cambian punteros del proyecto original. La copia conserva también los cambios sin confirmar.
 
-**Límites:** se rechazan almacenes Git externos/alternates, worktrees ausentes o externos al proyecto, `core.worktree` explícito, submódulos inicializados, worktrees anidados y enlaces internos. No es una restauración universal de cualquier disposición Git: no retires el original mientras no hayas probado la recuperación. Tampoco copia archivos arbitrarios fuera de `vault`, `.factory`, `target`, `work` y `factory.psd1`, ni el registro global o las credenciales del proveedor.
+**Límites:** `inspect` identifica y explica almacenes Git externos, alternates, worktrees ausentes o externos al proyecto, `core.worktree` explícito, submódulos inicializados/anidados, credenciales en URL, repositorios bare, HEAD inválido y rutas enlazadas; no intenta repararlos. El backup bloquea antes de escribir los layouts no compatibles. No es una restauración universal de cualquier disposición Git: no retires el original mientras no hayas probado la recuperación. Tampoco copia archivos arbitrarios fuera de `vault`, `.factory`, `target`, `work` y `factory.psd1`, ni el registro global o las credenciales del proveedor.
 
 Las copias contienen conocimiento, código, prompts e historial privados: elige un destino protegido y no las envíes a soporte. Para soporte usa **Más → Configuración general → Diagnóstico local**: muestra versión del motor, esquema del índice, versiones/hashes de prompts base, Node y disponibilidad de herramientas, sin ejecutar proveedores ni comprobar login/cuota. Puedes revisar todos sus datos y descargarlos; la descarga no envía nada.
 
