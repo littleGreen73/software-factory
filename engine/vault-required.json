@@ -22,6 +22,17 @@
     "02_Requisitos_y_Consultoria/PRINCIPIOS.md",
     "02_Requisitos_y_Consultoria/specs/LEEME.md",
     "wiki/glosario.md",
-    "log.md"
+    "log.md",
+    "AGENTS.md",
+    "prompts/lecciones_conocimiento.md",
+    "prompts/manual_usuario.md",
+    "prompts/prompt_actualizar_estado.md",
+    "prompts/prompt_inicio_cliente.md",
+    "prompts/prop_inicial.md",
+    "prompts/req_analisis.md",
+    "prompts/spec_revision.md",
+    "prompts/status_update.md",
+    "prompts/tec_arquitectura.md",
+    "prompts/wiki_compilar.md"
   ]
 }

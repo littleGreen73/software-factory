@@ -13,11 +13,79 @@
 Registro de proyectos: `engine\projects.json` (nombre → carpeta). No se versiona.
 
 ## 2. Requisitos
-- Windows con PowerShell 5.1, Git y Node (el dashboard y los tests de ejemplo).
+- Windows con PowerShell 5.1, Git y **Node.js 24 o posterior** (SQLite integrado). Base de pruebas local: Node 24; otras plataformas y una instalación Windows limpia aún no están certificadas.
 - `gh` (GitHub CLI) con sesión iniciada, solo si importas issues.
 - Claude Code CLI (`claude`) con sesión iniciada (ver 3).
 
+**Abrir sin IA:** `Abrir dashboard.bat` comprueba Node y el puerto 5680 y solo abre el navegador cuando el panel responde. La demo del tutorial funciona sin proveedores. Si falta un requisito o el puerto lo ocupa otra aplicación, muestra un error. Cierra la ventana del servidor o pulsa Ctrl+C para detenerlo. Desde PowerShell puedes usar `engine\scripts\open-dashboard.ps1 -Port 5680 -NoBrowser`.
+
+`Instalar acceso directo.ps1` crea opcionalmente un acceso directo en tu menú Inicio, sin descargar dependencias ni sobrescribir uno existente. Borrar ese acceso directo no borra proyectos. Esto **no es un instalador firmado**, no incorpora actualizaciones automáticas y no acredita la prueba en una máquina limpia.
+
+### Paquete offline verificable (preparación de distribución)
+
+Con Node 24, desde el checkout revisado, genera una carpeta portable fuera del origen:
+
+```powershell
+node engine\scripts\offline-package.mjs build "C:\codigo\factory-piloto" "C:\entregas\factory-beta"
+```
+
+Devuelve versión, número de archivos y `manifestSha256`. Incluye solo motor/panel/prompts, plantilla y guías permitidos; excluye registro de proyectos, proveedores, `.git`, `.factory`, dependencias y proyectos reales. No descarga binarios ni instala requisitos. Revisa el código y los archivos permitidos antes de distribuir: la selección de rutas no es un detector de secretos incrustados en código.
+
+El destinatario necesita obtener la huella por **un canal de confianza separado**, no aceptar sin comprobar una huella incluida en el mismo envío:
+
+Ejecuta estos comandos con la herramienta de un **checkout o instalación ya confiable**, no con el script extraído del paquete aún sin verificar: un verificador manipulado podría fingir el resultado. No ejecutes ningún lanzador del paquete antes de verificarlo. La provisión inicial de ese verificador confiable sigue siendo parte del canal de distribución pendiente.
+
+```powershell
+node engine\scripts\offline-package.mjs verify "C:\entregas\factory-beta" "<manifestSha256-confiable>"
+node engine\scripts\offline-package.mjs install "C:\entregas\factory-beta" "C:\apps\factory-beta" "<manifestSha256-confiable>"
+```
+
+Verifica manifiesto y hashes, rechaza archivos extra, rutas no permitidas, duplicados y enlaces. Instala mediante una carpeta temporal junto al destino, que debe ser nuevo y estar fuera del paquete. No ejecuta scripts ni modifica instalaciones, accesos directos, registro de proyectos o credenciales existentes. Un fallo conserva el destino anterior y elimina su propia carpeta temporal.
+
+Abre `Abrir dashboard.bat` de la carpeta instalada para el primer uso. La copia empieza sin registro ni credenciales; **no es una migración ni una actualización** de tu instalación actual. Conserva íntegra la versión anterior y las copias de proyectos; no muevas ni borres registros o perfiles DPAPI para probar otra versión. Eliminar únicamente el paquete de distribución no elimina una instalación ni proyectos; no elimines una carpeta instalada que ya contenga configuración sin conservar antes esos datos.
+
+Para retirar una copia portable creada por esta herramienta, **detén antes el panel y todos sus escritores** y conserva el paquete original. Ejecuta desde ese paquete o desde el checkout:
+
+```powershell
+node engine\scripts\offline-package.mjs uninstall "C:\apps\factory-beta" "<manifestSha256-confiable>" --offline
+```
+
+`--offline` es tu declaración de que los procesos están detenidos; la herramienta no detecta automáticamente todos los escritores. Solo borra archivos del manifiesto cuyo contenido sigue intacto, sin borrado recursivo. Conserva archivos modificados por el usuario, registro, credenciales, proyectos, archivos no declarados, carpetas y manifiesto. Informa los archivos modificados que retiene; no anuncia que los haya eliminado. Rechaza enlaces antes de empezar. Los accesos directos creados por separado se retiran manualmente. No sirve para desinstalar un checkout ni un paquete de otro distribuidor sin este manifiesto.
+
+SHA-256 detecta alteraciones frente a una huella confiable; **no autentica por sí solo al distribuidor**. Siguen pendientes firma/canal de publicación, actualizador con rollback y prueba en Windows limpio. La copia portable y su retirada conservadora se han probado localmente; no certifican esos criterios.
+
+La herramienta también admite **firma separada Ed25519** del manifiesto. El distribuidor aporta su propia clave privada, nunca incluida en el paquete; el destinatario necesita una clave pública obtenida por un canal de confianza:
+
+```powershell
+node engine\scripts\offline-package.mjs sign "C:\entregas\factory-beta" "<manifestSha256>" "C:\claves\distribuidor-privada.pem" "C:\entregas\factory-beta.sig"
+node engine\scripts\offline-package.mjs verify-signed "C:\entregas\factory-beta" "C:\entregas\factory-beta.sig" "C:\confianza\distribuidor-publica.pem"
+```
+
+La firma debe quedar fuera del paquete. La verificación comprueba firma y todos los hashes; devuelve la huella verificada para usarla al instalar. No confíes en una clave pública que venga únicamente del mismo envío no autenticado. No se ha generado ni publicado una clave real del producto: solo se han usado claves efímeras en tests. Esto no es una firma Authenticode ni una infraestructura de rotación/revocación de claves, y no resuelve por sí solo el canal de distribución pendiente.
+
+### Preparar una actualización offline, sin sustituir la instalación anterior
+
+Desde un verificador confiable, después de detener ambos paneles y sus escritores, verifica el paquete nuevo y conserva las huellas del manifiesto instalado y del nuevo. El origen debe ser una instalación portable con sus archivos de aplicación intactos, no el checkout de desarrollo:
+
+```powershell
+node engine\scripts\offline-package.mjs prepare-update "C:\apps\factory-beta-anterior" "C:\entregas\factory-beta-nueva" "C:\apps\factory-beta-nueva" "<sha256-actual>" "<sha256-nuevo>" --offline
+```
+
+Prepara otra carpeta: copia la nueva aplicación y verifica y conserva todos los archivos locales no declarados por el paquete anterior, incluidos registro y proveedores. No ejecuta scripts, cambia accesos directos, activa versiones, migra proyectos ni altera la carpeta anterior. Rechaza enlaces, aplicación local modificada y colisiones entre datos propios y archivos nuevos. Comprueba que el origen no cambió durante la copia; ante un fallo borra solo su carpeta temporal y no publica el destino.
+
+Rechaza versiones anteriores, compara numéricamente los componentes y las versiones preliminares, y exige que la versión declarada en el manifiesto coincida con `engine/package.json`. Reinstalar la misma versión está permitido. Esta protección no demuestra compatibilidad de los datos entre versiones superiores.
+
+Los registros mantienen sus rutas tal como estaban: no se reescriben rutas absolutas, punteros Git, bóvedas adoptadas ni proyectos para cambiar de versión. La copia de DPAPI solo se puede usar con el mismo perfil Windows. Los proyectos externos **no se copian con el motor**: obtén una copia offline de cada proyecto antes de abrir la nueva versión. Esta herramienta no vuelve portables proyectos almacenados dentro de la instalación ni ajusta referencias internas; usa proyectos externos como está documentado.
+
+Prueba la nueva carpeta con una fixture y abre solo una versión a la vez. Para volver al motor anterior, detén el nuevo y abre el lanzador anterior, que se conserva intacto. Eso **no deshace cambios en proyectos externos, publicaciones ni migraciones de datos ya ejecutadas**. Ante incompatibilidad de esquema restaura una copia compatible o reconstruye exclusivamente los índices derivados; conserva las fuentes. Una activación automática, recuperación tras cambios reales y rollback completo de datos siguen pendientes de certificación.
+
+El ensayo local de recuperación usa dos paquetes con versiones distintas (solo cambia el metadato de versión en la fixture). Tras simular datos incompatibles, restaura la copia previa en un destino nuevo y arranca el motor anterior apuntando explícitamente a ese proyecto restaurado. Verifica documentos, historial y presupuesto; conserva el proyecto alterado. No certifica migraciones reales entre futuras versiones ni revierte publicaciones. Las copias comprueban nuevamente el inventario y los hashes de todas las fuentes antes de publicarse, rechazando también modificaciones tardías, archivos añadidos o eliminados. Aun así, requieren detener los escritores: no son un bloqueo transaccional del sistema de archivos.
+
 ## 3. Conectar la IA
+
+Para CI, enlace de PR con issues, generación del ZIP candidato y límites de instalación/actualización, consulta [GUIA_DISTRIBUCION.md](GUIA_DISTRIBUCION.md). Los workflows deben publicarse para ejecutarse; una comprobación local no equivale a CI remoto. La distribución actual requiere Node/PowerShell/Git y no es un `.exe` autónomo firmado.
+
+La skill `sube-conocimiento` se distribuye en `.github\skills\sube-conocimiento`. Puede copiarse a las carpetas personales de Claude y Copilot; sigue su README para otros clientes. Configura o indica explícitamente la bóveda del proyecto y la general: no hay rutas personales incrustadas en la skill.
 
 ### Hoy: Claude con tu suscripción (OAuth)
 1. Inicia sesión una vez: `claude login`.
@@ -36,7 +104,7 @@ Cada proveedor es un **adaptador** de `engine\scripts\agent-runner.ps1` que deja
 |---|---|---|
 | `claude` (por defecto) | `claude -p` | tokens y coste de lista |
 | `copilot` | `copilot -p ... --output-format json` | peticiones premium (sin tokens ni dólares) |
-| `codex` | `codex exec --json` | tokens (coste 0) |
+| `codex` | `codex exec --json` | tokens; USD desconocidos, no gratuitos |
 
 En `factory.psd1`:
 ```powershell
@@ -46,9 +114,51 @@ ProviderFallback = @('copilot', 'codex')             # si un agente se queda sin
 ProviderModels   = @{ copilot = 'claude-sonnet-5.5'; codex = 'gpt-5-codex' }   # modelo de cada proveedor cuando entra como respaldo
 ```
 - `Models` fija el modelo del proveedor principal de cada rol; `ProviderModels`, el del proveedor de respaldo. Los nombres de modelo cambian según el CLI (p. ej. `claude-sonnet-5.5` en Copilot).
+- Chat, preguntas y borradores respetan `Provider` y el rol opcional `Providers.assistant`; los prompts de bóveda usan `Providers.vault_prompt`. Sus modelos se eligen con `Models.assistant`/`Models.vault_prompt`, después `Model` o el valor del motor; un alias personalizado puede fijar su propio modelo. La cadena `ProviderFallback` corresponde al pipeline, no se aplica automáticamente a estos asistentes.
 - Los permisos (`Tools`/`Deny`) se traducen: `Bash(git:*)` → `--allow-tool shell(git)` y Edit/Write → `write` en Copilot; sandbox `workspace-write` o `read-only` en Codex.
 - Solo se cambia de proveedor por **cuota**; un timeout o una sesión caducada pausan la tarea. El proveedor queda en `usage.jsonl`, en los logs y en la actividad en vivo.
 - Pendiente: mostrar el proveedor en el panel, probar una tarea corta real por proveedor y la API directa con clave (DeepSeek, Gemini…).
+
+Los límites `MaxCallsPerTask`, `MaxCallsPerProject`, `MaxCostUSDPerTask` y `MaxCostUSDPerProject` se configuran en `factory.psd1`, no todavía mediante un formulario del panel. Ausentes o 0: desactivados. Consulta la guía de uso para el alcance de los contadores, reintentos y costes desconocidos.
+
+### Variables y claves de proveedores personalizados
+
+Las altas y ediciones del panel protegen las variables con **Windows DPAPI, usuario actual**, en `engine\providers.json` (o la ruta `FACTORY_PROVIDERS` configurada). También se cifran las URL base. La interfaz solo recibe nombre, presencia, estado de protección y las cuatro últimas cifras de una clave; no recibe sus valores ni las URL guardadas. Dejar vacío un valor al editar conserva el anterior.
+
+Los archivos antiguos no se modifican por consultarlos: Configuración identifica «legado sin cifrar» y ofrece **Proteger credenciales existentes con Windows**, con confirmación. Guardar o quitar un proveedor también protege las variables restantes antes de escribir. Si falla el cifrado, no se guarda una alternativa en texto plano. Un archivo corrupto muestra un error y no se sustituye por una configuración vacía; el motor tampoco continúa con proveedores por defecto.
+
+DPAPI vincula los datos al perfil actual de Windows: **no es una exportación portable de credenciales**. Al cambiar de equipo, usuario o perder el perfil, vuelve a introducirlas. Las copias de proyecto no incluyen este archivo global. El motor descifra las variables solo al preparar el agente y restaura el entorno anterior al terminar; un fallo de descifrado impide la llamada y su reserva de presupuesto. Los valores existen en memoria y en el entorno heredado del proceso hijo: DPAPI no protege frente a software ejecutado bajo tu propia cuenta ni frente a un proveedor que registre su entorno.
+
+### Privacidad y distribución de la beta
+
+| Información | Dónde queda / cuándo sale del equipo |
+|---|---|
+| Markdown, tareas y specs | Bóveda local o adoptada; los agentes reciben contexto según la acción ejecutada |
+| Chat, consumo, actividad y estado | `.factory` local; el historial y contexto de chat se envían al proveedor al confirmar un mensaje real |
+| Índices | `.factory\documents.sqlite`, reconstruible; contiene texto de documentos e historial, también es información privada |
+| Credenciales | Login propio de cada CLI; variables personalizadas cifradas con DPAPI para el usuario actual en `providers.json`. El legado sin migrar conserva texto plano; no compartir ninguno de estos archivos |
+| Copias offline | Contienen código, conocimiento e historial; no son paquetes saneados de soporte |
+| Diagnóstico descargable | Versiones, hashes y herramientas disponibles; sin código, documentos, prompts, rutas de proyectos ni credenciales; no se envía automáticamente |
+
+No se ha añadido telemetría de contenido ni sincronización multiusuario. «Local» describe la ejecución y los datos en disco, **no** que una llamada a IA remota sea offline o que el proveedor no reciba contexto.
+
+Inventario de distribución inicial: el motor no declara dependencias npm de ejecución; usa módulos integrados de Node (incluido SQLite), navegador y PowerShell. Git, los CLI de IA y `gh` son requisitos externos, no se descargan ni redistribuyen aquí. La CI usa `actions/checkout@v4` y `actions/setup-node@v4` como herramientas de desarrollo, no componentes del panel. Si un futuro paquete incluye Node/Git u otros binarios, habrá que adjuntar sus licencias y avisos.
+
+**Licencia del código propio:** por decisión del titular, se incorpora [MIT](LICENSE), también declarada en `engine\package.json` e incluida obligatoriamente en el paquete portable. Permite distribución y uso comercial conservando los avisos y sin garantías. No cambia los derechos sobre proyectos/documentos de clientes ni las licencias de componentes externos.
+
+**Antes de vender:** siguen pendientes comprobar derechos y procedencia de contribuciones/componentes, verificar las condiciones vigentes de cada CLI/proveedor y el uso comercial de cada suscripción, definir avisos de privacidad/condiciones y revisar profesionalmente los textos. El cifrado DPAPI no sustituye esa revisión ni protege los Markdown, índices e historiales. Esta documentación es un mapa técnico, no una autorización jurídica ni una garantía de privacidad total.
+
+### Condiciones de proveedores: comprobación inicial (2026-10-30)
+
+Fuentes oficiales consultadas para delimitar la revisión pendiente; deben volver a comprobarse antes de publicar y aplicarse al contrato concreto del usuario:
+
+| Integración | Lo comprobado | Lo que no se debe prometer |
+|---|---|---|
+| Claude Code | Su [documentación legal](https://code.claude.com/docs/en/legal-and-compliance) distingue suscripciones de consumo, cuentas comerciales y API. Describe condiciones para ejecutar el CLI en productos: binario sin modificar, autenticación del usuario y facturación del proveedor al usuario, sin revender/intermediar consumo. También restringe ofrecer un login Claude.ai propio o recoger sus sesiones. | Que una suscripción personal autorice cualquier automatización/reventa. Hay que encajar la integración exacta en los [términos comerciales](https://www.anthropic.com/legal/commercial-terms), los [de consumo](https://www.anthropic.com/legal/consumer-terms) y las condiciones específicas del CLI; no basta con que una llamada funcione. |
+| GitHub Copilot | Los [términos adicionales](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#github-copilot) remiten a acuerdos distintos según compra individual, empresarial directa o mediante Microsoft. Los [términos de IA empresarial](https://github.com/customer-terms/github-generative-ai-services-terms) se limitan a su ámbito contractual y mantienen responsabilidades del autor de la aplicación. | Que las garantías empresariales se apliquen a todas las suscripciones o que exista permiso automático de reventa. No se ha certificado comercialmente este adaptador ni se redistribuye el CLI. |
+| Codex | La [documentación de autenticación](https://developers.openai.com/codex/auth/) distingue acceso con ChatGPT y clave API, facturación/configuración de datos distintas y recomienda API para flujos programáticos. Explica almacenamiento propio de credenciales del CLI, que queda fuera de DPAPI del motor. | La licencia del CLI no sustituye el contrato del servicio. No se pudieron consultar [Services Agreement](https://openai.com/policies/services-agreement/) ni [Terms of Use](https://openai.com/policies/terms-of-use/) desde esta revisión (HTTP 403); su validación contractual sigue abierta. |
+
+El producto mantiene un enfoque de proveedor contratado por cada usuario: no incluye cuota, no comparte cuentas, no ofrece un login del proveedor propio ni empaqueta los binarios externos. Esto reduce alcance, pero **no demuestra autorización de todos los modelos comerciales**. La elección MIT para el código propio no acepta contratos de proveedores ni aprueba textos legales. Derechos sobre código/documentos de clientes, privacidad y obligaciones de distribución requieren comprobación del titular y revisión profesional.
 
 ## 4. Conectar un proyecto nuevo (sin código todavía)
 ```bash
@@ -84,7 +194,7 @@ Desde el panel: **Nuevo proyecto** → rellena nombre, repo («Ya existe») y b�
 ```bash
 powershell -File engine\scripts\new-project.ps1 -Name hodie -TargetRepo "C:\ruta\al\repo-hodie" -Vault "C:\ruta\a\boveda-hodie" -TestCmd "npm run test:ci" -BaseBranch main
 ```
-- **Bóveda adoptada:** `<proyecto>\vault` es una *unión de directorio* a tu bóveda (sigue en su sitio, con su git y su Obsidian). La factory **solo crea lo que falte** (carpetas de tareas y specs, `wiki/*`, `BITACORA`, `PRINCIPIOS`, `CONVENCIONES`…; la lista está en `engine\vault-required.json`) y **nunca sobrescribe** nada. Si no tenía `CONVENCIONES.md`, se crea la plantilla: rellénala, es el contexto base de los agentes.
+- **Bóveda adoptada:** `<proyecto>\vault` es una *unión de directorio* a tu bóveda (sigue en su sitio, con su git y su Obsidian). La factory **solo crea lo que falte** (carpetas de tareas y specs, `wiki/*`, `BITACORA`, `PRINCIPIOS`, `CONVENCIONES`, `AGENTS.md` y los diez prompts del flujo; la lista está en `engine\vault-required.json`) y **nunca sobrescribe** nada, incluidos prompts personalizados. Si no tenía `CONVENCIONES.md`, se crea la plantilla: rellénala, es el contexto base de los agentes.
 - **Repo, dos modos:** *clonar* (por defecto, recomendado: copia dedicada, tu carpeta no se toca) o *enlazar* (`-LinkRepo`: `target` apunta a tu carpeta y la factory crea en ella ramas `factory/*` y worktrees; déjala limpia).
 - **Comprobación en seco** (botón *Comprobar*, no crea nada): git y claude instalados, nombre libre, repo accesible y rama base existente, bóveda existente y no usada por otro proyecto, qué le falta, comando de tests válido y, si marcas «Probar los tests», si pasan hoy (línea base: si ya están en rojo, la factory no distingue un fallo suyo de uno previo).
 - **Dos proyectos, una bóveda (p. ej. `cribaengine` y `criba`):** da de alta cada uno con su repo y su comando de tests, y al segundo márcalo como **bóveda compartida** (casilla en el formulario, o `-SharedVault` en `new-project.ps1`). Sin esa marca el panel y el script lo rechazan, para que no sea un descuido.

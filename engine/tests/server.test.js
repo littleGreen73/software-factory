@@ -12,7 +12,7 @@ import { createServer } from '../dashboard/server.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
 const TOKEN = 'token-de-prueba';
-let tmp, home, app, port;
+let tmp, home, app, port, providersFile;
 
 const vaultPath = (...p) => path.join(home, 'vault', ...p);
 const exists = (...p) => fs.existsSync(vaultPath(...p));
@@ -46,10 +46,11 @@ before(async () => {
   fs.cpSync(path.join(repo, 'template', 'vault'), path.join(home, 'vault'), { recursive: true });
   const registryFile = path.join(tmp, 'projects.json');
   fs.writeFileSync(registryFile, JSON.stringify({ p: home }));
-  app = createServer({ registryFile, token: TOKEN, guideDir: repo });
+  providersFile = path.join(tmp, 'providers.json');
+  app = createServer({ registryFile, providersFile, token: TOKEN, guideDir: repo });
   port = await app.listen(0);
 });
-after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test('Diseño sobre la plantilla vacía: todo vacío y la siguiente acción es la propuesta', async () => {
   const r = await get('/api/design?project=p');
@@ -63,6 +64,22 @@ test('proyecto inexistente o con ../ → 404', async () => {
   assert.equal((await get('/api/design?project=..%2F..')).status, 404);
 });
 
+test('development status returns indexed queue and rejects corrupt engine state', async () => {
+  const fdir = path.join(home, '.factory'), file = path.join(fdir, 'state.json');
+  fs.mkdirSync(fdir, { recursive: true });
+  try {
+    const r = await get('/api/status?project=p');
+    assert.equal(r.status, 200);
+    assert.ok(Array.isArray(r.json.pendientes));
+    fs.writeFileSync(file, '{broken');
+    await new Promise(resolve => setTimeout(resolve, 2100));
+    const broken = await get('/api/status?project=p');
+    assert.equal(broken.status, 503);
+    assert.match(broken.json.error, /state.json/);
+    assert.equal((await get('/api/status?project=missing')).status, 404);
+  } finally { fs.rmSync(file, { force: true }); }
+});
+
 test('escrituras sin token, con token malo, con Origin ajeno o con Host raro → 403', async () => {
   const body = { filename: 'a.md', contentBase64: Buffer.from('x').toString('base64') };
   assert.equal((await post('/api/design/upload', body, {})).status, 403);
@@ -70,6 +87,25 @@ test('escrituras sin token, con token malo, con Origin ajeno o con Host raro →
   assert.equal((await post('/api/design/upload', body, { 'x-factory-token': TOKEN, origin: 'http://evil.example' })).status, 403);
   assert.equal((await post('/api/design/upload', body, { 'x-factory-token': TOKEN, host: 'evil.example' })).status, 403);
   assert.equal(fs.readdirSync(vaultPath('02_Requisitos_y_Consultoria', 'inputs_cliente')).filter(f => f.endsWith('.md')).length, 0);
+});
+
+test('provider protection requires local authorization and preserves malformed configuration', async () => {
+  const legacy = JSON.stringify({ fixture: { adaptador: 'codex', env: { OPENAI_API_KEY: 'synthetic-only-1234' } } });
+  fs.writeFileSync(providersFile, legacy);
+  try {
+    assert.equal((await post('/api/proveedores/proteger', {}, {})).status, 403);
+    assert.equal((await post('/api/proveedores/proteger', {}, { 'x-factory-token': TOKEN, origin: 'http://evil.example' })).status, 403);
+    assert.equal(fs.readFileSync(providersFile, 'utf8'), legacy);
+    assert.equal((await post('/api/proveedores/proteger', {})).status, 200);
+    assert.doesNotMatch(fs.readFileSync(providersFile, 'utf8'), /synthetic-only/);
+    const config = await get('/api/proveedores/config?project=p');
+    assert.equal(config.json.propios[0].env[0].protegida, true);
+    fs.writeFileSync(providersFile, '{broken');
+    const bad = await post('/api/proveedores/proteger', {});
+    assert.equal(bad.status, 503);
+    assert.match(bad.json.error, /No se pudo leer/);
+    assert.equal(fs.readFileSync(providersFile, 'utf8'), '{broken');
+  } finally { fs.writeFileSync(providersFile, '{}'); }
 });
 
 test('subir material: solo añade, no sobrescribe y sanea el nombre', async () => {
@@ -140,6 +176,7 @@ test('nueva tarea: número libre en toda la cola, spec solo si es válida y ries
 test('estado de las etapas con documentos reales', async () => {
   fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'REQ-01-facturacion-Requisitos.md'), '# REQ\nRF-01 una\nRF-02 dos\nRF-01 otra vez');
   fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-006-login-con-comillas.md'), '# SPEC-006 · Login\n\n**Estado**: Aprobada (01/01/2026)\n**Origen**: reunión\n- **FR-001**: a\n- **SC-001**: b\n');
+  await get('/api/md/indice?project=p');
   const r = await get('/api/design?project=p');
   assert.equal(r.json.stages.requisitos.estado, 'ok');
   assert.match(r.json.stages.requisitos.resumen, /2 RF/);
@@ -152,6 +189,7 @@ test('estado de las etapas con documentos reales', async () => {
 test('enviar a Desarrollo: crea solo las tareas que faltan, con spec, y no repite', async () => {
   const tec = `# TEC-01\n\n### F1 · Base (10 h · deadline 01/01/2027)\n\n| ID | Tarea | Labels | h | Depende | RF | Entorno | Hecho cuando… |\n| :--- | :--- | :--- | :---: | :--- | :--- | :---: | :--- |\n| T-101 | Login | backend | 2 | — | SPEC-006/FR-001 | 🪟 | El usuario entra |\n| T-102 | Informe | frontend | 3 | T-101 | RF-02 | 🪟 | Se descarga el PDF |\n| T-103 | Fila rota | x | 1 | — |\n`;
   fs.writeFileSync(vaultPath('03_Arquitectura_y_Codigo', 'TEC-01-prueba-Planificacion.md'), tec);
+  await get('/api/md/indice?project=p');
   const d = await get('/api/design?project=p');
   assert.deepEqual(d.json.handoff.map(h => h.id), ['T-101', 'T-102']);
   assert.equal(d.json.handoff[0].spec, 'SPEC-006'); assert.equal(d.json.handoff[0].specAprobada, true);
@@ -201,4 +239,49 @@ test('estáticos: solo la lista blanca y el token se inyecta en index.html', asy
 test('métodos no permitidos', async () => {
   assert.equal((await request('PUT', '/api/design/new', { body: {} })).status, 405);
   assert.equal((await request('DELETE', '/api/status')).status, 405);
+});
+
+test('health and tutorial resources work without AI credentials', async () => {
+  const r = await get('/api/health');
+  assert.equal(r.status, 200); assert.equal(r.json.application, 'software-factory-local');
+  assert.match(r.json.version, /beta/);
+  for (const resource of ['/tutorial.js', '/tutorial-model.js', '/documentos.js', '/chat-ui.js']) assert.equal((await get(resource)).status, 200, resource);
+});
+
+test('indexed document APIs paginate, search deep documents and reject invalid paths', async () => {
+  const ruta = 'a/b/c/d/e/f/g/h/profundo.md';
+  fs.mkdirSync(path.dirname(vaultPath(...ruta.split('/'))), { recursive: true });
+  fs.writeFileSync(vaultPath(...ruta.split('/')), '# Único\nTexto identificable');
+  fs.writeFileSync(vaultPath('enlace.md'), '[[a/b/c/d/e/f/g/h/profundo]]');
+  await get('/api/md/indice?project=p');
+  const first = await get('/api/md/lista?project=p&limit=2');
+  assert.equal(first.status, 200); assert.equal(first.json.ficheros.length, 2);
+  assert.equal(first.json.nextOffset, 2);
+  const second = await get('/api/md/lista?project=p&limit=2&offset=2');
+  assert.ok(!second.json.ficheros.some(f => first.json.ficheros.includes(f)));
+  const search = await get('/api/md/buscar?project=p&q=identificable');
+  assert.deepEqual(search.json.resultados.map(r => r.ruta), [ruta]);
+  const backlinks = await get(`/api/md/backlinks?project=p&ruta=${encodeURIComponent(ruta)}`);
+  assert.deepEqual(backlinks.json.ficheros, ['enlace.md']);
+  const resolve = await get('/api/md/resolver?project=p&nombre=profundo');
+  assert.equal(resolve.json.ruta, ruta);
+  assert.equal((await get('/api/md/lista?project=p&limit=0')).status, 400);
+  assert.equal((await get('/api/md/backlinks?project=p&ruta=..%2Ffuera.md')).status, 403);
+});
+
+test('chat API paginates history with stable proposal references and requires the reviewed version', async () => {
+  const chatDir = path.join(home, '.factory', 'chat');
+  fs.mkdirSync(chatDir, { recursive: true });
+  fs.writeFileSync(path.join(chatDir, 'api123.jsonl'), Array.from({ length: 60 }, (_, i) => JSON.stringify({ rol: 'usuario', texto: `Mensaje ${i}`, ts: '2026-10-30' })).join('\n') + '\n'
+    + JSON.stringify({ rol: 'asistente', texto: '<<<CAMBIO chat-api.md>>>\n# Propuesta\n<<<FIN>>>', ts: '2026-10-30' }) + '\n');
+  const r = await get('/api/chat?project=p&id=api123&limit=20');
+  assert.equal(r.status, 200); assert.equal(r.json.mensajes.length, 20);
+  assert.equal(r.json.mensajes.at(-1).idx, 60);
+  const older = await get(`/api/chat?project=p&id=api123&limit=20&before=${r.json.before}`);
+  assert.ok(older.json.mensajes.at(-1).idx < r.json.mensajes[0].idx);
+  assert.equal((await get('/api/chat/lista?project=p')).json.total, 1);
+  assert.equal((await get('/api/chat?project=p&id=..%2Fx')).status, 400);
+  assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0 })).status, 409);
+  assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '' }, {})).status, 403);
+  assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '' })).status, 200);
 });

@@ -1,6 +1,6 @@
 // Pestaña Estado: panel de control del proyecto (STATUS declarado) frente a lo real según Git y tareas («auditoría dual»).
 // El panel NO edita el STATUS: registra partes de avance (ficheros nuevos) y muestra cómo actualizarlo con status_update.md.
-import { $, E, chip, ring, postJson, toast } from './ui.js';
+import { $, E, chip, ring, postJson, toast, formatCostUSD } from './ui.js';
 import { coBtn } from './consola.js';
 
 const NIVEL = { ok: 'ok', warn: 'warn', bad: 'bad', na: '' };
@@ -88,13 +88,14 @@ const seg = ms => ms >= 60000 ? Math.round(ms / 60000) + ' min' : Math.round(ms 
 function consumoHTML(u) {
   if (!u || !u.hayDatos) return '<div class="muted small">Todavía no hay mediciones. Se anotan solas en <code>.factory/usage.jsonl</code> con cada llamada a un agente real.</div>';
   const t = u.total;
-  const fila = (nombre, sub, v) => `<tr><td class="tn"><b>${E(nombre)}</b>${sub ? `<div class="sub">${E(sub)}</div>` : ''}</td><td>${v.llamadas}${v.reintentos ? ` <span class="sub">(${v.reintentos} reint.)</span>` : ''}</td><td>${kt(v.input + v.cacheRead + v.cacheWrite)}</td><td>${kt(v.output)}</td><td>$${v.costUSD.toFixed(2)}</td><td>${seg(v.wallMs)}</td></tr>`;
+  const usd = v => formatCostUSD(v.costUSD, v.sinCosteUSD);
+  const fila = (nombre, sub, v) => `<tr><td class="tn"><b>${E(nombre)}</b>${sub ? `<div class="sub">${E(sub)}</div>` : ''}</td><td>${v.llamadas}${v.reintentos ? ` <span class="sub">(${v.reintentos} reint.)</span>` : ''}</td><td>${kt(v.input + v.cacheRead + v.cacheWrite)}</td><td>${kt(v.output)}</td><td>${usd(v)}</td><td>${seg(v.wallMs)}</td></tr>`;
   const tabla = filas => `<table class="ctbl"><thead><tr><th>&nbsp;</th><th>Llamadas</th><th>Entrada</th><th>Salida</th><th>Coste*</th><th>Tiempo</th></tr></thead><tbody>${filas}</tbody></table>`;
   const avisos = `${t.reintentos ? chip(`${t.reintentos} reintento(s) por contrato`, 'warn') : ''}${t.timeouts ? chip(`${t.timeouts} timeout(s)`, 'warn') : ''}${t.sinMedir ? chip(`${t.sinMedir} llamada(s) sin medir`) : ''}`;
-  return `<div class="chips">${chip(`${t.llamadas} llamadas`)}${chip(`entrada ${kt(t.input + t.cacheRead + t.cacheWrite)}`)}${chip(`salida ${kt(t.output)}`)}${chip(`coste* $${t.costUSD.toFixed(2)}`, 'wip')}${chip(seg(t.wallMs))}${avisos}</div>
+  return `<div class="chips">${chip(`${t.llamadas} llamadas`)}${chip(`entrada ${kt(t.input + t.cacheRead + t.cacheWrite)}`)}${chip(`salida ${kt(t.output)}`)}${chip(`coste* ${usd(t)}`, 'wip')}${chip(seg(t.wallMs))}${avisos}</div>
     <div class="group">Por agente y modelo</div>${tabla(u.porAgente.map(x => fila(x.agent, x.model, x)).join(''))}
     <div class="group">Por tarea</div>${tabla(u.porTarea.map(x => fila(x.task, '', x)).join(''))}
-    <div class="sub">* Precio de lista de la API: con suscripción no es lo que pagas, sirve para comparar modelos y tareas. «Entrada» incluye la caché.</div>`;
+    <div class="sub">* Solo se suman USD conocidos (precio de lista, no factura ni cuota). Los datos ausentes y los proveedores sin medición USD no son gratuitos; el total es incompleto si aparece coste desconocido. «Entrada» incluye la caché.</div>`;
 }
 
 // Etiqueta que lleva a otra pantalla: Specs o Tareas filtradas por la fase, o a otra tarjeta de esta misma pantalla
@@ -141,7 +142,7 @@ export function estadoHTML(e) {
     ${a.incoherencias.map(i => `<li><span class="dot warn"></span><div class="main">${E(i)}</div></li>`).join('') || '<li><span class="dot ok"></span><div class="main">Sin incoherencias entre tareas y commits</div></li>'}</ul>`;
 
   const partes = e.partes.slice().reverse().map(p => `<li><span class="dot ${p.aplicado ? 'ok' : 'warn'}"></span><div class="main"><div>${E(p.fecha)}${p.fase ? ' · ' + E(p.fase) : ''}${p.horas ? ' · ' + h(p.horas) : ''}</div><div class="sub">${E(p.nombre)}</div></div>${chip(p.aplicado ? 'aplicado' : 'sin aplicar', p.aplicado ? 'ok' : 'warn')}
-    <div class="docact"><a class="lnk" href="obsidian://open?path=${encodeURIComponent(p.ruta)}">Abrir</a><button class="lnk" type="button" data-act="copy" data-text="${E(p.ruta)}">Copiar ruta</button></div></li>`).join('');
+    <div class="docact"><button class="lnk" type="button" data-md="${E(p.ruta)}">Abrir</button><button class="lnk" type="button" data-act="copy" data-text="${E(p.ruta)}">Copiar ruta</button></div></li>`).join('');
 
   return `${banner}${sinFila}<div id="asm-slot"></div>
     <div class="grid pgrid">${fasesTarjetas.join('') || '<div class="card"><div class="muted">El STATUS no tiene tabla de fases; se muestran las fases del TEC en la línea de arriba.</div></div>'}</div>

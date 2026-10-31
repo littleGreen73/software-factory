@@ -15,6 +15,8 @@ for ($i = 0; $i -lt $Max; $i++) {
             if ($t.sinProyecto) { Write-Host "Bóveda compartida: estas tareas no dicen de qué proyecto son y no se ejecutan; añade «proyecto: <nombre>»: $($t.sinProyecto -join ', ')" }
             if ($t.manuales) { Write-Host "Tareas manuales o de otro entorno (Mac…), las hace una persona y la factory no las toca: $($t.manuales -join ', ')" }
             if ($t.enEspera) { Write-Host "En espera (no se ejecutan hasta que se reanuden): $($t.enEspera -join ', ')" }
+            foreach ($p in $t.esperaFase.PSObject.Properties) { Write-Host "Espera por fase: $($p.Name) ($($p.Value)); cierra la fase anterior o márcala como tarea rápida (prioridad: urgente / tipo: hotfix)" }
+            foreach ($p in $t.esperaDepende.PSObject.Properties) { Write-Host "Espera por dependencia: $($p.Name) ($($p.Value))" }
             if ($t.ajenas) { Write-Host "$($t.ajenas) tarea(s) de otros proyectos que comparten la bóveda (no se tocan)." }
             break
         }

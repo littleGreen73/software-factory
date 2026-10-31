@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { leer, guardar, crear, listar, MdError } from '../dashboard/mdstore.js';
+import { leer, guardar, crear, listar, backlinks, buscar, duplicar, renombrar, nuevo, MdError } from '../dashboard/mdstore.js';
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-md-'));
 fs.mkdirSync(path.join(home, 'vault', 'wiki'), { recursive: true });
@@ -39,4 +39,20 @@ test('crear: solo en documentos-ia y sin sobrescribir', () => {
   assert.equal(codigo(() => crear(home, { nombre: 'x', markdown: '  ' })), 400);
   assert.ok(listar(home).includes('documentos-ia/informe-fase-1.md'));
   assert.ok(!listar(home).some(f => f.startsWith('.obsidian')));
+});
+
+test('nuevo, backlinks, buscar, duplicar y renombrar con wikilinks', () => {
+  nuevo(home, { ruta: 'notas/uno.md', markdown: 'Ver [[dos]] y [[Dos|alias]]' });
+  nuevo(home, { ruta: 'notas/dos.md', markdown: '# Dos\nplatano' });
+  assert.equal(codigo(() => nuevo(home, { ruta: 'notas/dos.md', markdown: 'x' })), 409);
+  assert.equal(codigo(() => nuevo(home, { ruta: '../fuera.md', markdown: 'x' })), 403);
+  assert.deepEqual(backlinks(home, 'notas/dos.md'), ['notas/uno.md']);
+  assert.deepEqual(buscar(home, 'platano').map(r => r.ruta), ['notas/dos.md']);
+  assert.equal(codigo(() => duplicar(home, { ruta: '../secreto.md' })), 403);
+  assert.equal(duplicar(home, { ruta: 'notas/dos.md' }).ruta, 'notas/dos-copia.md');
+  const r = renombrar(home, { ruta: 'notas/dos.md', nuevaRuta: 'notas/tres.md' });
+  assert.deepEqual(r.enlacesActualizados, ['notas/uno.md']);
+  assert.equal(fs.readFileSync(path.join(home, 'vault', 'notas', 'uno.md'), 'utf8'), 'Ver [[tres]] y [[tres|alias]]');
+  assert.equal(codigo(() => renombrar(home, { ruta: 'notas/tres.md', nuevaRuta: '../x.md' })), 403);
+  assert.equal(codigo(() => renombrar(home, { ruta: 'notas/tres.md', nuevaRuta: 'notas/uno.md' })), 409);
 });

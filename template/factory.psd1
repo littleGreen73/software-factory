@@ -1,6 +1,13 @@
 @{
     TestCmd    = 'npm test'   # comando de tests en target/
     MaxRounds  = 3            # vueltas máximas builder <-> reviewer
+    # 0 = sin limite. Contadores persistentes por proyecto/tarea; cada reintento o respaldo cuenta.
+    # Los limites USD paran ANTES de nuevas llamadas: una llamada puede superar el saldo.
+    # Un coste no medido (incluidos proveedores sin USD) impide nuevas llamadas si hay limite USD.
+    MaxCallsPerTask = 0
+    MaxCallsPerProject = 0
+    MaxCostUSDPerTask = 0
+    MaxCostUSDPerProject = 0
     BaseBranch = 'main'
     ProtectedPaths = @('.github/*', '.env*', 'package-lock.json', 'factory.psd1')   # tocarlas fuerza riesgo alto (PR humano)
     Models          = @{ spec_writer = 'claude-sonnet-5-5'; builder = 'claude-sonnet-5-5'; reviewer = 'claude-sonnet-5-5' }   # modelo fijado por agente

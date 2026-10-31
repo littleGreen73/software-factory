@@ -8,6 +8,13 @@ import path from 'node:path';
 import http from 'node:http';
 import { createServer } from '../dashboard/server.js';
 import { usageSummary } from '../dashboard/status-lib.js';
+import { formatCostUSD } from '../dashboard/ui.js';
+
+test('unknown monetary costs are never displayed as free calls', () => {
+  assert.equal(formatCostUSD(0, 3), 'coste desconocido (3)');
+  assert.equal(formatCostUSD(0.5, 1), '$0.50 medidos + coste desconocido (1)');
+  assert.equal(formatCostUSD(0, 0), '$0.00');
+});
 
 let tmp, home, app, port;
 const L = o => JSON.stringify(o);
@@ -35,7 +42,7 @@ before(async () => {
   app = createServer({ registryFile, token: 't' });
   port = await app.listen(0);
 });
-after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test('totales: suma tokens, coste, reintentos, no medidas y timeouts; ignora líneas rotas y BOM', () => {
   const u = usageSummary(home);
@@ -71,7 +78,11 @@ test('sin fichero: vacío y sin errores', () => {
   assert.equal(u.hayDatos, false); assert.equal(u.total.llamadas, 0); assert.deepEqual(u.porTarea, []);
 });
 
-test('GET /api/estado incluye el consumo', async () => {
+test('GET /api/estado rechaza historial dañado explícitamente y permite recuperar la fuente', async () => {
+  const damaged = await request('/api/estado?project=p');
+  assert.equal(damaged.status, 503);
+  assert.match(damaged.json.error, /Línea inválida/);
+  fs.writeFileSync(path.join(home, '.factory', 'usage.jsonl'), filas.join('\n') + '\n');
   const r = await request('/api/estado?project=p');
   assert.equal(r.status, 200);
   assert.equal(r.json.consumo.total.llamadas, 4);

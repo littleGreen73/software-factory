@@ -43,7 +43,7 @@ before(async () => {
   app = createServer({ registryFile, token: 't', projectsRoot, root: path.resolve(engineDir, '..') });
   port = await app.listen(0);
 });
-after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test('nombre: inválido, libre y repetido', () => {
   assert.equal(nivel(checkNew({ name: 'mi proyecto' }, ctx), 'nombre'), 'bad');
@@ -160,6 +160,8 @@ test('con una bóveda adoptada, las rutas de Abrir/Copiar son las reales (Obsidi
 test('crear de verdad: adopta la bóveda y el repo, completa lo que falta sin tocar lo existente y registra el proyecto', async () => {
   const conv = path.join(vaultExistente, '03_Arquitectura_y_Codigo', 'CONVENCIONES.md');
   const antes = fs.readFileSync(conv, 'utf8');
+  const customPrompt = path.join(vaultExistente, 'prompts', 'lecciones_conocimiento.md');
+  w(customPrompt, '# Custom project lessons\nDo not overwrite');
   const r = await post('/api/projects/new', { name: 'hodie', repo, repoMode: 'clonar', vault: vaultExistente, testCmd: 'npm run test:ci', baseBranch: 'main' });
   assert.equal(r.status, 201, JSON.stringify(r.json));
   const home = path.join(projectsRoot, 'hodie');
@@ -167,6 +169,10 @@ test('crear de verdad: adopta la bóveda y el repo, completa lo que falta sin to
   assert.equal(fs.readFileSync(conv, 'utf8'), antes, 'no se sobrescribe lo existente');
   assert.ok(fs.existsSync(path.join(vaultExistente, '03_Arquitectura_y_Codigo', 'tasks', 'pending')), 'se crea lo que faltaba');
   assert.ok(fs.existsSync(path.join(vaultExistente, 'wiki', 'lecciones')));
+  assert.equal(fs.readFileSync(customPrompt, 'utf8'), '# Custom project lessons\nDo not overwrite');
+  for (const name of ctx.required.files.filter(name => name.startsWith('prompts/') && name !== 'prompts/lecciones_conocimiento.md').concat('AGENTS.md')) {
+    assert.equal(fs.readFileSync(path.join(vaultExistente, ...name.split('/')), 'utf8'), fs.readFileSync(path.join(engineDir, '..', 'template', 'vault', ...name.split('/')), 'utf8'), name);
+  }
   assert.ok(fs.existsSync(path.join(home, 'target', 'package.json')), 'clon del repo');
   assert.notEqual(path.resolve(home, 'target'), path.resolve(repo));
   assert.match(fs.readFileSync(path.join(home, 'factory.psd1'), 'utf8'), /TestCmd\s*=\s*'npm run test:ci'/);

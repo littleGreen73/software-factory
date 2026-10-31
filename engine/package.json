@@ -1,6 +1,9 @@
 {
   "name": "factory-engine",
+  "version": "0.2.0-beta.1",
+  "license": "MIT",
   "private": true,
+  "engines": { "node": ">=24.0.0" },
   "scripts": {
     "run": "powershell -NoProfile -File scripts/run.ps1",
     "factory": "powershell -NoProfile -File scripts/factory.ps1",

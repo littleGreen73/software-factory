@@ -9,18 +9,23 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createConsole } from './console.js';
 import * as mdStore from './mdstore.js';
+import * as chatStore from './chat.js';
+import { diagnostics } from './diagnostics.js';
+import { createIndexService } from './index-service.js';
 import * as provStore from './proveedores-store.js';
 import { checkNew, createProject, loadRequired } from './newproject.js';
-import { parseStatus, parseTec, technicalAudit, compare, listPartes, parteMarkdown, traceability, usageSummary, liveSummary, objetos, ficha, ordenPrioridad, esManual } from './status-lib.js';
+import { parseStatus, parseTec, compare, listPartes, parteMarkdown, liveSummary, ficha, ordenPrioridad, esManual } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
+const appVersion = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version;
 const PORT = Number(process.env.FACTORY_PORT) || 5680;
 const MAX_UPLOAD = 10 * 1024 * 1024;
 const UPLOAD_EXT = new Set(['.md', '.txt', '.csv', '.json', '.pdf', '.docx', '.xlsx', '.pptx', '.png', '.jpg', '.jpeg']);
 const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
+  '/tutorial.js': ['tutorial.js', JS], '/tutorial-model.js': ['tutorial-model.js', JS],
   '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
-  '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS],
+  '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS], '/nav.js': ['nav.js', JS], '/documentos.js': ['documentos.js', JS], '/chat-ui.js': ['chat-ui.js', JS],
   '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/objetos.js': ['objetos.js', JS], '/ficha.js': ['ficha.js', JS], '/plegables.js': ['plegables.js', JS], '/consola.js': ['consola.js', JS], '/salida.js': ['salida.js', JS], '/proveedores.js': ['proveedores.js', JS], '/provconfig.js': ['provconfig.js', JS], '/editor.js': ['editor.js', JS], '/ia.js': ['ia.js', JS], '/prototipo': ['prototipo/index.html', 'text/html; charset=utf-8'], '/prototipo/apple': ['prototipo/apple.html', 'text/html; charset=utf-8'],
 };
 const DOCS = {
@@ -58,12 +63,13 @@ export function createServer(opts = {}) {
   const registryFile = opts.registryFile ?? process.env.FACTORY_REGISTRY ?? path.join(root, 'engine', 'projects.json');
   const guideDir = opts.guideDir ?? root;
   const token = opts.token ?? crypto.randomBytes(16).toString('hex');
+  const documentIndex = createIndexService();
   let listenPort = PORT;
 
-  const consola = createConsole({ engineDir: path.join(root, 'engine'), homeOf: name => homeOf(name), build: opts.consoleBuild });
   const projectsRoot = opts.projectsRoot ?? path.join(path.dirname(root), 'factory-projects');
   const engineDir = path.join(root, 'engine');
-const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.join(engineDir, 'providers.json');
+  const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.join(engineDir, 'providers.json');
+  const consola = createConsole({ engineDir, providersFile: provFile, homeOf: name => homeOf(name), build: opts.consoleBuild });
   const projCtx = () => ({ registry: registry(), projectsRoot, engineDir, registryFile, required: loadRequired(engineDir) });
   const registry = () => { try { return JSON.parse(readAll(registryFile)); } catch { return {}; } };
   const homeOf = name => {
@@ -88,33 +94,29 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
 
   // ---------- Desarrollo ----------
   const statusCache = new Map();
-  function status(name) {
+  async function status(name) {
+    const home = homeOf(name), config = readAll(path.join(home, 'factory.psd1'));
     const hit = statusCache.get(name);
-    if (hit && Date.now() - hit.t < 2000) return hit.v;
-    const v = statusRaw(name);
-    statusCache.set(name, { t: Date.now(), v });
+    if (hit && hit.config === config && Date.now() - hit.t < 2000) return hit.v;
+    const v = await statusRaw(name, config);
+    statusCache.set(name, { t: Date.now(), v, config });
     return v;
   }
-  // En una bóveda compartida cada proyecto ve en su cola solo sus tareas (`proyecto: <nombre>`); las que no dicen de quién son se cuentan aparte
-  function colaDe(home, tasks) {
-    const cfg = readAll(path.join(home, 'factory.psd1'));
-    const me = (cfg.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '';
-    const compartida = /SharedVault\s*=\s*\$true/.test(cfg) && !!me;
-    const dueno = (dir, f) => (readAll(path.join(dir, f)).match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '';
-    const quedan = (k, estricto) => { const dir = path.join(tasks, k); return listMd(dir).filter(f => { if (!compartida) return true; const o = dueno(dir, f); return o ? o === me : !estricto; }); };
-    const sinProyecto = compartida ? listMd(path.join(tasks, 'pending')).filter(f => !dueno(path.join(tasks, 'pending'), f)) : [];
-    const dirP = path.join(tasks, 'pending');
-    const enEspera = listMd(dirP).filter(f => /^en_espera:\s*(true|si|sí)\b/mi.test(readAll(path.join(dirP, f))));
-    return { enEspera, pendientes: quedan('pending', true), hechas: quedan('done', false), bloqueadas: quedan('blocked', false), compartida, sinProyecto };
-  }
-  function statusRaw(name) {
+  async function statusRaw(name, config) {
     const home = registry()[name];
     if (!home) return { error: 'Proyecto no registrado' };
     const logs = path.join(home, '.factory', 'logs');
     const vault = path.join(home, 'vault');
-    const tasks = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
     let state = null;
-    try { state = JSON.parse(readAll(path.join(home, '.factory', 'state.json'))); } catch {}
+    const stateText = readAll(path.join(home, '.factory', 'state.json'));
+    if (stateText.trim()) {
+      try { state = JSON.parse(stateText); }
+      catch { throw new HttpError(503, 'El estado del motor no es JSON válido; recupera state.json antes de consultar Desarrollo'); }
+    }
+    const queue = await documentIndex.call(home, 'queue', {
+      shared: /SharedVault\s*=\s*\$true/.test(config),
+      project: (config.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '',
+    });
     const files = ls(logs).filter(f => /^\d{8}-\d{6}-.+\.log$/.test(f)).sort();
     const steps = files.map(f => {
       const m = f.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(.+)\.log$/);
@@ -127,7 +129,7 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
       state, steps, vault: vaultReal,
       tests: ls(logs).filter(f => f.endsWith('-tests.log')),
       bloqueos: ls(path.join(vault, 'revisar')).filter(f => f.endsWith('-bloqueada.md')),
-      ...colaDe(home, tasks),
+      ...queue,
       ramas: git(target, 'branch', '--list', 'factory/*').split('\n').filter(Boolean),
       commits: git(target, 'log', '--all', '--oneline', '-n', '8').split('\n').filter(Boolean),
       bitacora: readText(path.join(vault, '03_Arquitectura_y_Codigo', 'BITACORA.md'), 1500),
@@ -137,47 +139,26 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
 
   // ---------- Diseño: estado leído de la bóveda ----------
   const taskId = f => (f.match(/^(T-\d+)/) || [])[1] || null;
-  function designStatus(home) {
+  async function designStatus(home) {
     const vault = path.join(home, 'vault');
-    const com = path.join(vault, '01_Comercial_y_Propuestas');
     const reqDir = path.join(vault, '02_Requisitos_y_Consultoria');
     const inDir = path.join(reqDir, 'inputs_cliente');
-    const specDir = path.join(reqDir, 'specs');
-    const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
-    const doc = (dir, f) => ({ nombre: f, ruta: path.join(dir, f) });
-
-    const propuestas = listMd(com).filter(f => !/PLANTILLA/i.test(f)).map(f => doc(com, f));
+    const config = readAll(path.join(home, 'factory.psd1'));
+    const data = await documentIndex.call(home, 'designData', {
+      shared: /SharedVault\s*=\s*\$true/.test(config),
+      project: (config.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '',
+    });
+    const { propuestas, wiki, dudas, reqs, specs, tec, tecFiles, statusPlaceholder } = data;
     const inputs = ls(inDir).filter(f => !f.startsWith('.') && f !== 'README_ASSETS.md').map(f => {
       let size = 0; try { size = fs.statSync(path.join(inDir, f)).size; } catch {}
-      return { ...doc(inDir, f), size };
+      return { nombre: f, ruta: path.join(inDir, f), size };
     });
-    const wiki = Object.fromEntries(['contexto', 'reuniones', 'temas', 'lecciones'].map(d => [d, listMd(path.join(vault, 'wiki', d)).length]));
     const wikiTotal = Object.values(wiki).reduce((a, b) => a + b, 0);
-    const dudas = ls(path.join(vault, 'revisar')).filter(f => f.endsWith('.md') && !f.endsWith('-bloqueada.md')).length;
-    const reqs = ls(reqDir).filter(f => /^REQ-.*\.md$/.test(f) && !/PLANTILLA/i.test(f)).map(f => {
-      const txt = readAll(path.join(reqDir, f));
-      return { ...doc(reqDir, f), rf: new Set(txt.match(/RF-\d+/g) || []).size };
-    });
-    const specs = listMd(specDir).filter(f => /^SPEC-\d+/.test(f)).map(f => {
-      const txt = readAll(path.join(specDir, f));
-      const estado = (txt.match(/^\*\*Estado\*\*:\s*(\w+)/m) || [])[1] || 'Borrador';
-      const origen = (txt.match(/^\*\*Origen\*\*:\s*(.+)$/m) || [])[1] || '';
-      return {
-        ...doc(specDir, f), id: (f.match(/^(SPEC-\d+)/) || [])[1],
-        titulo: ((txt.match(/^#\s+SPEC-\d+\s*·\s*(.+)$/m) || [])[1] || f).trim(), estado,
-        aprobada: /^(Aprobada|Implementada)$/.test(estado), factory: /\[\[T-\d+/.test(origen),
-        fr: (txt.match(/^- \*\*FR-\d+\*\*/gm) || []).length, sc: (txt.match(/^- \*\*SC-\d+\*\*/gm) || []).length,
-        aclaraciones: (txt.match(/NECESITA ACLARACI/g) || []).length,
-      };
-    });
-    const tec = parseTec(vault);
-    const tecFiles = ls(path.join(vault, '03_Arquitectura_y_Codigo')).filter(f => /^TEC-.*\.md$/.test(f));
     const cola = {};
-    for (const k of ['pending', 'done', 'blocked', 'discarded']) cola[k] = ls(path.join(tasksDir, k)).filter(f => f.endsWith('.md') && !f.startsWith('_')).map(taskId).filter(Boolean);
+    for (const k of ['pending', 'done', 'blocked', 'discarded']) cola[k] = data.tasks.filter(t => t.k === k).map(t => t.id);
     const enCola = new Set([...cola.pending, ...cola.done, ...cola.blocked, ...cola.discarded]);   // las descartadas no se vuelven a ofrecer en «Enviar a Desarrollo\"
     const sinCola = tec.filter(t => !enCola.has(t.id));
-    const enEsperaTec = new Map(ls(path.join(tasksDir, 'waiting')).filter(f => f.endsWith('.md')).map(f => [taskId(f), (readAll(path.join(tasksDir, 'waiting', f)).match(/^en_espera_motivo:\s*"?(.*?)"?\s*$/m) || [])[1] || '']).filter(([id]) => id));
-    const statusPlaceholder = /<Proyecto>/.test(readAll(path.join(vault, '00_STATUS_CLIENTE.md')));
+    const enEsperaTec = new Map(data.tasks.filter(t => t.k === 'waiting').map(t => [t.id, t.motivoEspera]));
 
     const manual = specs.filter(s => !s.factory);
     const st = (ok, wip) => (ok ? 'ok' : wip ? 'wip' : 'empty');
@@ -199,13 +180,16 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
   }
 
   // ---------- Escrituras seguras (solo añadir) ----------
-  function checkWrite(req) {
+  function checkWrite(req, res) {
     const host = req.headers.host || '';
     if (host !== `127.0.0.1:${listenPort}` && host !== `localhost:${listenPort}`) throw new HttpError(403, 'Host no permitido');
     const origin = req.headers.origin;
     if (origin && origin !== `http://${host}`) throw new HttpError(403, 'Origen no permitido');
     if (req.headers['x-factory-token'] !== token) throw new HttpError(403, 'Token inválido');
     if (!String(req.headers['content-type'] || '').startsWith('application/json')) throw new HttpError(415, 'Se espera JSON');
+    res.once('finish', () => {
+      estadoCache.clear(); statusCache.clear(); documentIndex.invalidate();
+    });
   }
   const readBody = (req, limit) => new Promise((resolve, reject) => {
     const chunks = []; let n = 0;
@@ -285,7 +269,7 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
       const t = tec.find(x => x.id === id);
       if (!t) { omitidas.push({ id, motivo: 'no está en el TEC' }); continue; }
       if (enCola.has(id)) { omitidas.push({ id, motivo: 'ya está en la cola' }); continue; }
-      const body = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nriesgo: ${altos.includes(id) ? 'alto' : 'bajo'}\n${t.entorno ? `entorno: ${oneLine(t.entorno, 20)}\n` : ''}${proyecto ? `proyecto: ${proyecto}\n` : ''}${t.spec ? `spec: ${t.spec}\n` : ''}estado: pendiente\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\n## Qué se pide\n${oneLine(t.titulo, 300)}\n\n(Etiquetas: ${oneLine(t.labels, 80) || '—'} · Depende de: ${oneLine(t.depende, 80) || '—'} · RF: ${oneLine(t.rf, 80) || '—'})\n\n## Criterio de «hecho»\n- [ ] ${oneLine(t.hecho, 300) || 'Tests en verde'}\n`;
+      const body = `---\nid: ${t.id}\ntitulo: ${yamlStr(t.titulo)}\nriesgo: ${altos.includes(id) ? 'alto' : 'bajo'}\n${t.entorno ? `entorno: ${oneLine(t.entorno, 20)}\n` : ''}${proyecto ? `proyecto: ${proyecto}\n` : ''}${t.spec ? `spec: ${t.spec}\n` : ''}${/\bhotfix\b/i.test(t.labels) ? 'tipo: hotfix\n' : ''}${/\burgente\b/i.test(t.labels) ? 'prioridad: urgente\n' : ''}estado: pendiente\norigen: ${yamlStr(`${t.tec} · ${t.fase}`)}\n---\n## Qué se pide\n${oneLine(t.titulo, 300)}\n\n(Etiquetas: ${oneLine(t.labels, 80) || '—'} · Depende de: ${oneLine(t.depende, 80) || '—'} · RF: ${oneLine(t.rf, 80) || '—'})\n\n## Criterio de «hecho»\n- [ ] ${oneLine(t.hecho, 300) || 'Tests en verde'}\n`;
       creadas.push(rel(home, writeNew(path.join(tasksDir, 'pending'), `${t.id}-${slug(t.titulo)}`, '.md', body)));
       for (const m of ls(path.join(tasksDir, 'waiting')).filter(x => taskId(x) === id)) fs.unlinkSync(path.join(tasksDir, 'waiting', m));   // si estaba en espera, enviarla la reanuda
       enCola.add(id);
@@ -445,12 +429,26 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
 
   // ---------- Estado: auditoría dual (declarado en el STATUS vs real según Git y tareas) ----------
   const estadoCache = new Map();
-  function estado(home) {
-    const hit = estadoCache.get(home);
+  async function estado(home) {
+    const config = readAll(path.join(home, 'factory.psd1'));
+    let hit = estadoCache.get(home);
+    if (hit && hit.config !== config) {
+      await documentIndex.call(home, 'sync');
+      estadoCache.delete(home); hit = null;
+    }
     if (hit && Date.now() - hit.t < 2000) return hit.v;
     const vault = path.join(home, 'vault');
     const status = parseStatus(readAll(path.join(vault, '00_STATUS_CLIENTE.md')));
-    const auditoria = technicalAudit(home);
+    const consumo = await documentIndex.call(home, 'usage');
+    let state = null;
+    const stateText = readAll(path.join(home, '.factory', 'state.json'));
+    if (stateText.trim()) {
+      try { state = JSON.parse(stateText); }
+      catch { throw new HttpError(503, 'El estado del motor no es JSON válido; recupera state.json antes de consultar las tareas'); }
+    }
+    const project = (config.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '';
+    const model = await documentIndex.call(home, 'projectModel', status, consumo, state, { shared: /SharedVault\s*=\s*\$true/.test(config), project });
+    const auditoria = model.auditoria;
     const comparativa = compare(status, auditoria);
     const partes = listPartes(vault);
     const sinAplicar = partes.filter(x => !x.aplicado);
@@ -461,14 +459,12 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
       horasAnotadas: partes.reduce((a, x) => a + x.horas, 0), semaforo: comparativa.semaforo,
       partesSinAplicar: sinAplicar.length, desactualizado: comparativa.desactualizado, plantilla: status.plantilla,
     };
-    const traza = traceability(home, status);
-    resumen.huecos = traza.resumen.huecos;
-    const consumo = usageSummary(home);
-    const v = { status, auditoria, comparativa, partes, resumen, traza, consumo };
-    estadoCache.set(home, { t: Date.now(), v });
+    resumen.huecos = model.traza.resumen.huecos;
+    const v = { status, auditoria, comparativa, partes, resumen, traza: model.traza, consumo, objetos: model.objetos };
+    estadoCache.set(home, { t: Date.now(), v, config });
     return v;
   }
-  function createParte(home, f) {
+  async function createParte(home, f) {
     const notas = String(f.notas || '').slice(0, 8000);
     const horas = f.horas === undefined || f.horas === '' ? 0 : Number(f.horas);
     if (!Number.isFinite(horas) || horas < 0 || horas > 200) throw new HttpError(400, 'Las horas deben estar entre 0 y 200');
@@ -476,7 +472,7 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
     if (fase && !/^F\d+[a-z]?$/i.test(fase)) throw new HttpError(400, 'Fase no válida');
     if (!notas.trim() && !horas) throw new HttpError(400, 'Escribe alguna nota o las horas');
     estadoCache.delete(home);
-    const e = estado(home);
+    const e = await estado(home);
     estadoCache.delete(home);
     const md = parteMarkdown({ fecha: today(), notas, horas, fase }, e.status, e.auditoria, e.comparativa);
     return writeNew(path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'partes'), `${today()}-parte`, '.md', md);
@@ -496,19 +492,44 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
           return res.end(body);
         }
         if (u.pathname === '/api/projects') return json(res, 200, Object.keys(registry()));
-        if (u.pathname === '/api/status') return json(res, 200, status(u.searchParams.get('project')));
+        if (u.pathname === '/api/health') return json(res, 200, { application: 'software-factory-local', version: appVersion, node: process.version });
+        if (u.pathname === '/api/diagnostics') {
+          try { return json(res, 200, await diagnostics()); }
+          catch { throw new HttpError(503, 'No se pudo completar el diagnóstico de herramientas. Comprueba que PowerShell está disponible y vuelve a intentarlo.'); }
+        }
+        if (u.pathname === '/api/status') return json(res, 200, await status(u.searchParams.get('project')));
         if (u.pathname === '/api/console/actions') return json(res, 200, { acciones: consola.actions(NAME_OK.test(u.searchParams.get('project') || '') ? u.searchParams.get('project') : ''), actual: consola.current() });
+        if (u.pathname === '/api/chat/lista' || u.pathname === '/api/chat') {
+          const h = homeOf(u.searchParams.get('project'));
+          try {
+            if (u.pathname.endsWith('/lista')) return json(res, 200, await documentIndex.call(h, 'conversations', u.searchParams.get('offset') ?? 0, u.searchParams.get('limit') ?? 30));
+            const r = await documentIndex.call(h, 'conversation', u.searchParams.get('id'), u.searchParams.get('before'), u.searchParams.get('limit') ?? 40);
+            return json(res, 200, { ...chatStore.prepararMensajes(h, r.id, r.records, new Set(r.applied)), before: r.before });
+          }
+          catch (e) { if (e instanceof chatStore.ChatError) throw new HttpError(e.status, e.message); throw e; }
+        }
+        if (['/api/md/backlinks', '/api/md/buscar', '/api/md/resolver', '/api/md/indice'].includes(u.pathname)) {
+          const h = homeOf(u.searchParams.get('project'));
+          const offset = u.searchParams.get('offset') ?? 0, limit = u.searchParams.get('limit') ?? 200;
+          try {
+            const result = u.pathname.endsWith('/backlinks') ? await documentIndex.call(h, 'backlinks', u.searchParams.get('ruta'), offset, limit)
+              : u.pathname.endsWith('/resolver') ? await documentIndex.call(h, 'resolveWiki', u.searchParams.get('nombre'))
+              : u.pathname.endsWith('/indice') ? await documentIndex.call(h, 'sync')
+              : await documentIndex.call(h, 'search', u.searchParams.get('q'), offset, limit);
+            return json(res, 200, result);
+          }
+          catch (e) { if (e instanceof mdStore.MdError) throw new HttpError(e.status, e.message); throw e; }
+        }
         if (u.pathname === '/api/md' || u.pathname === '/api/md/lista') {
           const h = homeOf(u.searchParams.get('project'));
-          try { return json(res, 200, u.pathname === '/api/md' ? mdStore.leer(h, u.searchParams.get('ruta')) : { ficheros: mdStore.listar(h) }); }
+          try { return json(res, 200, u.pathname === '/api/md' ? mdStore.leer(h, u.searchParams.get('ruta')) : await documentIndex.call(h, 'list', u.searchParams.get('offset') ?? 0, u.searchParams.get('limit') ?? 200)); }
           catch (e) { if (e instanceof mdStore.MdError) throw new HttpError(e.status, e.message); throw e; }
         }
         if (u.pathname === '/api/console/job') return json(res, 200, consola.poll(u.searchParams.get('id'), u.searchParams.get('desde')));
         if (u.pathname === '/api/objetos') {
-          const nombre = u.searchParams.get('project'), h = homeOf(nombre), e = estado(h), cfg = readAll(path.join(h, 'factory.psd1'));
+          const nombre = u.searchParams.get('project'), h = homeOf(nombre), e = await estado(h), cfg = readAll(path.join(h, 'factory.psd1'));
           const yo = (cfg.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '';
-          let st = null; try { st = JSON.parse(readAll(path.join(h, '.factory', 'state.json'))); } catch { /* sin tarea en curso */ }
-          const o = objetos(h, e.traza, e.consumo, st);
+          const o = { ...e.objetos };
           o.compartida = /SharedVault\s*=\s*\$true/.test(cfg) && !!yo;
           if (o.compartida) o.tareas = o.tareas.filter(t => !t.proyecto || t.proyecto === yo);   // bóveda compartida: solo las de este proyecto (y las que aún no dicen de quién son, avisadas)
           return json(res, 200, realRutas(o, h));
@@ -516,8 +537,9 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
         if (u.pathname === '/api/ficha') {
           const h = homeOf(u.searchParams.get('project')), kind = u.searchParams.get('kind'), id = u.searchParams.get('id') || '';
           if (!['task', 'spec'].includes(kind) || !(kind === 'task' ? /^T-\d+$/ : /^SPEC-\d+$/).test(id)) throw new HttpError(400, 'Registro no válido');
-          const e = estado(h);
-          const f = ficha(h, kind, id, objetos(h, e.traza, e.consumo, (() => { try { return JSON.parse(readAll(path.join(h, '.factory', 'state.json'))); } catch { return null; } })()), e.traza);
+          const e = await estado(h);
+          const runs = kind === 'task' ? await documentIndex.call(h, 'taskRuns', id) : null;
+          const f = ficha(h, kind, id, e.objetos, e.traza, runs);
           if (!f) throw new HttpError(404, 'No existe ese registro');
           return json(res, 200, realRutas(f, h));
         }
@@ -528,9 +550,9 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
           const lista = (cfg.match(/^\s*ProviderFallback\s*=\s*@\(([^)]*)\)/m) || [])[1] || '';
           return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES });
         }
-        if (u.pathname === '/api/live') return json(res, 200, liveSummary(homeOf(u.searchParams.get('project'))));
-        if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(designStatus(h), h)); }
-        if (u.pathname === '/api/estado') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(estado(h), h)); }
+        if (u.pathname === '/api/live') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, liveSummary(h, await documentIndex.call(h, 'live'))); }
+        if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(await designStatus(h), h)); }
+        if (u.pathname === '/api/estado') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(await estado(h), h)); }
         if (u.pathname === '/api/doc') {
           const d = DOCS[u.searchParams.get('doc')];
           if (!d) throw new HttpError(404, 'Documento desconocido');
@@ -554,35 +576,54 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
         }
         throw new HttpError(404, 'No encontrado');
       }
-      if (req.method === 'POST' && ['/api/proveedores/guardar', '/api/proveedores/borrar', '/api/proveedores/asignar'].includes(u.pathname)) {
-        checkWrite(req);
+      if (req.method === 'POST' && ['/api/proveedores/guardar', '/api/proveedores/borrar', '/api/proveedores/asignar', '/api/proveedores/proteger'].includes(u.pathname)) {
+        checkWrite(req, res);
         const body = await readBody(req, 16 * 1024);
+        if (u.pathname.endsWith('/proteger')) return json(res, 200, provStore.protegerExistentes(provFile));
         if (u.pathname.endsWith('/guardar')) return json(res, 200, { nombre: provStore.alta(provFile, body) });
         if (u.pathname.endsWith('/borrar')) { provStore.baja(provFile, String(body.nombre || '')); return json(res, 200, { ok: true }); }
         provStore.asignar(path.join(homeOf(body.project), 'factory.psd1'), body, [...provStore.ADAPTADORES, ...Object.keys(provStore.leer(provFile))]);
         return json(res, 200, { ok: true });
       }
       if (req.method === 'POST' && (u.pathname === '/api/projects/check' || u.pathname === '/api/projects/new')) {
-        checkWrite(req);
+        checkWrite(req, res);
         const body = await readBody(req, 16 * 1024);
         if (u.pathname.endsWith('/check')) return json(res, 200, checkNew(body, projCtx()));
         return json(res, 201, await createProject(body, projCtx()));
       }
+      if (req.method === 'POST' && u.pathname === '/api/chat/aplicar') {
+        checkWrite(req, res);
+        const body = await readBody(req, 4096);
+        try {
+          const home = homeOf(body.project);
+          const proposal = await documentIndex.call(home, 'proposal', body.id, body.msg);
+          return json(res, 200, chatStore.aplicar(home, body, proposal));
+        }
+        catch (e) { if (e instanceof chatStore.ChatError) throw new HttpError(e.status, e.message); throw e; }
+      }
+      if (req.method === 'POST' && ['/api/md/nuevo', '/api/md/duplicar', '/api/md/renombrar'].includes(u.pathname)) {
+        checkWrite(req, res);
+        const body = await readBody(req, mdStore.MAX_MD * 2 + 4096);
+        const home = homeOf(body.project), op = u.pathname.split('/').pop();
+        try { return json(res, op === 'nuevo' ? 201 : 200, mdStore[op](home, body)); }
+        catch (e) { if (e instanceof mdStore.MdError) throw new HttpError(e.status, e.message); throw e; }
+      }
       if (req.method === 'POST' && (u.pathname === '/api/md/guardar' || u.pathname === '/api/md/crear')) {
-        checkWrite(req);
+        checkWrite(req, res);
         const body = await readBody(req, mdStore.MAX_MD * 2 + 4096);
         const home = homeOf(body.project);
         try { return json(res, u.pathname.endsWith('/crear') ? 201 : 200, u.pathname.endsWith('/crear') ? mdStore.crear(home, body) : mdStore.guardar(home, body)); }
         catch (e) { if (e instanceof mdStore.MdError) throw new HttpError(e.status, e.message); throw e; }
       }
-      if (req.method === 'POST' && (u.pathname === '/api/console/start' || u.pathname === '/api/console/stop')) {
-        checkWrite(req);
+      if (req.method === 'POST' && ['/api/console/start', '/api/console/stop', '/api/console/preview'].includes(u.pathname)) {
+        checkWrite(req, res);
         const body = await readBody(req, 8 * 1024);
         if (u.pathname.endsWith('/stop')) return json(res, 200, consola.stop());
+        if (u.pathname.endsWith('/preview')) return json(res, 200, await consola.preview(body));
         return json(res, 202, { id: consola.start(body) });
       }
       if (req.method === 'POST' && (u.pathname === '/api/tareas/descartar' || u.pathname === '/api/tareas/restaurar' || u.pathname === '/api/tareas/devolver' || u.pathname === '/api/tareas/pausar' || u.pathname === '/api/tareas/reanudar' || u.pathname === '/api/tareas/cerrar')) {
-        checkWrite(req);
+        checkWrite(req, res);
         const body = await readBody(req, 32 * 1024);
         const home = homeOf(body.project);
         const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).filter(i => /^T-\d+$/.test(String(i))))].slice(0, 300);
@@ -590,13 +631,13 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
         return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : u.pathname.endsWith('/devolver') ? devolver(home, ids) : u.pathname.endsWith('/cerrar') ? cerrar(home, ids, body.motivo) : u.pathname.endsWith('/pausar') ? enEspera(home, ids, true, body.motivo) : u.pathname.endsWith('/reanudar') ? enEspera(home, ids, false) : restaurar(home, ids));
       }
       if (req.method === 'POST' && u.pathname === '/api/estado/parte') {
-        checkWrite(req);
+        checkWrite(req, res);
         const body = await readBody(req, 64 * 1024);
         const home = homeOf(body.project);
-        return json(res, 201, { creado: rel(home, createParte(home, body)) });
+        return json(res, 201, { creado: rel(home, await createParte(home, body)) });
       }
       if (req.method === 'POST' && u.pathname.startsWith('/api/design/')) {
-        checkWrite(req);
+        checkWrite(req, res);
         const body = await readBody(req, Math.ceil(MAX_UPLOAD * 1.4) + 4096);
         const home = homeOf(body.project);
         const action = u.pathname.slice('/api/design/'.length);
@@ -620,8 +661,15 @@ const provFile = opts.providersFile ?? process.env.FACTORY_PROVIDERS ?? path.joi
       json(res, e.status || 500, { error: e.status ? e.message : 'Error interno', ...(e.checks ? { comprobacion: e.checks } : {}) });
     }
   });
+  let indexClosing;
+  const closeIndex = () => indexClosing ||= documentIndex.close();
+  server.on('close', () => { void closeIndex(); });
   const listen = (port = PORT) => new Promise(resolve => server.listen(port, '127.0.0.1', () => { listenPort = server.address().port; resolve(listenPort); }));
-  return { server, token, listen, designStatus, estado, status };
+  const close = async () => {
+    await new Promise((resolve, reject) => server.close(e => e ? reject(e) : resolve()));
+    await closeIndex();
+  };
+  return { server, token, listen, designStatus, estado, status, close };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

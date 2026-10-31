@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 
 const readAll = p => { try { return fs.readFileSync(p, 'utf8').replace(/^﻿/, ''); } catch { return ''; } };
 const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
+const fileRead = readAll, fileList = ls;
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const git = (cwd, ...a) => { try { return execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 const num = s => { const n = parseFloat(String(s).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
@@ -116,12 +117,13 @@ export function ordenPrioridad(items) {
   return out.map((i, k) => ({ ...i, prioridad: k + 1, dependeDe: deps(i) }));
 }
 
-export function parseTec(vault) {
+export function parseTec(vault, source = null) {
+  const { readAll: read = readAll, ls: list = ls } = source || {};
   const dir = path.join(vault, '03_Arquitectura_y_Codigo');
   const out = [];
-  for (const f of ls(dir).filter(x => /^TEC-.*\.md$/.test(x))) {
+  for (const f of list(dir).filter(x => /^TEC-.*\.md$/.test(x))) {
     let fase = '';
-    for (const line of readAll(path.join(dir, f)).split(/\r?\n/)) {
+    for (const line of read(path.join(dir, f)).split(/\r?\n/)) {
       const h = line.match(/^###\s+(F\d+\w?)\s*·\s*(.+?)\s*(\(|$)/);
       if (h) { fase = `${h[1]} · ${h[2]}`; continue; }
       if (!/^\|\s*T-\d+\s*\|/.test(line)) continue;
@@ -134,14 +136,23 @@ export function parseTec(vault) {
 }
 
 // ---------- auditoría técnica real ----------
-export function technicalAudit(home) {
+export function technicalAudit(home, source = null) {
   const vault = path.join(home, 'vault');
   const target = path.join(home, 'target');
   const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
   const idOf = f => (f.match(/^(T-\d+)/) || [])[1];
   const cola = { pending: [], done: [], blocked: [] };
   let ultimaCierre = null;
-  for (const k of Object.keys(cola)) {
+  if (source) {
+    for (const task of source.taskRecords()) {
+      if (!Object.hasOwn(cola, task.k)) continue;
+      cola[task.k].push(task.id);
+      if (task.k === 'done') {
+        const t = source.taskMtime(task.k, task.archivo);
+        if (t && (!ultimaCierre || t > ultimaCierre)) ultimaCierre = t;
+      }
+    }
+  } else for (const k of Object.keys(cola)) {
     for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
       const id = idOf(f); if (!id) continue;
       cola[k].push(id);
@@ -149,7 +160,7 @@ export function technicalAudit(home) {
     }
   }
   const done = new Set(cola.done);
-  const tec = parseTec(vault);
+  const tec = parseTec(vault, source).filter(t => !source?.excludedTaskIds.has(t.id));
 
   // commits que citan T-xxx
   const ids = {}; let ultimo = null, totalCommits = 0;
@@ -248,7 +259,34 @@ export function parteMarkdown({ fecha, notas, horas, fase }, status, audit, cmp)
 function rfTitle(rest) {
   return clean(rest.replace(/^[\s:·|\-–—.)*#]+/, '')).split(/\s\|\s|\s{2,}/)[0].slice(0, 90);
 }
-export function traceability(home, status = null) {
+export function specMetadata(filename, text) {
+  const faseRaw = (text.match(/^\*\*Fase\*\*:\s*(.+)$/m) || [])[1] || '';
+  const estado = (text.match(/^\*\*Estado\*\*:\s*(\w+)/m) || [])[1] || 'Borrador';
+  return {
+    id: filename.match(/^(SPEC-\d+)/)[1], titulo: ((text.match(/^#\s+SPEC-\d+\s*·\s*(.+)$/m) || [])[1] || filename).trim(), estado,
+    aprobada: /^(Aprobada|Implementada)$/.test(estado), factory: /\[\[T-\d+/.test((text.match(/^\*\*Origen\*\*:\s*(.+)$/m) || [])[1] || ''),
+    rf: [...new Set(((text.match(/^\*\*Requisito\*\*:\s*(.+)$/m) || [])[1] || '').match(/RF-\d+/g) || [])],
+    fase: normPhase(faseRaw), faseRaw: faseRaw.trim(), frs: [...new Set([...text.matchAll(/^- \*\*(FR-\d+)\*\*/gm)].map(m => m[1]))],
+  };
+}
+export function taskMetadata(filename, text, state) {
+  const id = (filename.match(/^(T-\d+)/) || [])[1];
+  if (!id) return null;
+  const field = name => ((text.match(new RegExp(String.raw`^${name}:\s*"?(.*?)"?\s*$`, 'm')) || [])[1] || '').trim();
+  return {
+    id, k: state, archivo: filename, titulo: field('titulo') || id,
+    motivo: field('motivo'), fecha: field('descartada'), origen: field('origen'), stub: /^stub:\s*true/m.test(text),
+    espera: /^en_espera:\s*(true|si|sí)\b/mi.test(text), motivoEspera: field('en_espera_motivo'),
+    riesgo: /^riesgo:\s*alto/m.test(text) ? 'alto' : 'bajo',
+    proyecto: (text.match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '',
+    faseN: (() => { const m = text.match(/^origen:.*?\bF(\d+)/m); return m ? Number(m[1]) : null; })(),
+    depende: [...new Set(((text.match(/Depende de:\s*([^\r\n]*)/i) || [])[1] || '').match(/T-\d+/g) || [])].filter(d => d !== id),
+    urgente: /^prioridad:\s*"?urgente\b/mi.test(text) || /^tipo:\s*"?hotfix\b/mi.test(text),
+    spec: (text.match(/^spec:\s*(SPEC-\d+)/m) || [])[1] || null,
+  };
+}
+export function traceability(home, status = null, source = null) {
+  const { readAll = fileRead, ls = fileList } = source || {};
   const vault = path.join(home, 'vault');
   const reqDir = path.join(vault, '02_Requisitos_y_Consultoria');
   const specDir = path.join(reqDir, 'specs');
@@ -264,27 +302,19 @@ export function traceability(home, status = null) {
   for (const l of reqLines) for (const m of l.matchAll(/\bRF-\d+\b/g)) if (!rfs.has(m[0])) rfs.set(m[0], { id: m[0], titulo: '' });
 
   // 2) specs
-  const specs = ls(specDir).filter(f => /^SPEC-\d+.*\.md$/.test(f)).sort().map(f => {
-    const txt = readAll(path.join(specDir, f));
-    const faseRaw = (txt.match(/^\*\*Fase\*\*:\s*(.+)$/m) || [])[1] || '';
-    const estado = (txt.match(/^\*\*Estado\*\*:\s*(\w+)/m) || [])[1] || 'Borrador';
-    return {
-      id: f.match(/^(SPEC-\d+)/)[1], titulo: ((txt.match(/^#\s+SPEC-\d+\s*·\s*(.+)$/m) || [])[1] || f).trim(), estado,
-      aprobada: /^(Aprobada|Implementada)$/.test(estado), factory: /\[\[T-\d+/.test((txt.match(/^\*\*Origen\*\*:\s*(.+)$/m) || [])[1] || ''),
-      rf: [...new Set(((txt.match(/^\*\*Requisito\*\*:\s*(.+)$/m) || [])[1] || '').match(/RF-\d+/g) || [])],
-      fase: normPhase(faseRaw), faseRaw: faseRaw.trim(), frs: [...new Set([...txt.matchAll(/^- \*\*(FR-\d+)\*\*/gm)].map(m => m[1]))],
-    };
-  });
+  const specs = source?.specRecords ? source.specRecords() : ls(specDir).filter(f => /^SPEC-\d+.*\.md$/.test(f)).sort().map(f => specMetadata(f, readAll(path.join(specDir, f))));
   const specById = new Map(specs.map(s => [s.id, s]));
 
   // 3) tareas: las del TEC y las que solo existen en la cola (con `spec:` en su cabecera)
   const cola = new Map();
-  for (const k of ['pending', 'done', 'blocked', 'discarded']) for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
+  if (source?.taskRecords) {
+    for (const record of source.taskRecords()) if (['pending', 'done', 'blocked', 'discarded'].includes(record.k)) cola.set(record.id, { estado: record.k, metadata: record });
+  } else for (const k of ['pending', 'done', 'blocked', 'discarded']) for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
     const id = (f.match(/^(T-\d+)/) || [])[1]; if (id) cola.set(id, { estado: k, archivo: path.join(tasksDir, k, f) });
   }
   // Las tareas descartadas (tasks/discarded/) salen de la trazabilidad: ni cuentan en sus specs y fases ni se señalan como huecos
   const descartadas = new Set([...cola].filter(([, c]) => c.estado === 'discarded').map(([id]) => id));
-  const tec = parseTec(vault).filter(t => !descartadas.has(t.id));
+  const tec = parseTec(vault, source).filter(t => !descartadas.has(t.id) && !source?.excludedTaskIds?.has(t.id));
   const tareas = tec.map(t => ({
     id: t.id, titulo: t.titulo, fase: normPhase(t.fase), faseNombre: t.fase, origen: 'TEC', entorno: t.entorno,
     refs: [...t.rf.matchAll(/(SPEC-\d+)(?:\/(FR-\d+))?/g)].map(m => ({ spec: m[1], fr: m[2] || null })), rf: t.rf.match(/RF-\d+/g) || [],
@@ -293,9 +323,8 @@ export function traceability(home, status = null) {
   const enTec = new Set(tec.map(t => t.id));
   for (const [id, c] of cola) {
     if (enTec.has(id) || descartadas.has(id)) continue;
-    const txt = readAll(c.archivo);
-    const sp = (txt.match(/^spec:\s*(SPEC-\d+)/m) || [])[1];
-    tareas.push({ id, titulo: ((txt.match(/^titulo:\s*"?(.+?)"?\s*$/m) || [])[1] || id), fase: null, faseNombre: '', origen: 'cola', refs: sp ? [{ spec: sp, fr: null }] : [], rf: [], cola: c.estado });
+    const record = c.metadata || taskMetadata(path.basename(c.archivo), readAll(c.archivo), c.estado);
+    tareas.push({ id, titulo: record.titulo, fase: null, faseNombre: '', origen: 'cola', refs: record.spec ? [{ spec: record.spec, fr: null }] : [], rf: [], cola: c.estado });
   }
   for (const t of tareas) if (!t.fase && t.origen === 'cola' && t.refs[0]) t.fase = specById.get(t.refs[0].spec)?.fase || null;
   for (const t of tareas) t.hecha = t.cola === 'done';
@@ -365,15 +394,18 @@ export function traceability(home, status = null) {
 }
 
 // ---------- consumo (fase G): lee .factory/usage.jsonl, una línea por llamada a claude ----------
+export const costUSDConocido = r => r.measured !== false && typeof r.costUSD === 'number' && Number.isFinite(r.costUSD) && r.costUSD >= 0 && (r.usdKnown === true || r.usdKnown == null && (r.provider || 'claude') === 'claude');
 const sumar = (acc, r) => {
   acc.llamadas++; acc.input += r.input || 0; acc.output += r.output || 0; acc.cacheRead += r.cacheRead || 0; acc.cacheWrite += r.cacheWrite || 0;
-  acc.costUSD += r.costUSD || 0; acc.wallMs += r.wallMs || 0; acc.turnos += r.turns || 0;
+  if (costUSDConocido(r)) acc.costUSD += r.costUSD;
+  else acc.sinCosteUSD++;
+  acc.wallMs += r.wallMs || 0; acc.turnos += r.turns || 0;
   if (r.retry) acc.reintentos++;
   if (r.measured === false) acc.sinMedir++;
   if (r.timedOut) acc.timeouts++;
   return acc;
 };
-const vacio = () => ({ llamadas: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, costUSD: 0, wallMs: 0, turnos: 0, reintentos: 0, sinMedir: 0, timeouts: 0 });
+const vacio = () => ({ llamadas: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, costUSD: 0, wallMs: 0, turnos: 0, reintentos: 0, sinMedir: 0, sinCosteUSD: 0, timeouts: 0 });
 const redondea = o => ({ ...o, costUSD: Math.round(o.costUSD * 10000) / 10000 });
 
 export function usageSummary(home) {
@@ -426,12 +458,12 @@ export function humanizeLive(ev) {
   }
 }
 
-export function liveSummary(home) {
+export function liveSummary(home, indexedEvents = null) {
   let state = null;
   try { state = JSON.parse(fs.readFileSync(path.join(home, '.factory', 'state.json'), 'utf8').replace(/^﻿/, '')); } catch { /* sin tarea en curso */ }
   let txt = '';
-  try { txt = fs.readFileSync(path.join(home, '.factory', 'live.jsonl'), 'utf8').replace(/^﻿/, ''); } catch { /* aún no hay actividad */ }
-  const ev = [];
+  if (!indexedEvents) try { txt = fs.readFileSync(path.join(home, '.factory', 'live.jsonl'), 'utf8').replace(/^﻿/, ''); } catch { /* aún no hay actividad */ }
+  const ev = indexedEvents || [];
   for (const l of txt.split(/\r?\n/).slice(-600)) { if (!l.trim()) continue; try { ev.push(JSON.parse(l)); } catch { /* línea a medias */ } }
   const lastStart = ev.map(e => e.kind).lastIndexOf('start');
   const current = lastStart >= 0 ? ev.slice(lastStart) : ev;                  // la llamada al agente en curso (o la última)
@@ -442,7 +474,7 @@ export function liveSummary(home) {
   const fin = current.some(e => e.kind === 'end');
   return {
     estado: state ? (state.status || 'en curso') : null,
-    tarea: state?.id || last?.task || '', etapa: state?.nextStage || '', vuelta: state?.round ?? null, motivo: state?.pauseReason || '',
+    tarea: state?.id || last?.task || '', etapa: state?.nextStage || '', vuelta: state?.round ?? null, motivo: [state?.pauseReason, state?.pauseDetail].filter(Boolean).join(': '),
     agente: last?.agent || '', modelo: current.find(e => e.kind === 'start')?.model || '', proveedor: current.find(e => e.kind === 'start')?.provider || '',
     inicio: current[0]?.ts || null, ultimaTs: last?.ts || null, terminada: fin,
     ultima: last ? humanizeLive(last) || humanizeLive({ kind: 'detail', text: current.filter(e => e.kind === 'detail').pop()?.text }) : '',
@@ -460,23 +492,25 @@ export const PATH_TAREA = ['En cola', 'Spec', 'Build', 'Review', 'Tests', 'Cierr
 export const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
 const ETAPA_MOTOR = { spec: 'Spec', build: 'Build', review: 'Review', gate: 'Tests', finish: 'Cierre', block: 'Bloqueada' };
 
-export function objetos(home, traza, consumo, state) {
+export function objetos(home, traza, consumo, state, source = null) {
+  const { readAll = fileRead, ls = fileList } = source || {};
   const tasksDir = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks');
   const cola = new Map(), descartadas = [];
-  for (const k of ['pending', 'done', 'blocked', 'discarded']) for (const f of ls(path.join(tasksDir, k)).filter(x => x.endsWith('.md') && !x.startsWith('_'))) {
-    const id = (f.match(/^(T-\d+)/) || [])[1]; if (!id) continue;
-    const txt = readAll(path.join(tasksDir, k, f));
-    if (k === 'discarded') {
-      const campo = n => ((txt.match(new RegExp(String.raw`^${n}:\s*"?(.*?)"?\s*$`, 'm')) || [])[1] || '').trim();
-      descartadas.push({ id, titulo: campo('titulo') || id, motivo: campo('motivo'), fecha: campo('descartada'), origen: campo('origen'), stub: /^stub:\s*true/m.test(txt) });
-      continue;
-    }
-    cola.set(id, { k, espera: /^en_espera:\s*(true|si|sí)\b/mi.test(txt), motivoEspera: ((txt.match(/^en_espera_motivo:\s*"?(.*?)"?\s*$/m) || [])[1] || '').trim(), riesgo: /^riesgo:\s*alto/m.test(txt) ? 'alto' : 'bajo', proyecto: (txt.match(/^proyecto:\s*"?([A-Za-z0-9_-]+)/m) || [])[1] || '', archivo: f });
+  const records = source?.taskRecords ? source.taskRecords() : ['pending', 'done', 'blocked', 'discarded', 'waiting'].flatMap(k =>
+    ls(path.join(tasksDir, k)).filter(f => f.endsWith('.md') && !f.startsWith('_')).map(f => taskMetadata(f, readAll(path.join(tasksDir, k, f)), k)).filter(Boolean));
+  for (const record of records) {
+    if (record.k === 'discarded') descartadas.push(record);
+    else if (record.k !== 'waiting') cola.set(record.id, record);
   }
+  // Fases con tareas aún abiertas (pending, blocked, waiting) y tareas ya cerradas (done, discarded): es la misma regla que aplica `next` del motor
+  const fasesAbiertas = [];
+  const cerradas = new Set();
+  for (const [id, c] of cola) { if (c.k === 'done') cerradas.add(id); else if (c.faseN != null) fasesAbiertas.push({ id, n: c.faseN }); }
+  for (const d of descartadas) cerradas.add(d.id);
   const esperando = new Map();
-  for (const f of ls(path.join(tasksDir, 'waiting')).filter(x => x.endsWith('.md'))) {
-    const id = (f.match(/^(T-\d+)/) || [])[1];
-    if (id) esperando.set(id, ((readAll(path.join(tasksDir, 'waiting', f)).match(/^en_espera_motivo:\s*"?(.*?)"?\s*$/m) || [])[1] || '').trim());
+  for (const record of records.filter(r => r.k === 'waiting')) {
+    esperando.set(record.id, record.motivoEspera);
+    if (record.faseN != null) fasesAbiertas.push({ id: record.id, n: record.faseN });
   }
   const coste = new Map((consumo?.porTarea || []).map(t => [t.task, t]));
   const nombreFase = new Map((traza?.fases || []).map(f => [f.codigo, f.nombre]));
@@ -492,13 +526,20 @@ export function objetos(home, traza, consumo, state) {
     else if (esperando.has(t.id)) etapa = 'En espera';                  // del TEC y aún sin enviar, pero marcada para no ofrecerla de momento
     const specAprobada = spec ? !!specById.get(spec)?.aprobada : null;
     const u = coste.get(t.id);
+    let esperaFase = '', esperaDepende = '';
+    if (etapa === 'En cola' && c && !c.urgente) {
+      const prev = c.faseN != null ? Math.min(...fasesAbiertas.filter(x => x.id !== t.id && x.n < c.faseN).map(x => x.n)) : Infinity;
+      if (Number.isFinite(prev)) esperaFase = `Espera a que termine la fase F${prev}`;
+      const pend = c.depende.filter(d => !cerradas.has(d));
+      if (pend.length) esperaDepende = `Depende de ${pend.join(', ')}`;
+    }
     return {
       id: t.id, titulo: t.titulo, fase: t.fase, faseNombre: nombreFase.get(t.fase) || t.faseNombre || '', origen: t.origen,
       spec, specs: [...new Set(t.refs.map(r => r.spec))], rf: t.rf, cola: t.cola, etapa, hecha: !!t.hecha,
       pausada: activa && ['pausada', 'interrumpida'].includes(state.status), vuelta: activa ? state.round ?? null : null,
-      espera: etapa === 'En cola' && spec && specAprobada === false ? `Espera a que se apruebe ${spec}` : '',
+      espera: etapa === 'En cola' && spec && specAprobada === false ? `Espera a que se apruebe ${spec}` : '', esperaFase, esperaDepende, urgente: !!c?.urgente,
       entorno: t.entorno || '', manual: esManual(t.entorno), enEspera: etapa === 'En espera', motivoEspera: c?.motivoEspera || esperando.get(t.id) || '', sinEnviar: t.cola === 'sin enviar',
-      riesgo: c?.riesgo || null, proyecto: c?.proyecto || '', costeUSD: u ? u.costUSD : 0, llamadas: u ? u.llamadas : 0, reintentos: u ? u.reintentos : 0,
+      riesgo: c?.riesgo || null, proyecto: c?.proyecto || '', costeUSD: u ? u.costUSD : 0, sinCosteUSD: u?.sinCosteUSD || 0, llamadas: u ? u.llamadas : 0, reintentos: u ? u.reintentos : 0,
     };
   });
 
@@ -516,6 +557,7 @@ export function objetos(home, traza, consumo, state) {
       rf: s.rf, frs: s.frs.length, frSinTarea: s.frSinTarea.length,
       tareas: { total: ts.length, hechas: ts.filter(t => t.hecha).length, ids: ts.map(t => t.id) },
       costeUSD: Math.round(ts.reduce((a, t) => a + t.costeUSD, 0) * 10000) / 10000,
+      sinCosteUSD: ts.reduce((a, t) => a + t.sinCosteUSD, 0),
     };
   });
   for (const d of descartadas) {
@@ -530,16 +572,16 @@ export function objetos(home, traza, consumo, state) {
 const gitLines = (cwd, args) => { try { return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).filter(Boolean); } catch { return []; } };
 const citaId = (texto, id) => new RegExp(`(^|[^0-9A-Za-z-])${id}(?![0-9])`).test(texto);
 
-export function ficha(home, kind, id, o, traza) {
+export function ficha(home, kind, id, o, traza, indexedRuns = null) {
   const vault = path.join(home, 'vault');
   const arq = path.join(vault, '03_Arquitectura_y_Codigo');
   if (kind === 'task') {
     const t = o.tareas.find(x => x.id === id);
     if (!t) return null;
     const runs = [];
-    for (const l of readAll(path.join(home, '.factory', 'usage.jsonl')).split(/\r?\n/)) {
-      if (!l.trim()) continue;
-      try { const r = JSON.parse(l); if (r.task === id) runs.push({ ts: r.ts, agente: r.agent, modelo: r.model, proveedor: r.provider || 'claude', reintento: !!r.retry, seg: Math.round((r.wallMs || 0) / 1000), costeUSD: r.costUSD || 0, entrada: (r.input || 0) + (r.cacheRead || 0) + (r.cacheWrite || 0), salida: r.output || 0, error: !!(r.isError || r.timedOut), medido: r.measured !== false }); } catch { /* línea cortada */ }
+    for (const l of indexedRuns?.rows ?? readAll(path.join(home, '.factory', 'usage.jsonl')).split(/\r?\n/)) {
+      if (typeof l === 'string' && !l.trim()) continue;
+      try { const r = typeof l === 'string' ? JSON.parse(l) : l; if (r.task === id) runs.push({ ts: r.ts, agente: r.agent, modelo: r.model, proveedor: r.provider || 'claude', reintento: !!r.retry, seg: Math.round((r.wallMs || 0) / 1000), costeUSD: costUSDConocido(r) ? r.costUSD : null, entrada: (r.input || 0) + (r.cacheRead || 0) + (r.cacheWrite || 0), salida: r.output || 0, error: !!(r.isError || r.timedOut), medido: costUSDConocido(r) }); } catch { /* línea cortada */ }
     }
     const commits = gitLines(path.join(home, 'target'), ['log', '--all', '--date=short', '--format=%h\t%ad\t%s', `--grep=${id}`, '-n', '200'])
       .map(l => { const [hash, fecha, ...s] = l.split('\t'); return { hash, fecha, asunto: s.join('\t') }; }).filter(c => citaId(c.asunto, id)).slice(0, 12);
@@ -549,7 +591,7 @@ export function ficha(home, kind, id, o, traza) {
     const nota = ls(path.join(vault, 'revisar')).find(f => f.includes(`-${id}-bloqueada`));
     const archivo = ['pending', 'done', 'blocked', 'discarded'].flatMap(k => ls(path.join(arq, 'tasks', k)).filter(f => f.startsWith(id + '-') || f === `${id}.md`).map(f => path.join(arq, 'tasks', k, f)))[0] || '';
     const spec = t.spec ? o.specs.find(s => s.id === t.spec) : null;
-    return { kind, ...t, specTitulo: spec?.titulo || '', specEtapa: spec?.etapa || '', runs, commits, bitacora, bloqueo: nota ? readAll(path.join(vault, 'revisar', nota)).trim().slice(0, 700) : '', ruta: archivo };
+    return { kind, ...t, specTitulo: spec?.titulo || '', specEtapa: spec?.etapa || '', runs, runsTotal: indexedRuns?.total ?? runs.length, commits, bitacora, bloqueo: nota ? readAll(path.join(vault, 'revisar', nota)).trim().slice(0, 700) : '', ruta: archivo };
   }
   const s = o.specs.find(x => x.id === id);
   if (!s) return null;

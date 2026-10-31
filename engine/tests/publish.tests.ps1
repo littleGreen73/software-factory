@@ -6,7 +6,7 @@ $ErrorActionPreference = 'Stop'
 $pub = Join-Path (Split-Path $PSScriptRoot) 'scripts\publish.ps1'
 
 function New-FakeGh($d) {
-    $fake = Join-Path $d 'fake-gh.ps1'; $log = Join-Path $d 'gh-log.txt'
+    $fake = Join-Path $d ("fake-gh-" + [guid]::NewGuid().ToString('N') + '.ps1'); $log = Join-Path $d 'gh-log.txt'
     Set-Content $fake @"
 `$all = `$args -join ' '
 Add-Content '$log' `$all
@@ -44,18 +44,24 @@ $c = Prep 'pub1'
 $o = Run-Pub $c
 Check 'dice que es una simulación' ($o -match 'SIMULACI')
 Check 'anuncia T-9 sobre main y con Closes #12' ($o -match 'Se publicaría T-9' -and $o -match 'sobre main' -and $o -match 'Closes #12')
-Check 'no empuja ninguna rama' (-not [bool](git -C $c.Bare branch --list 'factory/*'))
+Check 'no empuja ninguna rama' (-not [bool](git --git-dir=$($c.Bare) branch --list 'factory/*'))
 Check 'no abre ningún PR' (-not ((Get-Content (Join-Path $c.D 'gh-log.txt') -Raw -ErrorAction SilentlyContinue) -match 'pr create'))
 
 Write-Host 'Publicar: empuja la rama y abre un PR en borrador con Closes'
 $o = Run-Pub $c -Publicar
-Check 'la rama llegó al remoto' ([bool](git -C $c.Bare branch --list 'factory/T-9'))
+Check 'la rama llegó al remoto' ([bool](git --git-dir=$($c.Bare) branch --list 'factory/T-9'))
 Check 'abre el PR en borrador sobre main' ((Get-Content (Join-Path $c.D 'gh-log.txt') -Raw) -match 'pr create.*--draft.*--base main.*--head factory/T-9')
 Check 'el cuerpo lleva Closes #12 y el aviso de revisión humana' ((Get-Content (Join-Path $c.D 'gh-log.txt') -Raw) -match 'BODY:.*Closes #12' -and (Get-Content (Join-Path $c.D 'gh-log.txt') -Raw) -match 'revisi')
 Check 'la salida da la URL del PR' ($o -match 'PR T-9 → https://github.com/test/repo/pull/')
-Check 'main del remoto no se tocó' ((git -C $c.Bare rev-parse main) -eq (git -C $c.T rev-parse origin/main))
+Check 'main del remoto no se tocó' ((git --git-dir=$($c.Bare) rev-parse main) -eq (git -C $c.T rev-parse origin/main))
 
 Write-Host 'PR apilados: la segunda tarea se basa en la primera'
+$foreign = Prep 'pub-foreign'
+Add-Content (Join-Path $foreign.Done 'T-9-x.md') "`nissue: https://github.com/another/project/issues/42"
+$foreignOutput = Run-Pub $foreign -Publicar
+$foreignLog = Get-Content (Join-Path $foreign.D 'gh-log.txt') -Raw
+Check 'issue externa usa referencia cualificada' ($foreignLog -match 'Closes another/project#42' -and $foreignLog -notmatch 'Closes #42')
+Check 'referencia externa aparece en resultado' ($foreignOutput -match 'Closes another/project#42')
 $c = Prep 'pub2'
 & $c.G checkout -q -b factory/T-10 factory/T-9
 Set-Content (Join-Path $c.T 'otro.txt') 'x'; & $c.G add -A; & $c.G commit -q -m 'cambio 2'; & $c.G checkout -q main
@@ -75,7 +81,7 @@ Set-Content $fake "if (`$args[0] -eq 'pr' -and `$args[1] -eq 'list') { '[{`"numb
 $env:FACTORY_GH_BIN = $fake; $env:FACTORY_PUBLISH_ANY_REMOTE = '1'
 try { $o = (& $pub -Project $c.D -Publicar 6>&1 | Out-String) } finally { Remove-Item Env:\FACTORY_GH_BIN, Env:\FACTORY_PUBLISH_ANY_REMOTE -ErrorAction SilentlyContinue }
 Check 'omite la que ya tiene PR (#7)' ($o -match 'Omitida T-9: ya tiene el PR #7')
-Check 'y no empuja su rama' (-not [bool](git -C $c.Bare branch --list 'factory/T-9'))
+Check 'y no empuja su rama' (-not [bool](git --git-dir=$($c.Bare) branch --list 'factory/T-9'))
 $env:FACTORY_GH_BIN = (New-FakeGh $c.D)
 $err = $null; try { & $pub -Project $c.D -Publicar 6>&1 | Out-Null } catch { $err = $_.Exception.Message } finally { Remove-Item Env:\FACTORY_GH_BIN -ErrorAction SilentlyContinue }
 Check 'un remoto que no es GitHub se rechaza con el comando para arreglarlo' ($err -match 'no es GitHub' -and $err -match 'remote set-url')

@@ -72,7 +72,7 @@ before(async () => {
   app = createServer({ registryFile, token: 't' });
   port = await app.listen(0);
 });
-after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 const huecos = z => z.huecos.map(h => `${h.tipo}:${h.ref}`);
 

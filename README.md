@@ -4,6 +4,10 @@ Convierte tareas escritas en un fichero en código revisado y probado: **tarea �
 
 ## Empezar en 5 minutos
 
+Requisitos de la beta local: **Windows, PowerShell 5.1, Git y Node.js 24+**. Abre `Abrir dashboard.bat` para probar primero el tutorial aislado sin IA ni repositorio propio. En **Más → Configuración general** puedes desactivarlo, retomarlo y obtener un diagnóstico local revisable.
+
+El panel conserva Markdown/JSONL y crea índices SQLite reconstruibles por proyecto. Límites persistentes de llamadas/gasto y copias offline: consulta [GUIA_DE_USO.md](GUIA_DE_USO.md), secciones 10–12. Esta beta no es todavía un instalador comercial firmado ni una solución multiusuario.
+
 ```bash
 claude login                                                   # una vez
 powershell -File engine\scripts\new-project.ps1 -Name mi-proyecto
@@ -20,6 +24,7 @@ Y abre `Abrir dashboard.bat` para seguirla (http://127.0.0.1:5680): pestañas **
 |---|---|
 | [GUIA_DE_USO.md](GUIA_DE_USO.md) | El día a día: escribir tareas, seguir la factory, qué hacer según cómo termine |
 | [GUIA_CONFIGURACION.md](GUIA_CONFIGURACION.md) | Instalar, conectar la IA y conectar proyectos (nuevos o con repo) |
+| [GUIA_DISTRIBUCION.md](GUIA_DISTRIBUCION.md) | Issues y PR, CI de GitHub Actions, ZIP portable, instalacion y limites de recuperacion |
 | [PENDIENTES.md](PENDIENTES.md) | Hoja de ruta por fases y lo que falta |
 | `engine\prompts\CHANGELOG.md` | Versiones de los prompts de los agentes |
 
@@ -43,3 +48,9 @@ Las suites están en `engine\tests\` (`guard`, `contract`, `resilience`, `pr`, `
 ## Estado
 
 Fases A–E hechas (consistencia, recuperación de fallos, PR automático, prompts versionados y regresión, guías). Pendiente verificar con casos reales la pausa por cuota y el PR contra GitHub. Detalle en [PENDIENTES.md](PENDIENTES.md). n8n queda pospuesto (`npm install n8n` falla con npm 12); el workflow de ejemplo está en `engine\workflows\factory.json`.
+
+## Licencia
+
+El código propio y su documentación se distribuyen bajo [MIT](LICENSE). Permite uso, modificación y distribución, incluido uso comercial, conservando los avisos de licencia y copyright; se proporciona sin garantías.
+
+Esto no licencia los repositorios o documentos de tus clientes ni cambia las condiciones de Node, Git, los CLI o los servicios de IA. Cada usuario contrata su proveedor y debe cumplir sus términos. El paquete portable incluye `LICENSE`; no incluye los binarios externos ni cuota de IA.

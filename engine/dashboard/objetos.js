@@ -1,11 +1,11 @@
 // Vistas por OBJETO (Specs y Tareas): tablas con filtros, búsqueda y agrupación por fase. Cada fila lleva su estado en el proceso (vía de chevrones).
-import { E, chip } from './ui.js';
+import { E, chip, formatCostUSD } from './ui.js';
 
 export const OBJ = { filtro: { specs: 'todas', tareas: 'todas' }, agrupar: false, q: '', fase: '' };
 const EN_CURSO = ['Spec', 'Build', 'Review', 'Tests', 'Cierre'];
 const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad', Descartada: '', 'En espera': 'warn' };
 const chipEtapa = (t) => chip(t.pausada ? `${t.etapa} · pausada` : t.etapa, t.pausada ? 'warn' : CLS[t.etapa] || '');
-const coste = c => (c ? `$${c.toFixed(2)}` : '—');
+const coste = (c, unknown = 0) => formatCostUSD(c, unknown);
 const prog = (a, b) => `<div class="prog"><i><b style="width:${b ? Math.round(100 * a / b) : 0}%"></b></i><span class="small">${a}/${b}</span></div>`;
 const riesgo = r => (r === 'alto' ? chip('riesgo alto', 'warn') : r ? chip('bajo') : '<span class="muted small">—</span>');
 
@@ -38,10 +38,10 @@ function filtros(kind, items) {
 }
 
 function filaSpec(s) {
-  return `<tr data-obj="spec:${E(s.id)}" tabindex="0"><td><span class="id">${E(s.id)}</span></td><td class="t" title="${E(s.titulo)}">${E(s.titulo)}${s.autogenerada ? ` ${chip('de la factory')}` : ''}</td><td>${E(s.fase || '—')}</td><td>${E(s.rf.join(', ') || '—')}</td><td>${chip(s.etapa, CLS[s.etapa] || '')}</td><td>${s.tareas.total ? prog(s.tareas.hechas, s.tareas.total) : '<span class="muted small">sin tareas</span>'}</td><td>${coste(s.costeUSD)}</td></tr>`;
+  return `<tr data-obj="spec:${E(s.id)}" tabindex="0"><td><span class="id">${E(s.id)}</span></td><td class="t" title="${E(s.titulo)}">${E(s.titulo)}${s.autogenerada ? ` ${chip('de la factory')}` : ''}</td><td>${E(s.fase || '—')}</td><td>${E(s.rf.join(', ') || '—')}</td><td>${chip(s.etapa, CLS[s.etapa] || '')}</td><td>${s.tareas.total ? prog(s.tareas.hechas, s.tareas.total) : '<span class="muted small">sin tareas</span>'}</td><td>${coste(s.costeUSD, s.sinCosteUSD)}</td></tr>`;
 }
 function filaTarea(t, path) {
-  return `<tr data-obj="task:${E(t.id)}" tabindex="0"><td><span class="id">${E(t.id)}</span></td><td class="t" title="${E(t.titulo)}">${E(t.titulo)}</td><td>${t.spec ? `<button class="link" type="button" data-obj="spec:${E(t.spec)}">${E(t.spec)}</button>` : '<span class="muted small">—</span>'}</td><td>${E(t.fase || '—')}</td><td><div class="proc">${t.descartada ? '' : miniVia(t, path)} ${chipEtapa(t)}${t.vuelta ? ` <span class="muted small">vuelta ${t.vuelta}</span>` : ''}</div>${t.espera ? `<div class="sub">${E(t.espera)}</div>` : ''}${t.manual ? `<div class="sub">${E(t.entorno)} manual: la hace una persona; la factory no la ejecuta</div>` : ''}${t.enEspera ? `<div class="sub">${E(t.motivoEspera || 'en espera: la factory no la coge hasta que la reanudes')}</div>` : ''}${t.descartada ? `<div class="sub">${E(t.motivo || 'sin motivo')}${t.fechaDescarte ? ` · ${E(t.fechaDescarte)}` : ''}</div>` : ''}</td><td>${riesgo(t.riesgo)}</td><td>${coste(t.costeUSD)}</td></tr>`;
+  return `<tr data-obj="task:${E(t.id)}" tabindex="0"><td><span class="id">${E(t.id)}</span></td><td class="t" title="${E(t.titulo)}">${E(t.titulo)}</td><td>${t.spec ? `<button class="link" type="button" data-obj="spec:${E(t.spec)}">${E(t.spec)}</button>` : '<span class="muted small">—</span>'}</td><td>${E(t.fase || '—')}</td><td><div class="proc">${t.descartada ? '' : miniVia(t, path)} ${chipEtapa(t)}${t.vuelta ? ` <span class="muted small">vuelta ${t.vuelta}</span>` : ''}</div>${t.espera ? `<div class="sub">${E(t.espera)}</div>` : ''}${t.esperaFase ? `<div class="sub">${E(t.esperaFase)}</div>` : ''}${t.esperaDepende ? `<div class="sub">${E(t.esperaDepende)}</div>` : ''}${t.urgente ? '<div class="sub">tarea rápida (urgente / hotfix): se salta la puerta de fase</div>' : ''}${t.manual ? `<div class="sub">${E(t.entorno)} manual: la hace una persona; la factory no la ejecuta</div>` : ''}${t.enEspera ? `<div class="sub">${E(t.motivoEspera || 'en espera: la factory no la coge hasta que la reanudes')}</div>` : ''}${t.descartada ? `<div class="sub">${E(t.motivo || 'sin motivo')}${t.fechaDescarte ? ` · ${E(t.fechaDescarte)}` : ''}</div>` : ''}</td><td>${riesgo(t.riesgo)}</td><td>${coste(t.costeUSD, t.sinCosteUSD)}</td></tr>`;
 }
 
 function tabla(kind, o) {

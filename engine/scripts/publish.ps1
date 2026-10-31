@@ -5,6 +5,7 @@
 param([Parameter(Mandatory)][string]$Project, [switch]$Publicar)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'project.ps1')
+. (Join-Path $PSScriptRoot 'issue-reference.ps1')
 $utf8 = [Text.UTF8Encoding]::new($false)
 $OutputEncoding = $utf8; [Console]::OutputEncoding = $utf8
 $env:GIT_TERMINAL_PROMPT = '0'                                              # sin credenciales no debe quedarse esperando una contraseña
@@ -77,16 +78,16 @@ foreach ($c in $cand) {
     $modoPr = if ($auto) { 'listo, auto-merge' } else { 'borrador' }
     $titulo = if ($c.Txt -match '(?m)^titulo:\s*"?(.+?)"?\s*$') { ($Matches[1] -replace '[\r\n]+', ' ').Trim() } else { $id }
     $spec = if ($c.Txt -match '(?m)^spec:\s*(SPEC-\d+)') { $Matches[1] } else { 'escrita por la factory' }
-    $issue = if ($c.Txt -match '(?m)^issue:\s*\S*/issues/(\d+)') { $Matches[1] } else { $null }
+    $issue = Get-TaskIssueReference -Text $c.Txt -Repository $slug
     if (-not $issue) {
         $ij = InvokeGh issue list @repoArg --state all --search "$id in:title" --json 'number,title'
-        if ($GhExit -eq 0 -and $ij.Trim()) { $m = @($ij | ConvertFrom-Json) | Where-Object { $_.title -match "^\[$id\]" } | Select-Object -First 1; if ($m) { $issue = [string]$m.number } }
+        if ($GhExit -eq 0 -and $ij.Trim()) { $m = @($ij | ConvertFrom-Json) | Where-Object { $_.title -match "^\[$id\]" } | Select-Object -First 1; if ($m) { $issue = "#$($m.number)" } }
     }
     $coste = 0.0; $llamadas = 0
     if (Test-Path $usage) { foreach ($l in (Get-Content $usage -Encoding UTF8)) { if ($l -match "`"task`":`"$id`"") { try { $r = $l.TrimStart([char]0xFEFF) | ConvertFrom-Json; $coste += [double]$r.costUSD; $llamadas++ } catch { } } } }
 
     if (-not $Publicar) {
-        Write-Host "Se publicaría ${id}: rama $($c.Branch) → PR $(if ($auto) { 'listo con auto-merge' } else { 'en borrador' }) sobre $base$(if ($issue) { " (Closes #$issue)" })"
+        Write-Host "Se publicaría ${id}: rama $($c.Branch) → PR $(if ($auto) { 'listo con auto-merge' } else { 'en borrador' }) sobre $base$(if ($issue) { " (Closes $issue)" })"
         $publicadas += $c.Branch; continue
     }
 
@@ -98,14 +99,14 @@ foreach ($c in $cand) {
             "- **Coste de agentes:** $llamadas llamada(s) · `$$('{0:N2}' -f $coste) de lista (con suscripción es una medida relativa)`n" +
             "- **Rama:** ``$($c.Branch)``, construida en un worktree aislado por el builder y revisada por el reviewer.`n"
     if ($base -ne $baseBranch) { $body += "`n**Apilado:** este PR se basa en ``$base``; fusiona primero el anterior (al borrar su rama GitHub reapunta este a ``$baseBranch``).`n" }
-    if ($issue) { $body += "`nCloses #$issue`n" }
+    if ($issue) { $body += "`nCloses $issue`n" }
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "factory-pr-$id.md"
     [IO.File]::WriteAllText($tmp, $body, $utf8)
     try {
         $out = InvokeGh pr create @repoArg $(if (-not $auto) { '--draft' }) --base $base --head $c.Branch --title "factory ${id}: $titulo" --body-file $tmp
         if ($GhExit -ne 0) { Write-Host "ERROR ${id}: la rama se empujó pero gh pr create falló: $($out.Trim())"; continue }
         $pr = ($out -split "`r?`n" | Where-Object { $_ -match '^https://\S+' } | Select-Object -Last 1)
-        Write-Host "PR $id → $pr ($modoPr, base $base$(if ($issue) { ", Closes #$issue" }))"
+        Write-Host "PR $id → $pr ($modoPr, base $base$(if ($issue) { ", Closes $issue" }))"
         if ($auto) {
             $mo = InvokeGh pr merge $pr --auto --squash
             if ($GhExit -eq 0) { Write-Host "Auto-merge activado en ${id}: GitHub lo fusionará cuando pasen los checks obligatorios" }

@@ -438,3 +438,50 @@ body::before{background:radial-gradient(52rem 34rem at 88% -8%,color-mix(in srgb
 .pc-env{display:grid;grid-template-columns:minmax(150px,1fr) minmax(200px,2fr) auto;gap:8px;margin:6px 0}
 .pc-plant{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}.pc-sub{margin-top:14px}
 @media (max-width:700px){.pc-env{grid-template-columns:1fr}}
+
+/* Enlaces entre vistas: chips y filas que llevan a otra vista con filtro o abren una ficha */
+.chipbtn{border:0;font:inherit;font-size:12px;font-weight:600;cursor:pointer}.chipbtn:hover{filter:brightness(.95);text-decoration:underline}.chipbtn:focus-visible,.golink:focus-visible,[data-go][tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.golink{cursor:pointer}.golink:hover .tname{text-decoration:underline}.group.golink{text-decoration:none}.group.golink:hover{text-decoration:underline}.sig.golink{cursor:pointer}
+
+/* Vista Documentos */
+.docs{display:grid;grid-template-columns:240px minmax(0,1fr) 200px;gap:12px;min-height:70vh}
+.docs .dleft,.docs .dmain,.docs .dside{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;overflow:auto;max-height:80vh}
+.docs .dbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.docs .sp{flex:1}
+.docs input[type=search]{flex:1;min-width:0;padding:6px 8px;border:1px solid var(--line-strong);border-radius:8px;background:var(--elev);color:var(--text)}
+.docs ul{list-style:none;margin:0;padding-left:12px}.docs .dtree{padding-left:0}
+.docs .dfile.on{font-weight:700;color:var(--accent-t)}.docs .btn.on{outline:2px solid var(--accent)}
+.docs .dtabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}.docs .dtab{display:inline-flex;gap:4px;padding:2px 8px;border:1px solid var(--line);border-radius:8px}.docs .dtab.on{background:var(--elev);border-color:var(--accent)}
+.docs .dfmt{display:flex;gap:4px;margin-bottom:6px;flex-wrap:wrap}
+.docs .dpanes{display:grid;gap:10px}.docs .dpanes.split{grid-template-columns:1fr 1fr}
+.docs textarea{width:100%;min-height:55vh;font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--elev);color:var(--text);border:1px solid var(--line-strong);border-radius:8px;padding:8px;resize:vertical}
+.docs #dpv{overflow:auto;max-height:70vh}.docs .dside h4{margin:0 0 6px;font-size:12px;color:var(--muted)}
+.wikilink{color:var(--accent-t);text-decoration:underline dotted}.wikilink.missing{opacity:.7;font-style:italic}
+.menuitem-link{display:block;padding:8px 12px;font-size:12px;color:var(--muted);text-decoration:none}.menuitem-link:hover{text-decoration:underline}
+@media(max-width:1000px){.docs{grid-template-columns:1fr}}
+/* Chat de la consola */
+.co-tabs{display:flex;gap:6px;padding:0 12px 6px}.co-tabs .btn.on{outline:2px solid var(--accent)}
+.ch{display:flex;flex-direction:column;gap:8px;height:100%}.ch-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ch-log{flex:1;min-height:160px;max-height:50vh;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.ch-m{padding:8px 10px;border-radius:10px;background:var(--elev)}.ch-usuario{background:var(--card);border:1px solid var(--line)}.ch-error{border:1px solid var(--line-strong)}
+.ch-r{font-size:11px;font-weight:700;color:var(--muted);margin-bottom:2px}
+.ch-in{display:flex;gap:8px;align-items:flex-end}.ch-in textarea{flex:1;font:inherit;background:var(--elev);color:var(--text);border:1px solid var(--line-strong);border-radius:8px;padding:6px 8px}
+.ch-cambio{margin-top:8px;border:1px solid var(--line-strong);border-radius:8px;padding:8px}
+.ch-diff{max-height:260px;overflow:auto;font:12px/1.4 ui-monospace,Consolas,monospace;margin:6px 0;white-space:pre-wrap}
+.ch-diff .add{background:rgba(22,163,74,.18);display:block}.ch-diff .del{background:rgba(220,38,38,.18);display:block;text-decoration:line-through}.ch-diff .ctx,.ch-diff .gap{display:block;color:var(--muted)}
+/* Tutorial: isolated native dialog keeps the real project inert. */
+#tutorial-dialog { width:min(760px, calc(100vw - 32px)); max-height:85vh; overflow:auto; padding:24px; border:1px solid var(--line, #777); border-radius:18px; color:var(--text, #222); background:var(--bg, #fff); }
+#tutorial-dialog::backdrop { background:rgba(0,0,0,.5); }
+.tutorial-header { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.tutorial-header h2 { font-size:1.25rem; margin:0; }
+#tutorial-dialog p { line-height:1.6; margin:16px 0; }
+#tutorial-dialog dt { font-weight:650; margin-top:12px; }
+#tutorial-dialog dd { margin:4px 0 0; line-height:1.5; }
+#tutorial-dialog textarea { display:block; width:100%; box-sizing:border-box; margin:8px 0; color:inherit; background:inherit; }
+#tutorial-dialog details { margin:12px 0; }
+#tutorial-dialog pre { white-space:pre-wrap; overflow-wrap:anywhere; }
+.tutorial-banner, .tutorial-result { padding:12px; border:1px solid currentColor; border-radius:10px; }
+.tutorial-error { padding:12px; border:2px solid currentColor; }
+.tutorial-help { position:fixed; right:20px; top:78px; z-index:20; }
+.tutorial-help[hidden] { display:none; }
+.tutorial-navigation { margin-top:20px; flex-wrap:wrap; }
+@media (max-width:600px) { #tutorial-dialog { padding:16px; } .tutorial-help { top:auto; bottom:16px; } }

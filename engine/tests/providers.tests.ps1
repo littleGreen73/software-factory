@@ -113,10 +113,68 @@ $u = @(Get-Usage $d)
 Check 'el consumo se anota con el nombre del proveedor propio' ($u.Count -eq 1 -and $u[0].provider -eq 'miia')
 Check 'la clave no queda en el entorno del motor' (-not $env:MIIA_KEY)
 
+Write-Host 'Credencial DPAPI: se descifra solo para el agente y un blob invalido no inicia llamadas'
+Add-Type -AssemblyName System.Security
+$encrypted = [Convert]::ToBase64String([Security.Cryptography.ProtectedData]::Protect([Text.Encoding]::UTF8.GetBytes('clave-cifrada-42'), $null, [Security.Cryptography.DataProtectionScope]::CurrentUser))
+$protectedProvider = @{ miia = @{ adaptador = 'codex'; modelo = 'modelo-propio'; env = @{ MIIA_KEY = @{ protection = 'dpapi-current-user-v1'; data = $encrypted; hint = 'a-42' } } } }
+$protectedProvider | ConvertTo-Json -Depth 6 | Set-Content $pf -Encoding UTF8
+$env:FACTORY_PROVIDERS = $pf
+$env:MIIA_KEY = 'entorno-previo'
+$al = Use-FakeCodex $d 'VEREDICTO: OK\nRIESGO: bajo'
+try {
+    $r = Run-Stage $d 'review' $null
+    Check 'credencial cifrada llega al proceso falso' ($r.ok -and (Get-Content $al -Raw) -match 'ENV=clave-cifrada-42')
+    Check 'se restaura el valor previo del entorno' ($env:MIIA_KEY -eq 'entorno-previo')
+    $beforeCalls = @(Get-Usage $d).Count
+    $protectedProvider.miia.env.MIIA_KEY.data = 'invalid-base64'
+    $protectedProvider | ConvertTo-Json -Depth 6 | Set-Content $pf -Encoding UTF8
+    $err = $null
+    try { Run-Stage $d 'review' $null | Out-Null } catch { $err = $_.Exception.Message }
+    Check 'error accionable sin invocacion ni consumo adicional' ($err -match 'descifrar' -and @(Get-Usage $d).Count -eq $beforeCalls -and $env:MIIA_KEY -eq 'entorno-previo')
+} finally {
+    Clear-Fakes
+    Remove-Item Env:\FACTORY_PROVIDERS, Env:\MIIA_KEY -ErrorAction SilentlyContinue
+}
+
+Write-Host 'Chat, asistentes y prompts de boveda respetan Provider y el modelo del rol'
+$d = New-Case 'prov-assistant' 'src\ok.js' 'export const a = 1;'
+Set-Cfg $d "Provider = 'codex'; Model = 'modelo-asistente'"
+$null = New-Item -ItemType Directory -Force (Join-Path $d '.factory\chat'), (Join-Path $d 'vault\prompts')
+Set-Content (Join-Path $d '.factory\chat\provider1.jsonl') '{"rol":"usuario","texto":"Pregunta de prueba"}' -Encoding UTF8
+Set-Content (Join-Path $d 'vault\prompts\resumen.md') 'Resume la boveda' -Encoding UTF8
+$al = Use-FakeCodex $d 'Respuesta sintetica'
+Use-FakeClaude $d 'exit /b 99'
+try {
+    & $factory -Project $d -Stage chat -Agent provider1 | Out-Null
+    Check 'chat usa proveedor configurado' ($LASTEXITCODE -eq 0)
+    foreach ($stage in 'ask', 'gendoc') {
+        & $factory -Project $d -Stage $stage -Note 'Pregunta sintetica' | Out-Null
+        Check "$stage usa proveedor configurado" ($LASTEXITCODE -eq 0)
+    }
+    & $factory -Project $d -Stage vaultprompt -Agent resumen.md | Out-Null
+    Check 'prompt de boveda usa proveedor configurado' ($LASTEXITCODE -eq 0)
+} finally { Clear-Fakes }
+$u = @(Get-Usage $d)
+Check 'cuatro llamadas al proveedor y modelo configurados' ($u.Count -eq 4 -and @($u | Where-Object { $_.provider -ne 'codex' -or $_.model -ne 'modelo-asistente' }).Count -eq 0)
+$a = Get-Content $al -Raw
+Check 'chat y consultas solo lectura; prompt de boveda permite escribir' ($a -match '-s read-only' -and $a -match '-s workspace-write')
+
 Write-Host 'Un proveedor desconocido se rechaza'
 $d = New-Case 'prov-bad' 'src\ok.js' 'export const a = 1;'
 Set-Cfg $d "Provider = 'nadie'"
 $err = $null; try { Run-Stage $d 'review' $null | Out-Null } catch { $err = $_.Exception.Message }
 Check 'error claro con los proveedores válidos' ($err -match 'desconocido' -and $err -match 'codex')
+
+Write-Host 'Una configuracion de proveedores corrupta falla sin invocar la IA ni filtrar su contenido'
+$pf = Join-Path $d 'providers-malformed.json'
+try {
+    $env:FACTORY_PROVIDERS = $pf
+    foreach ($invalid in '{private-test-value', '[]', 'null') {
+        Set-Content $pf $invalid -Encoding UTF8
+        $err = $null
+        try { Run-Stage $d 'review' $null | Out-Null } catch { $err = $_.Exception.Message }
+        Check 'error saneado y sin consumo' ($err -match 'configuracion local de proveedores' -and $err -notmatch 'private-test-value' -and -not (Test-Path (Join-Path $d '.factory\usage.jsonl')))
+    }
+} finally { Remove-Item Env:\FACTORY_PROVIDERS -ErrorAction SilentlyContinue }
 
 if ($fail) { Write-Host "`n$fail comprobación(es) fallida(s)"; exit 1 } else { Write-Host "`nTodo OK" }

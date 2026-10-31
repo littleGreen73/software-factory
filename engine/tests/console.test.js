@@ -9,8 +9,10 @@ import path from 'node:path';
 import http from 'node:http';
 import { createServer } from '../dashboard/server.js';
 import { ACTIONS } from '../dashboard/console.js';
+import { executionReviewText } from '../dashboard/ui.js';
+import { executionPreview, configVersion } from '../dashboard/execution-preview.js';
 
-let tmp, home, app, port, script = '';
+let tmp, home, app, port, providersFile, script = '';
 const request = (method, url, body, headers = {}) => new Promise((resolve, reject) => {
   const data = body ? JSON.stringify(body) : null;
   const req = http.request({ host: '127.0.0.1', port, path: url, method, headers: { host: `127.0.0.1:${port}`, ...(data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {}), ...headers } }, res => {
@@ -29,17 +31,88 @@ before(async () => {
   fs.writeFileSync(path.join(home, 'factory.psd1'), "@{\n    TestCmd = 'node --test'\n}\n");
   const registryFile = path.join(tmp, 'projects.json');
   fs.writeFileSync(registryFile, JSON.stringify({ p: home }));
-  app = createServer({ registryFile, token: 't', consoleBuild: () => ({ cmd: process.execPath, args: ['-e', script] }) });
+  providersFile = path.join(tmp, 'providers.json');
+  fs.writeFileSync(providersFile, '{}');
+  app = createServer({ registryFile, providersFile, token: 't', consoleBuild: () => ({ cmd: process.execPath, args: ['-e', script] }) });
   port = await app.listen(0);
 });
-after(async () => { await post('/api/console/stop', {}); await new Promise(r => setTimeout(r, 300)); app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await post('/api/console/stop', {}); await new Promise(r => setTimeout(r, 300)); await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test('lista de acciones: solo las cerradas, y «run» avisa de que gasta cuota', async () => {
   const r = await request('GET', '/api/console/actions');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.json.acciones.map(a => a.id).sort(), Object.keys(ACTIONS).sort());
+  assert.deepEqual(r.json.acciones.map(a => a.id).sort(), Object.keys(ACTIONS).filter(k => !ACTIONS[k].oculta).sort());
+  assert.ok(!r.json.acciones.some(a => a.id === 'chat'), 'el chat tiene su propia pestaña');
   assert.equal(r.json.acciones.find(a => a.id === 'run').cuesta, true);
   assert.equal(r.json.acciones.find(a => a.id === 'status').cuesta, false);
+});
+
+test('execution preview reads actual configuration without running actions or writing chat', async () => {
+  const file = path.join(home, 'factory.psd1'), original = fs.readFileSync(file, 'utf8');
+  try {
+    fs.writeFileSync(file, "@{ Provider='codex'; Providers=@{ reviewer='copilot' }; Models=@{ builder='modelo' }; ProviderFallback=@('claude'); MaxCallsPerProject=2; AutoPR=$true; AutoMergeBajo=$true; PrRemote='publicacion'; PrivateValue='secret-not-in-preview' }");
+    const r = await post('/api/console/preview', { project: 'p', action: 'run', args: { max: 1 } });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.providers.builder.provider, 'codex');
+    assert.equal(r.json.providers.reviewer.provider, 'copilot');
+    assert.equal(r.json.config.limits.MaxCallsPerProject, 2);
+    assert.equal(r.json.repository, path.join(home, 'target'));
+    assert.match(r.json.version, /^[a-f0-9]{64}$/);
+    assert.equal(r.json.config.autoPR, true);
+    assert.equal(r.json.config.autoMergeBajo, true);
+    assert.doesNotMatch(JSON.stringify(r.json), /secret-not-in-preview|PrivateValue/);
+    assert.match(executionReviewText(r.json), /AutoPR: activo/);
+    assert.equal((await request('GET', '/api/console/actions')).json.actual, null);
+    const chat = await post('/api/console/preview', { project: 'p', action: 'chat', args: { conv: 'preview1', mensaje: 'no escribir' } });
+    assert.equal(chat.status, 200);
+    assert.equal(chat.json.providers.assistant.provider, 'codex');
+    assert.equal(fs.existsSync(path.join(home, '.factory', 'chat', 'preview1.jsonl')), false);
+    const publish = await post('/api/console/preview', { project: 'p', action: 'publicar', args: { modo: 'publicar' } });
+    assert.match(publish.json.effects, /auto-merge/);
+    assert.equal((await post('/api/console/start', { project: 'p', action: 'run', args: { max: 1 }, confirmar: true, reviewedVersion: 'stale' })).status, 409);
+    assert.equal((await request('POST', '/api/console/preview', { project: 'p', action: 'status' })).status, 403);
+    assert.equal((await post('/api/console/preview', { project: 'p', action: 'arbitrary' })).status, 400);
+    fs.writeFileSync(file, '@{ INVALID');
+    assert.equal((await post('/api/console/preview', { project: 'p', action: 'run' })).status, 503);
+  } finally { fs.writeFileSync(file, original); }
+});
+
+test('preview resolves custom model/adapter without secrets and rejects config changes during review', async () => {
+  const engineDir = path.join(tmp, 'preview-engine');
+  fs.mkdirSync(engineDir);
+  fs.writeFileSync(path.join(engineDir, 'providers.json'), JSON.stringify({ custom: { adaptador: 'codex', modelo: 'custom-model', env: { API_KEY: 'private-test-value' } } }));
+  const configuration = { roles: Object.fromEntries(['spec_writer', 'builder', 'reviewer', 'assistant', 'vault_prompt'].map(role => [role, { provider: role === 'builder' ? 'custom' : 'claude', model: 'default' }])), fallback: [], limits: {}, autoPR: false, autoMergeBajo: false, prRemote: 'origin' };
+  const r = await executionPreview(engineDir, home, 'run', {}, async () => ({ stdout: JSON.stringify(configuration) }));
+  assert.equal(r.providers.builder.adapter, 'codex');
+  assert.equal(r.providers.builder.model, 'custom-model');
+  assert.doesNotMatch(JSON.stringify(r), /private-test-value|API_KEY/);
+  const before = configVersion(home, engineDir);
+  fs.writeFileSync(path.join(engineDir, 'providers.json'), '{}');
+  assert.notEqual(configVersion(home, engineDir), before);
+  await assert.rejects(executionPreview(engineDir, home, 'run', {}, async () => {
+    fs.writeFileSync(path.join(engineDir, 'providers.json'), '{"changed":{}}');
+    return { stdout: JSON.stringify(configuration) };
+  }), e => e.status === 409);
+  await assert.rejects(executionPreview(engineDir, home, 'run', {}, async () => { throw new Error('sensitive raw stdout'); }), e => e.status === 503 && !e.message.includes('sensitive'));
+});
+
+test('server uses the same provider file for configuration, review and child environment', async () => {
+  const file = path.join(home, 'factory.psd1'), original = fs.readFileSync(file, 'utf8');
+  try {
+    fs.writeFileSync(file, "@{ Provider='local1' }");
+    fs.writeFileSync(providersFile, JSON.stringify({ local1: { adaptador: 'codex', modelo: 'fixture-model', env: {} } }));
+    const r = await post('/api/console/preview', { project: 'p', action: 'chat', args: { conv: 'review1', mensaje: 'fixture' } });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.providers.assistant.model, 'fixture-model');
+    const version = r.json.version;
+    fs.writeFileSync(providersFile, '{}');
+    assert.equal((await post('/api/console/start', { project: 'p', action: 'chat', args: { conv: 'review1', mensaje: 'fixture' }, confirmar: true, reviewedVersion: version })).status, 409);
+    script = 'console.log(process.env.FACTORY_PROVIDERS)';
+    const job = await post('/api/console/start', { project: 'p', action: 'status' });
+    assert.equal(job.status, 202);
+    const result = await esperar(async () => { const p = await request('GET', `/api/console/job?id=${job.json.id}`); return p.json.status !== 'running' && p.json; });
+    assert.ok(result.lineas.includes(providersFile));
+  } finally { fs.writeFileSync(file, original); fs.writeFileSync(providersFile, '{}'); }
 });
 
 test('las acciones construyen sus comandos con argumentos separados (sin shell ni interpolación)', () => {
@@ -135,6 +208,16 @@ test('prompts de la bóveda: se lanza con el fichero y la indicación saneada co
 test('parar sin nada en marcha y trabajo desconocido', async () => {
   assert.equal((await post('/api/console/stop', {})).json.parado, false);
   assert.equal((await request('GET', '/api/console/job?id=999')).status, 404);
+});
+
+test('chat: exige confirmar, valida la conversación, guarda el mensaje y lanza la etapa chat sin texto libre en el comando', async () => {
+  const ctx = { name: 'hodie', home, script: f => path.join('E', 'scripts', f) };
+  const b = ACTIONS.chat.build(ctx, { conv: 'conv12345', mensaje: 'hola' });
+  assert.deepEqual(b.args.slice(-4), ['-Stage', 'chat', '-Agent', 'conv12345']);
+  assert.ok(!b.args.includes('hola'));
+  assert.throws(() => ACTIONS.chat.build(ctx, { conv: '../x', mensaje: 'hola' }), e => e.status === 400);
+  assert.equal((await post('/api/console/start', { project: 'p', action: 'chat', args: { conv: 'conv12345', mensaje: 'hola' } })).status, 400, 'gasta cuota: exige confirmar');
+  assert.equal((await post('/api/console/start', { project: 'p', action: 'chat', confirmar: true, args: { conv: '../x', mensaje: 'hola' } })).status, 400);
 });
 
 test('publicar: simular no pide confirmación; publicar de verdad sí, y el comando lleva -Publicar solo entonces', async () => {

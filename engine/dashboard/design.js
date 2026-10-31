@@ -1,5 +1,6 @@
 // Pestaña Diseño: estado de cada etapa leído de la bóveda + carga de datos (solo añade ficheros nuevos).
-import { $, E, chip, postJson, toast } from './ui.js';
+import { $, E, chip, chipGo, postJson, toast } from './ui.js';
+import { goAttrs } from './nav.js';
 import { DESIGN_STAGES, DESIGN_PROMPTS } from './stages.js';
 import { openParteDialog } from './estado.js';
 import { coBtn } from './consola.js';
@@ -9,12 +10,11 @@ export const designDetails = d => DESIGN_STAGES.map(s => d.stages[s.key].resumen
 export const designNextIndex = d => DESIGN_STAGES.findIndex(s => s.key === d.siguiente);
 
 const EST = { ok: ['Hecho', 'ok'], wip: ['En borrador', 'wip'], empty: ['Pendiente', ''] };
-const obsidian = ruta => `obsidian://open?path=${encodeURIComponent(ruta)}`;
 const kb = n => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
 
-function docRow(name, ruta, extra = '') {
-  return `<li><span class="dot ok"></span><div class="main"><div class="docname">${E(name)}</div>${extra ? `<div class="sub">${extra}</div>` : ''}</div>
-    <div class="docact"><a class="lnk" href="${E(obsidian(ruta))}" title="Abrir en Obsidian">Abrir</a>
+function docRow(name, ruta, extra = '', abre = '') {
+  return `<li><span class="dot ok"></span><div class="main"><div class="docname">${abre ? `<button class="lnk" type="button" ${abre} title="Abrir la ficha">${E(name)}</button>` : E(name)}</div>${extra ? `<div class="sub">${extra}</div>` : ''}</div>
+    <div class="docact"><button class="lnk" type="button" data-md="${E(ruta)}" title="Abrir en el editor del panel">Abrir</button>
     <button class="lnk" type="button" data-act="copy" data-text="${E(ruta)}" title="Copiar la ruta del fichero">Copiar ruta</button></div></li>`;
 }
 function docList(rows, max = 6) {
@@ -38,23 +38,24 @@ export function designHTML(d) {
       <div class="muted small">${E(S[key].resumen)}</div>${body}${promptHint(key)}<div class="actions">${actions}</div></div>`;
   };
   const specRows = D.specs.map(s => {
-    const est = s.factory ? chip('autogenerada', '') : chip(s.estado, s.aprobada ? 'ok' : 'warn');
-    const extra = `${est} ${chip(`${s.fr} FR`)} ${chip(`${s.sc} SC`)}${s.aclaraciones ? ' ' + chip(`${s.aclaraciones} dudas`, 'warn') : ''}`;
-    return docRow(`${s.id} · ${s.titulo}`, s.ruta, extra);
+    const abre = goAttrs({ go: 'specs', id: s.id });
+    const est = s.factory ? chipGo('autogenerada', '', goAttrs({ go: 'specs', filtro: 'todas' }), 'Ver todas las specs') : chipGo(s.estado, s.aprobada ? 'ok' : 'warn', goAttrs({ go: 'specs', filtro: s.aprobada ? 'Aprobada' : 'Borrador' }), `Ver las specs en estado ${s.aprobada ? 'Aprobada' : 'Borrador'}`);
+    const extra = `${est} ${chipGo(`${s.fr} FR`, '', abre, `Abrir la ficha de ${s.id}`)} ${chipGo(`${s.sc} SC`, '', abre, `Abrir la ficha de ${s.id}`)}${s.aclaraciones ? ' ' + chipGo(`${s.aclaraciones} dudas`, 'warn', abre, `Abrir la ficha de ${s.id}`) : ''}`;
+    return docRow(`${s.id} · ${s.titulo}`, s.ruta, extra, abre);
   });
-  const wikiChips = Object.entries(D.wiki).map(([k, n]) => chip(`${k} ${n}`)).join(' ');
+  const wikiChips = Object.entries(D.wiki).map(([k, n]) => `<button class="chip chipbtn" type="button" data-wiki="${E(k)}" title="Leer ${E(k)} en el wiki">${E(k)} ${n}</button>`).join(' ');
   const cards = [
     card('propuesta',
       docList(D.propuestas.map(p => docRow(p.nombre, p.ruta))) +
       `<div class="sub" style="margin-top:8px">Material subido: ${D.inputs.length ? D.inputs.slice(-3).map(i => `${E(i.nombre)} (${kb(i.size)})`).join(' · ') : 'ninguno'}</div>`,
       btn('upload', '+ Subir material') + btn('new:propuesta', '+ Nueva propuesta')),
-    card('wiki', `<div class="chips">${wikiChips}${chip(`${D.dudas} dudas`, D.dudas ? 'warn' : '')}</div>`, ''),
+    card('wiki', `<div class="chips">${wikiChips}${chipGo(`${D.dudas} dudas`, D.dudas ? 'warn' : '', goAttrs({ go: 'documentos' }) + ' data-carpeta="revisar"', 'Ver las notas pendientes de revisar')}</div>`, ''),
     card('requisitos', docList(D.reqs.map(r => docRow(r.nombre, r.ruta, chip(`${r.rf} RF`)))), btn('new:req', '+ Nuevo REQ')),
     card('specs', docList(specRows, 8), btn('new:spec', '+ Nueva spec')),
     card('arquitectura', docList(D.tec.map(f => `<li><span class="dot ok"></span><div class="main"><div class="docname">${E(f)}</div></div></li>`)), ''),
     card('backlog',
-      `<div class="chips">${chip(`${d.cola.pendientes} en cola`, d.cola.pendientes ? 'wip' : '')}${chip(`${d.cola.hechas} hechas`, d.cola.hechas ? 'ok' : '')}${d.cola.bloqueadas ? chip(`${d.cola.bloqueadas} bloqueadas`, 'warn') : ''}</div>` +
-      (d.handoff.length ? `<div class="sub" style="margin-top:8px">${d.handoff.length} tarea(s) del TEC aún sin enviar</div>` : ''),
+      `<div class="chips">${chipGo(`${d.cola.pendientes} en cola`, d.cola.pendientes ? 'wip' : '', goAttrs({ go: 'tareas', filtro: 'En cola' }), 'Ver las tareas en cola')}${chipGo(`${d.cola.hechas} hechas`, d.cola.hechas ? 'ok' : '', goAttrs({ go: 'tareas', filtro: 'Hecha' }), 'Ver las tareas hechas')}${d.cola.bloqueadas ? chipGo(`${d.cola.bloqueadas} bloqueadas`, 'warn', goAttrs({ go: 'tareas', filtro: 'Bloqueada' }), 'Ver las tareas bloqueadas') : ''}</div>` +
+      (d.handoff.length ? `<div class="sub" style="margin-top:8px"><button class="lnk" type="button" ${goAttrs({ go: 'tareas', filtro: 'Sin enviar' })}>${d.handoff.length} tarea(s) del TEC aún sin enviar</button></div>` : ''),
       btn('new:tarea', '+ Nueva tarea') + `<button class="btn sm" type="button" data-act="handoff" ${d.handoff.length ? '' : 'disabled'}>Enviar a Desarrollo${d.handoff.length ? ` (${d.handoff.length})` : ''}</button>`),
   ];
   return `${banner}<div class="grid dgrid fill rows2">${cards.join('')}</div>`;

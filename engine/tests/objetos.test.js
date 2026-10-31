@@ -68,7 +68,7 @@ before(async () => {
   app = createServer({ registryFile, token: 't' });
   port = await app.listen(0);
 });
-after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test('tareas: etapa según la cola y el motor (hecha, bloqueada, en curso, en cola, sin enviar)', async () => {
   const r = (await get('/api/objetos?project=p')).json;
@@ -105,6 +105,19 @@ test('tarea pausada: se marca y conserva su etapa', async () => {
   await new Promise(r => setTimeout(r, 2200));                               // la caché del servidor dura 2 s
   const t = (await get('/api/objetos?project=p')).json.tareas.find(x => x.id === 'T-003');
   assert.equal(t.etapa, 'Build'); assert.equal(t.pausada, true);
+});
+
+test('puerta de fase y «Depende»: una tarea espera si hay una fase anterior abierta o una dependencia sin cerrar; urgente se salta ambas', async () => {
+  const t = V('03_Arquitectura_y_Codigo', 'tasks', 'pending');
+  w(path.join(t, 'T-806-f0.md'), '---\nid: T-806\norigen: "TEC-01 · F0 · Base"\n---\nx');
+  w(path.join(t, 'T-805-f1.md'), '---\nid: T-805\norigen: "TEC-01 · F1 · MVP"\n---\n(Depende de: T-806 · RF: —)');
+  w(path.join(t, 'T-807-f1.md'), '---\nid: T-807\nprioridad: urgente\norigen: "TEC-01 · F1 · MVP"\n---\nx');
+  await new Promise(r => setTimeout(r, 2200));
+  const r = (await get('/api/objetos?project=p')).json;
+  const e = id => r.tareas.find(x => x.id === id);
+  assert.match(e('T-805').esperaFase, /F0/); assert.match(e('T-805').esperaDepende, /T-806/);
+  assert.equal(e('T-806').esperaFase, '');
+  assert.equal(e('T-807').esperaFase, ''); assert.equal(e('T-807').urgente, true);
 });
 
 test('proyecto desconocido: 404', async () => {

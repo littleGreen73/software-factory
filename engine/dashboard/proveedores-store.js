@@ -2,15 +2,45 @@
 // con modelo y variables de entorno (claves, URL base) que el motor aplica solo al lanzar ese agente.
 // Las claves viven en engine/providers.json (fuera de Git) y nunca se devuelven al navegador: solo si están puestas y sus 4 últimas cifras.
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 export const ADAPTADORES = ['claude', 'copilot', 'codex'];
 const NOMBRE = /^[a-z][a-z0-9_-]{1,23}$/, VAR = /^[A-Z_][A-Z0-9_]{1,63}$/;
-export class StoreError extends Error { constructor(m) { super(m); this.status = 400; } }
+export class StoreError extends Error { constructor(m, status = 400) { super(m); this.status = status; } }
 
 export function leer(file) {
-  try { const o = JSON.parse(fs.readFileSync(file, 'utf8')); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; } catch { return {}; }
+  try {
+    const o = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
+    if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('Formato no válido');
+    return o;
+  } catch (e) {
+    if (e.code === 'ENOENT') return {};
+    throw new StoreError('No se pudo leer providers.json; revisa su formato y permisos. No se han reemplazado sus datos.', 503);
+  }
+}
+const isProtected = v => v && typeof v === 'object' && v.protection === 'dpapi-current-user-v1' && typeof v.data === 'string' && !!v.data;
+function proteger(o) {
+  const pending = [];
+  for (const p of Object.values(o)) for (const [name, value] of Object.entries(p.env || {})) {
+    if (isProtected(value)) continue;
+    if (typeof value !== 'string' || !value) throw new StoreError('Formato de credencial no compatible; revisa providers.json antes de guardar');
+    pending.push({ env: p.env, name, value });
+  }
+  if (!pending.length) return o;
+  let protectedValues;
+  try {
+    const output = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('../scripts/protect-provider-values.ps1', import.meta.url))], {
+      input: JSON.stringify(pending.map(p => p.value)), encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    protectedValues = JSON.parse(output.replace(/^\uFEFF/, ''));
+    if (!Array.isArray(protectedValues) || protectedValues.length !== pending.length || protectedValues.some(v => typeof v !== 'string' || !v)) throw new Error('Respuesta inválida');
+  } catch { throw new StoreError('Windows no pudo proteger las credenciales para tu usuario. No se han guardado cambios.'); }
+  pending.forEach((p, i) => { p.env[p.name] = { protection: 'dpapi-current-user-v1', data: protectedValues[i], hint: /URL|HOST|ENDPOINT/.test(p.name) ? '' : p.value.slice(-4) }; });
+  return o;
 }
 function guardar(file, o) {
+  proteger(o);
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(o, null, 2), { encoding: 'utf8', mode: 0o600 });
   fs.renameSync(tmp, file);
@@ -20,7 +50,7 @@ export function listar(file) {
   const o = leer(file);
   return Object.entries(o).map(([nombre, p]) => ({
     nombre, adaptador: p.adaptador, modelo: p.modelo || '',
-    env: Object.entries(p.env || {}).map(([k, v]) => ({ nombre: k, puesta: !!v, fin: v && !/URL|HOST|ENDPOINT/.test(k) ? String(v).slice(-4) : '', valor: /URL|HOST|ENDPOINT/.test(k) ? String(v) : '' })),
+    env: Object.entries(p.env || {}).map(([k, v]) => ({ nombre: k, puesta: !!v, fin: isProtected(v) ? v.hint || '' : v && !/URL|HOST|ENDPOINT/.test(k) ? String(v).slice(-4) : '', valor: '', protegida: isProtected(v) })),
   }));
 }
 
@@ -52,6 +82,11 @@ export function baja(file, nombre) {
   if (!todo[nombre]) throw new StoreError('No existe ese proveedor');
   delete todo[nombre];
   guardar(file, todo);
+}
+export function protegerExistentes(file) {
+  const o = leer(file);
+  guardar(file, o);
+  return { ok: true, proveedores: Object.keys(o).length };
 }
 
 // Asignación por proyecto: escribe Providers (rol -> proveedor) y ProviderFallback en el factory.psd1 sustituyendo la línea o insertándola tras Models

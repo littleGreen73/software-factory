@@ -69,19 +69,87 @@ export function crear(home, { nombre, markdown }) {
   throw new MdError(409, 'Demasiados documentos con ese nombre');
 }
 
-export function listar(home, max = 600) {
+const leerSeguro = abs => { try { const t = fs.readFileSync(abs, 'utf8'); return t.length > MAX_MD ? '' : t; } catch { return ''; } };
+const WL = /\[\[([^\]|#\n]+)(?:#[^\]|\n]*)?(?:\|[^\]\n]*)?\]\]/g;
+const stem = f => f.replace(/\.md$/i, '').split('/').pop().toLowerCase();
+
+// Ficheros que enlazan con [[nombre]] al documento indicado
+export function backlinks(home, ruta) {
+  const { rel } = resolver(home, ruta), me = stem(rel), vault = vaultOf(home), out = [];
+  for (const f of listar(home)) {
+    if (f === rel) continue;
+    const txt = leerSeguro(path.join(vault, f));
+    for (const m of txt.matchAll(WL)) if (m[1].trim().toLowerCase() === me || m[1].trim().toLowerCase() === rel.replace(/\.md$/i, '').toLowerCase()) { out.push(f); break; }
+  }
+  return out;
+}
+
+export function buscar(home, q) {
+  const needle = String(q || '').trim().toLowerCase();
+  if (needle.length < 2) return [];
   const vault = vaultOf(home), out = [];
-  const walk = (dir, depth) => {
-    if (depth > 6 || out.length >= max) return;
+  for (const f of listar(home)) {
+    if (f.toLowerCase().includes(needle)) { out.push({ ruta: f, linea: '' }); continue; }
+    const hit = leerSeguro(path.join(vault, f)).split('\n').find(l => l.toLowerCase().includes(needle));
+    if (hit) out.push({ ruta: f, linea: hit.trim().slice(0, 160) });
+    if (out.length >= 50) break;
+  }
+  return out;
+}
+
+export function duplicar(home, { ruta }) {
+  const { abs, rel } = resolver(home, ruta);
+  const txt = leerSeguro(abs);
+  if (!txt) throw new MdError(404, 'El documento no existe o está vacío');
+  const base = rel.replace(/\.md$/i, '');
+  for (let i = 1; i < 100; i++) {
+    const dest = `${base}-copia${i > 1 ? `-${i}` : ''}.md`;
+    const d = resolver(home, dest);
+    try { fs.writeFileSync(d.abs, txt, { encoding: 'utf8', flag: 'wx' }); return { ruta: d.rel, version: version(txt) }; }
+    catch (e) { if (e.code !== 'EEXIST') throw e; }
+  }
+  throw new MdError(409, 'Demasiadas copias');
+}
+
+// Renombra/mueve y reescribe los [[wikilinks]] que apuntaban al nombre antiguo
+export function renombrar(home, { ruta, nuevaRuta }) {
+  const a = resolver(home, ruta), b = resolver(home, nuevaRuta);
+  if (!fs.existsSync(a.abs)) throw new MdError(404, 'El documento no existe');
+  if (fs.existsSync(b.abs)) throw new MdError(409, 'Ya existe un documento con ese nombre');
+  const viejo = stem(a.rel), nuevo = stem(b.rel), vault = vaultOf(home), tocados = [];
+  fs.mkdirSync(path.dirname(b.abs), { recursive: true });
+  fs.renameSync(a.abs, b.abs);
+  if (viejo !== nuevo) for (const f of listar(home)) {
+    const abs = path.join(vault, f), txt = leerSeguro(abs);
+    const t2 = txt.replace(/\[\[([^\]|#\n]+)((?:#[^\]|\n]*)?(?:\|[^\]\n]*)?)\]\]/g, (m, n, rest) => n.trim().toLowerCase() === viejo ? `[[${nuevo}${rest}]]` : m);
+    if (t2 !== txt) { fs.writeFileSync(abs, t2, 'utf8'); tocados.push(f); }
+  }
+  return { ruta: b.rel, enlacesActualizados: tocados };
+}
+
+export function nuevo(home, { ruta, markdown }) {
+  const { abs, rel } = resolver(home, ruta);
+  const txt = typeof markdown === 'string' ? markdown : '';
+  if (txt.length > MAX_MD) throw new MdError(413, 'El documento es demasiado grande');
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  try { fs.writeFileSync(abs, txt, { encoding: 'utf8', flag: 'wx' }); } catch (e) { if (e.code === 'EEXIST') throw new MdError(409, 'Ya existe un documento con ese nombre'); throw e; }
+  return { ruta: rel, version: version(txt) };
+}
+
+export function listar(home, max = Infinity) {
+  const vault = vaultOf(home), out = [];
+  const walk = dir => {
+    if (out.length >= max) return;
     let ents = [];
-    try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    try { ents = fs.readdirSync(dir, { withFileTypes: true }); }
+    catch (e) { if (e.code === 'ENOENT' && dir === vault) return; throw e; }
     for (const e of ents) {
       if (SKIP.has(e.name) || e.isSymbolicLink()) continue;
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) walk(p, depth + 1);
+      if (e.isDirectory()) walk(p);
       else if (/\.md$/i.test(e.name) && out.length < max) out.push(path.relative(vault, p).split(path.sep).join('/'));
     }
   };
-  walk(vault, 0);
+  walk(vault);
   return out.sort((a, b) => a.localeCompare(b, 'es'));
 }
