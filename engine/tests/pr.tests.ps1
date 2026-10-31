@@ -43,7 +43,7 @@ $gh = New-FakeGh $d
 $r = Finish-Case $d $gh
 Check 'result = pr-creado' ($r.result -eq 'pr-creado')
 Check 'prUrl devuelta' ($r.prUrl -eq 'https://github.com/test/repo/pull/7')
-Check 'la rama llegó al remoto' ([bool](git -C $bare branch --list 'factory/T-9'))
+Check 'la rama llegó al remoto' ([bool](git --git-dir=$bare branch --list 'factory/T-9'))
 $ghArgs = Get-Content (Join-Path $d 'gh-args.txt') -Raw
 Check 'gh recibió --draft' ($ghArgs -match '--draft')
 Check 'gh recibió --base main y --head factory/T-9' ($ghArgs -match '--base main' -and $ghArgs -match '--head factory/T-9')
@@ -61,7 +61,7 @@ $gh = New-FakeGh $d
 $r = Finish-Case $d $gh
 Check 'result = pr-pendiente' ($r.result -eq 'pr-pendiente')
 Check 'nota: AutoPR desactivado' ($r.prNote -match 'desactivado')
-Check 'nada llegó al remoto' (-not [bool](git -C $bare branch --list 'factory/T-9'))
+Check 'nada llegó al remoto' (-not [bool](git --git-dir=$bare branch --list 'factory/T-9'))
 Check 'gh no se llamó' (-not (Test-Path (Join-Path $d 'gh-args.txt')))
 
 Write-Host 'AutoPR sin remoto: no falla, queda pendiente con el motivo'
@@ -81,7 +81,7 @@ $bare = Add-Remote $d
 $r = Finish-Case $d (New-FakeGh $d 1)
 Check 'result = pr-pendiente' ($r.result -eq 'pr-pendiente')
 Check 'nota con el error de gh' ($r.prNote -match 'gh pr create falló')
-Check 'la rama sí está en el remoto' ([bool](git -C $bare branch --list 'factory/T-9'))
+Check 'la rama sí está en el remoto' ([bool](git --git-dir=$bare branch --list 'factory/T-9'))
 Check 'worktree conservado' (Test-Path (Join-Path $d 'work\T-9'))
 
 Write-Host 'Riesgo bajo con AutoPR: merge normal, sin PR'
@@ -92,7 +92,7 @@ $gh = New-FakeGh $d
 $r = Finish-Case $d $gh
 Check 'result = merge' ($r.result -eq 'merge')
 Check 'gh no se llamó' (-not (Test-Path (Join-Path $d 'gh-args.txt')))
-Check 'nada se empujó' (-not [bool](git -C $bare branch --list 'factory/T-9'))
+Check 'nada se empujó' (-not [bool](git --git-dir=$bare branch --list 'factory/T-9'))
 
 Write-Host 'Tarea con issue de GitHub: el merge y el PR llevan Closes #N'
 $d = New-Case 'issue1' 'src\ok.js' 'export const a = 1;'
@@ -100,14 +100,14 @@ Set-Content (Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\pending\T-9-x.md
 $r = Finish-Case $d $null
 Check 'merge de riesgo bajo' ($r.result -eq 'merge')
 $msg = git -C (Join-Path $d 'target') log main -1 --format=%B
-Check 'el commit de merge incluye Closes #42' (($msg -join "`n") -match 'Closes #42')
+Check 'el commit apunta a la issue exacta' (($msg -join "`n") -match 'Closes u/hodie#42' -and ($msg -join "`n") -notmatch 'Closes #42')
 $d = New-Case 'issue2' '.env' 'A=1'
 Set-StateProp $d 'declaredRisk' 'alto'; Set-StateProp $d 'guardFiles' '.env'
 Set-Content (Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\pending\T-9-x.md') "---`nid: T-9`nissue: https://github.com/u/hodie/issues/42`n---`ntarea" -Encoding UTF8
 Enable-AutoPR $d; Add-Remote $d | Out-Null
 $gh = New-FakeGh $d
 Finish-Case $d $gh | Out-Null
-Check 'el cuerpo del PR incluye Closes #42' ((Get-Content (Join-Path $d 'gh-args.txt') -Raw) -match 'Closes #42')
+Check 'el cuerpo del PR apunta a la issue exacta' ((Get-Content (Join-Path $d 'gh-args.txt') -Raw) -match 'Closes u/hodie#42')
 Write-Host 'Tarea sin issue: ningún Closes'
 $d = New-Case 'issue3' 'src\ok.js' 'export const a = 1;'
 Finish-Case $d $null | Out-Null

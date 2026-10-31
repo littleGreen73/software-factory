@@ -1,3 +1,6 @@
 node_modules/
 engine/projects.json
-vault/
+/vault/
+engine/providers.json
+**/.factory/documents.sqlite
+**/.factory/documents.sqlite-journal

@@ -29,7 +29,7 @@ before(async () => {
   app = createServer({ registryFile, token: 't' });
   port = await app.listen(0);
 });
-after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test('humanizeLive: cada herramienta se dice en español y con el fichero corto', () => {
   assert.equal(humanizeLive({ kind: 'tool', name: 'Read', target: 'C:\\r\\web\\js\\store.js' }), 'Leyendo js/store.js');

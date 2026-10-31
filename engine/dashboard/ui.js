@@ -1,10 +1,36 @@
 // Utilidades compartidas del dashboard (sin dependencias).
 export const $ = id => document.getElementById(id);
 export const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const formatCostUSD = (amount, unknown = 0) => unknown
+  ? `${amount > 0 ? `$${amount.toFixed(2)} medidos + ` : ''}coste desconocido (${unknown})`
+  : `$${Number(amount || 0).toFixed(2)}`;
+export function confirmTaskDiscard(ids, reason, dialogs = globalThis) {
+  const input = reason === undefined ? dialogs.prompt('Motivo obligatorio del descarte (máximo 200 caracteres)', '') : reason;
+  if (input === null) return null;
+  const motivo = String(input).replace(/[\r\n]+/g, ' ').trim();
+  if (!motivo || motivo.length > 200) throw new Error('El descarte necesita un motivo (1–200 caracteres)');
+  return dialogs.confirm(`¿Confirmas descartar ${ids.join(', ')}?\nMotivo: ${motivo}\nSalen de la cola y de «Enviar a Desarrollo». Esto puede cambiar el avance de una fase abierta, pero no demuestra su resultado de negocio ni aprueba specs. Se pueden restaurar desde Tareas → Descartadas.`) ? motivo : null;
+}
+export function executionReviewText(p) {
+  const c = p.config;
+  const providers = Object.entries(p.providers).map(([role, v]) => `${role}: ${v.provider}${v.adapter ? ` / ${v.adapter}` : ''} (${v.model})`).join('\n') || 'No usa IA';
+  const parameters = Object.entries(p.args).filter(([k]) => k !== 'mensaje').map(([k, v]) => `${k}: ${v}`).join(' · ');
+  return `${p.label} · ${p.project}\nRepositorio: ${p.repository}\nBóveda: ${p.vault}\n${parameters}\n\n${providers}${Object.keys(p.providers).length ? '\nAgentes reales: consume cuota y envía contexto al proveedor.' : ''}\nRespaldo del pipeline: ${c.fallback.join(', ') || 'ninguno'}\n\n${p.effects}\n${p.isolation}\n\nAutoPR: ${c.autoPR ? 'activo' : 'inactivo'} · AutoMergeBajo: ${c.autoMergeBajo ? 'activo' : 'inactivo'} · remoto: ${c.prRemote}\nLímites (0 = sin límite): ${Object.entries(c.limits).map(([k, v]) => `${k}=${v}`).join(', ')}${p.action === 'tests' ? `\nTestCmd: ${c.testCommand}` : ''}\n\nEl coste puede ser desconocido y una llamada puede superar el saldo monetario. ¿Ejecutar esta acción?`;
+}
 
 // El color nunca es la única señal: los estados con significado llevan además un glifo.
 const GLIFO = { ok: '✓', warn: '!', bad: '✕' };
 export const chip = (t, c) => `<span class="chip ${c || ''}" title="${E(t)}">${GLIFO[c] ? `<i aria-hidden="true">${GLIFO[c]}</i>` : ''}${E(t)}</span>`;
+// Chip que enlaza a otra vista con filtro (attrs: data-go, data-filtro, data-id, data-fase ya escapados por nav.js goAttrs)
+export const chipGo = (t, c, attrs, titulo = '') => `<button class="chip chipbtn ${c || ''}" type="button" ${attrs} title="${E(titulo || t)}">${GLIFO[c] ? `<i aria-hidden="true">${GLIFO[c]}</i>` : ''}${E(t)}</button>`;
+
+// Enlace a un documento de la bóveda: el propio nombre/título abre el editor del panel (ruta relativa a la bóveda; opcionalmente en una línea)
+export const mdRel = d => (typeof d === 'string' ? d : d?.rel || d?.md || d?.ruta || '');
+export const mdLink = (texto, doc, linea = 0, titulo = '') => {
+  const ruta = mdRel(doc);
+  if (!ruta) return E(texto);
+  return `<button class="lnk doclnk" type="button" data-md="${E(ruta)}"${linea ? ` data-linea="${Number(linea) | 0}"` : ''} title="${E(titulo || `Abrir ${ruta}${linea ? ` (línea ${linea})` : ''} en el editor`)}">${E(texto)}</button>`;
+};
 
 export function ring(pct, size, cls) {
   const r = size * 0.375, c = 2 * Math.PI * r, h = size / 2;

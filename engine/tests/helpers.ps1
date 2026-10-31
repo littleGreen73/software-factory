@@ -19,6 +19,8 @@ function New-Case($name, $file, $content) {
     $t = Join-Path $d 'target'
     $g = { git -C $t -c user.name=t -c user.email=t@t @args | Out-Null }
     & $g init -q -b main
+    & $g config user.name 'Fixture'
+    & $g config user.email 'fixture@example.invalid'
     Set-Content (Join-Path $t 'a.txt') 'base'
     & $g add -A; & $g commit -q -m base
     & $g checkout -q -b factory/T-9
@@ -45,4 +47,3 @@ function Run-Stage($dir, $stage, $stub = "VEREDICTO: OK`nRIESGO: bajo", $stub2 =
 function Check($label, $cond) {
     if ($cond) { Write-Host "  OK   $label" } else { Write-Host "  FALLA $label"; $script:fail++ }
 }
-

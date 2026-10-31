@@ -1,0 +1,44 @@
+name: Portable distribution candidate
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify packaging and recovery
+        shell: powershell
+        run: |
+          node --test --test-timeout=120000 engine\tests\offline-package.test.js engine\tests\project-backup.test.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and verify extracted archive
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $bundle = Join-Path $env:RUNNER_TEMP 'factory-portable'
+          $verified = Join-Path $env:RUNNER_TEMP 'factory-extracted'
+          $out = Join-Path $env:RUNNER_TEMP 'factory-delivery'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          $result = node engine\scripts\offline-package.mjs build $PWD.Path $bundle
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $metadata = $result | ConvertFrom-Json
+          $zip = Join-Path $out ("software-factory-" + $metadata.version + "-windows-portable.zip")
+          Compress-Archive -Path (Join-Path $bundle '*') -DestinationPath $zip
+          Expand-Archive -Path $zip -DestinationPath $verified
+          node engine\scripts\offline-package.mjs verify $verified $metadata.manifestSha256
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $metadata | ConvertTo-Json | Set-Content (Join-Path $out 'package-metadata.json') -Encoding UTF8
+          ((Get-FileHash $zip -Algorithm SHA256).Hash.ToLower() + '  ' + (Split-Path $zip -Leaf)) | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ASCII
+          'Unsigned candidate. No Authenticode, trusted signing identity, automatic publication or autonomous exe. Requires Windows, Node 24, PowerShell and Git. Read GUIA_DISTRIBUCION.md inside the archive.' | Set-Content (Join-Path $out 'CANDIDATE.txt') -Encoding ASCII
+      - uses: actions/upload-artifact@v4
+        with:
+          name: portable-candidate
+          path: ${{ runner.temp }}\factory-delivery
+          retention-days: 14
+          if-no-files-found: error

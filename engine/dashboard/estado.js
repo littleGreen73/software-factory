@@ -1,12 +1,11 @@
 // Pestaña Estado: panel de control del proyecto (STATUS declarado) frente a lo real según Git y tareas («auditoría dual»).
 // El panel NO edita el STATUS: registra partes de avance (ficheros nuevos) y muestra cómo actualizarlo con status_update.md.
-import { $, E, chip, ring, postJson, toast } from './ui.js';
+import { $, E, chip, ring, postJson, toast, formatCostUSD, mdLink } from './ui.js';
 import { coBtn } from './consola.js';
 
 const NIVEL = { ok: 'ok', warn: 'warn', bad: 'bad', na: '' };
 const bar = (pct, cls = '') => `<div class="pbar" role="img" aria-label="${pct ?? 0}%"><span class="${cls}" style="width:${Math.max(0, Math.min(100, pct ?? 0))}%"></span></div>`;
 const h = n => (n === null || n === undefined ? '—' : `${Math.round(n * 10) / 10}h`);
-const CMD = 'ejecuta prompts/status_update.md';
 
 // ---------- estaciones de la línea de fases ----------
 export function phaseModel(e) {
@@ -71,7 +70,7 @@ function arbolHTML(z) {
     const cuerpo = rfs.map(r => `<li class="tr-rf"><div class="tr-row"><span class="dot ok"></span><span class="tr-t"><b>${E(r.id)}</b> ${E(r.titulo)}</span></div><ul class="list tr">${ss.filter(s => s.rf.includes(r.id)).map(specItem).join('')}</ul></li>`).join('')
       + (sinRf.length ? `<li class="tr-rf"><div class="tr-row"><span class="dot warn"></span><span class="tr-t"><b>Sin requisito</b></span></div><ul class="list tr">${sinRf.map(specItem).join('')}</ul></li>` : '');
     const completa = f.tareas.total && f.tareas.hechas === f.tareas.total;
-    return `<details class="run"${i === 0 ? ' open' : ''}><summary><b>${E(f.nombre)}</b>${chip(`${f.rf.length} RF`)}${chip(`${f.specs.aprobadas}/${f.specs.total} specs`)}${chip(`${f.tareas.hechas}/${f.tareas.total} tareas`, completa ? 'ok' : '')}</summary>
+    return `<details class="run"${i === 0 ? ' open' : ''}><summary><b>${E(f.nombre)}</b>${aFase(f.codigo, f).rf}${aFase(f.codigo, f).sp}${aFase(f.codigo, f).ta}</summary>
       <ul class="list tr">${cuerpo || '<li class="sub">Sin requisitos ni specs en esta fase</li>'}</ul></details>`;
   }).join('');
   const sueltos = z.rf.filter(r => !r.specs.length);
@@ -89,25 +88,33 @@ const seg = ms => ms >= 60000 ? Math.round(ms / 60000) + ' min' : Math.round(ms 
 function consumoHTML(u) {
   if (!u || !u.hayDatos) return '<div class="muted small">Todavía no hay mediciones. Se anotan solas en <code>.factory/usage.jsonl</code> con cada llamada a un agente real.</div>';
   const t = u.total;
-  const fila = (nombre, sub, v) => `<tr><td class="tn"><b>${E(nombre)}</b>${sub ? `<div class="sub">${E(sub)}</div>` : ''}</td><td>${v.llamadas}${v.reintentos ? ` <span class="sub">(${v.reintentos} reint.)</span>` : ''}</td><td>${kt(v.input + v.cacheRead + v.cacheWrite)}</td><td>${kt(v.output)}</td><td>$${v.costUSD.toFixed(2)}</td><td>${seg(v.wallMs)}</td></tr>`;
+  const usd = v => formatCostUSD(v.costUSD, v.sinCosteUSD);
+  const fila = (nombre, sub, v) => `<tr><td class="tn"><b>${E(nombre)}</b>${sub ? `<div class="sub">${E(sub)}</div>` : ''}</td><td>${v.llamadas}${v.reintentos ? ` <span class="sub">(${v.reintentos} reint.)</span>` : ''}</td><td>${kt(v.input + v.cacheRead + v.cacheWrite)}</td><td>${kt(v.output)}</td><td>${usd(v)}</td><td>${seg(v.wallMs)}</td></tr>`;
   const tabla = filas => `<table class="ctbl"><thead><tr><th>&nbsp;</th><th>Llamadas</th><th>Entrada</th><th>Salida</th><th>Coste*</th><th>Tiempo</th></tr></thead><tbody>${filas}</tbody></table>`;
   const avisos = `${t.reintentos ? chip(`${t.reintentos} reintento(s) por contrato`, 'warn') : ''}${t.timeouts ? chip(`${t.timeouts} timeout(s)`, 'warn') : ''}${t.sinMedir ? chip(`${t.sinMedir} llamada(s) sin medir`) : ''}`;
-  return `<div class="chips">${chip(`${t.llamadas} llamadas`)}${chip(`entrada ${kt(t.input + t.cacheRead + t.cacheWrite)}`)}${chip(`salida ${kt(t.output)}`)}${chip(`coste* $${t.costUSD.toFixed(2)}`, 'wip')}${chip(seg(t.wallMs))}${avisos}</div>
+  return `<div class="chips">${chip(`${t.llamadas} llamadas`)}${chip(`entrada ${kt(t.input + t.cacheRead + t.cacheWrite)}`)}${chip(`salida ${kt(t.output)}`)}${chip(`coste* ${usd(t)}`, 'wip')}${chip(seg(t.wallMs))}${avisos}</div>
     <div class="group">Por agente y modelo</div>${tabla(u.porAgente.map(x => fila(x.agent, x.model, x)).join(''))}
     <div class="group">Por tarea</div>${tabla(u.porTarea.map(x => fila(x.task, '', x)).join(''))}
-    <div class="sub">* Precio de lista de la API: con suscripción no es lo que pagas, sirve para comparar modelos y tareas. «Entrada» incluye la caché.</div>`;
+    <div class="sub">* Solo se suman USD conocidos (precio de lista, no factura ni cuota). Los datos ausentes y los proveedores sin medición USD no son gratuitos; el total es incompleto si aparece coste desconocido. «Entrada» incluye la caché.</div>`;
 }
 
+// Etiqueta que lleva a otra pantalla: Specs o Tareas filtradas por la fase, o a otra tarjeta de esta misma pantalla
+const go = (html, destino, fase, titulo, a = '') => `<button class="chipbtn" type="button" data-go="${destino}" data-fase="${destino === 'scroll' ? '' : E(fase || '')}" data-to="${destino === 'scroll' ? E(a) : ''}" title="${E(titulo)}">${html}</button>`;
+const aFase = (codigo, f) => ({
+  rf: go(chip(`${f.rf.length} RF`), 'specs', codigo, 'Ver las specs de esta fase (cada una indica su RF)'),
+  sp: go(chip(`${f.specs.aprobadas}/${f.specs.total} specs`), 'specs', codigo, 'Ver las specs de esta fase'),
+  ta: go(chip(`${f.tareas.hechas}/${f.tareas.total} tareas`, f.tareas.total && f.tareas.hechas === f.tareas.total ? 'ok' : ''), 'tareas', codigo, 'Ver las tareas de esta fase'),
+});
 export function estadoHTML(e) {
   const s = e.status, a = e.auditoria, c = e.comparativa, r = e.resumen, z = e.traza;
   const tzChips = codigo => {
     const f = z && z.fases.find(x => x.codigo === codigo);
-    return f ? `${chip(`${f.rf.length} RF`)}${chip(`${f.specs.aprobadas}/${f.specs.total} specs`)}${chip(`${f.tareas.hechas}/${f.tareas.total} tareas`, f.tareas.total && f.tareas.hechas === f.tareas.total ? 'ok' : '')}` : '';
+    return f ? (({ rf, sp, ta }) => `${rf}${sp}${ta}`)(aFase(codigo, f)) : '';
   };
   const avisos = [];
-  if (s.plantilla) avisos.push(['El STATUS sigue siendo la plantilla', `Rellénalo con <code>prompts/prompt_inicio_cliente.md</code> o <code>${CMD}</code>. Mientras tanto se muestra solo lo real según el TEC y la cola.`, 'prompt_inicio_cliente.md']);
-  if (c.desactualizado) avisos.push(['El STATUS está desactualizado', `Su última actualización (${E(s.ultimaActualizacion)}) es anterior a la última actividad (commits o tareas cerradas). Registra un parte y ejecuta <code>${CMD}</code>.`, 'status_update.md']);
-  if (r.partesSinAplicar) avisos.push([`${r.partesSinAplicar} parte(s) de avance sin aplicar`, `Ejecuta <code>${CMD}</code>: usará tus notas y la foto técnica del parte.`, 'status_update.md']);
+  if (s.plantilla) avisos.push(['El STATUS sigue siendo la plantilla', `Rellénalo con el prompt <code>prompt_inicio_cliente.md</code> o el de actualizar el STATUS. Mientras tanto se muestra solo lo real según el TEC y la cola.`, 'prompt_inicio_cliente.md']);
+  if (c.desactualizado) avisos.push(['El STATUS está desactualizado', `Su última actualización (${E(s.ultimaActualizacion)}) es anterior a la última actividad (commits o tareas cerradas). Registra un parte y actualiza el STATUS con la IA.`, 'status_update.md']);
+  if (r.partesSinAplicar) avisos.push([`${r.partesSinAplicar} parte(s) de avance sin aplicar`, `Actualiza el STATUS con la IA: usará tus notas y la foto técnica del parte.`, 'status_update.md']);
   const banner = avisos.map(([t, m, f]) => `<div class="card alert"><div class="label">${t}</div><div class="small">${m}</div>${f ? `<div class="actions">${coBtn(f)}</div>` : ''}</div>`).join('');
 
   const anotadas = fase => e.partes.filter(p => p.fase && p.fase.toLowerCase() === String(fase || '').toLowerCase()).reduce((x, p) => x + p.horas, 0);
@@ -117,12 +124,12 @@ export function estadoHTML(e) {
       <div class="muted small">${f.responsable ? E(f.responsable) + ' · ' : ''}Deadline: ${E(f.deadline || 'sin fecha')}${f.vencida ? ' ' + chip('vencido', 'warn') : ''}</div>
       <div class="lbl2"><span>Declarado en el STATUS</span><b>${f.pct ?? '—'}%</b></div>${bar(f.pct, '')}
       <div class="lbl2"><span>Real (Git y tareas)</span><b>${f.tecnico ? f.tecnico.pct + '%' : '—'}</b></div>${f.tecnico ? bar(f.tecnico.pct, 'g') : '<div class="sub">Sin tareas del TEC para esta fase</div>'}
-      <div class="chips">${tzChips(f.codigo)}${f.nivel !== 'na' && f.desvio ? chip(`desvío ${f.desvio > 0 ? '+' : ''}${f.desvio}`, NIVEL[f.nivel]) : ''}
-        ${chip(`declaradas ${h(f.horasHechas)} / ${h(f.horasTotal)}`)}
-        ${f.tecnico && f.tecnico.horasTotal ? chip(`TEC ${h(f.tecnico.horasHechas)} / ${h(f.tecnico.horasTotal)} (tareas cerradas)`) : ''}
-        ${anotadas(f.codigo) ? chip(`anotadas ${h(anotadas(f.codigo))}`, 'wip') : ''}</div></div>`;
+      <div class="chips">${tzChips(f.codigo)}${f.nivel !== 'na' && f.desvio ? go(chip(`desvío ${f.desvio > 0 ? '+' : ''}${f.desvio}`, NIVEL[f.nivel]), 'scroll', '', 'Ver la auditoría: declarado frente a real', 'aud-dual') : ''}
+        ${go(chip(`declaradas ${h(f.horasHechas)} / ${h(f.horasTotal)}`), 'scroll', '', 'Ver la auditoría declarada en el STATUS', 'aud-dual')}
+        ${f.tecnico && f.tecnico.horasTotal ? go(chip(`TEC ${h(f.tecnico.horasHechas)} / ${h(f.tecnico.horasTotal)} (tareas cerradas)`), 'tareas', f.codigo, 'Ver las tareas de esta fase') : ''}
+        ${anotadas(f.codigo) ? go(chip(`anotadas ${h(anotadas(f.codigo))}`, 'wip'), 'scroll', '', 'Ver los partes de avance', 'partes-card') : ''}</div></div>`;
   });
-  const sinFila = c.sinFila.length ? `<div class="card alert"><div class="label">Fases del TEC que no están en el STATUS</div><div class="small">${c.sinFila.map(E).join(', ')}: añádelas con ${'<code>' + CMD + '</code>'}.</div><div class="actions">${coBtn('status_update.md')}</div></div>` : '';
+  const sinFila = c.sinFila.length ? `<div class="card alert"><div class="label">Fases del TEC que no están en el STATUS</div><div class="small">${c.sinFila.map(E).join(', ')}: añádelas con la IA.</div><div class="actions">${coBtn('status_update.md')}</div></div>` : '';
 
   const decl = s.auditoria.filas.length
     ? `<ul class="list">${s.auditoria.filas.map(f => `<li><span class="dot ${/✅/.test(f.resultado) ? 'ok' : /⚠|❌/.test(f.resultado) ? 'warn' : ''}"></span><div class="main"><div><b>${E(f.fuente)}</b> · ${E(f.comprobado)}</div><div class="sub">${E(f.resultado)}</div></div></li>`).join('')}</ul>`
@@ -134,8 +141,8 @@ export function estadoHTML(e) {
     <li><span class="dot ${a.limpio ? 'ok' : 'warn'}"></span><div class="main">Árbol de trabajo ${a.limpio ? 'limpio' : 'con cambios sin commitear'}</div></li>
     ${a.incoherencias.map(i => `<li><span class="dot warn"></span><div class="main">${E(i)}</div></li>`).join('') || '<li><span class="dot ok"></span><div class="main">Sin incoherencias entre tareas y commits</div></li>'}</ul>`;
 
-  const partes = e.partes.slice().reverse().map(p => `<li><span class="dot ${p.aplicado ? 'ok' : 'warn'}"></span><div class="main"><div>${E(p.fecha)}${p.fase ? ' · ' + E(p.fase) : ''}${p.horas ? ' · ' + h(p.horas) : ''}</div><div class="sub">${E(p.nombre)}</div></div>${chip(p.aplicado ? 'aplicado' : 'sin aplicar', p.aplicado ? 'ok' : 'warn')}
-    <div class="docact"><a class="lnk" href="obsidian://open?path=${encodeURIComponent(p.ruta)}">Abrir</a><button class="lnk" type="button" data-act="copy" data-text="${E(p.ruta)}">Copiar ruta</button></div></li>`).join('');
+  const partes = e.partes.slice().reverse().map(p => `<li><span class="dot ${p.aplicado ? 'ok' : 'warn'}"></span><div class="main"><div>${E(p.fecha)}${p.fase ? ' · ' + E(p.fase) : ''}${p.horas ? ' · ' + h(p.horas) : ''}</div><div class="sub">${mdLink(p.nombre, p)}</div></div>${chip(p.aplicado ? 'aplicado' : 'sin aplicar', p.aplicado ? 'ok' : 'warn')}
+    <div class="docact"><button class="lnk" type="button" data-act="copy" data-text="${E(p.ruta)}">Copiar ruta</button></div></li>`).join('');
 
   return `${banner}${sinFila}<div id="asm-slot"></div>
     <div class="grid pgrid">${fasesTarjetas.join('') || '<div class="card"><div class="muted">El STATUS no tiene tabla de fases; se muestran las fases del TEC en la línea de arriba.</div></div>'}</div>
@@ -144,16 +151,16 @@ export function estadoHTML(e) {
       <div class="card fit tall"><div class="label">Huecos de trazabilidad · ${z.huecos.length}</div>${huecosHTML(z)}</div></div>` : ''}
     ${e.consumo ? `<div class="label-out">Consumo de los agentes</div>
     <div class="grid wide"><div class="card fit tall"><div class="label">Tokens, coste y tiempo · por agente, modelo y tarea</div>${consumoHTML(e.consumo)}</div></div>` : ''}
-    <div class="label-out">Auditoría dual</div>
+    <div class="label-out" id="aud-dual">Auditoría dual</div>
     <div class="grid wide"><div class="card fit"><div class="label">Declarada en el STATUS${s.auditoria.fecha ? ` (${E(s.auditoria.fecha)})` : ''}</div>${decl}</div>
       <div class="card fit"><div class="label">Calculada ahora · técnica (Git y tareas)</div>${real}</div></div>
     <div class="grid wide">
       <div class="card fit short"><div class="label">Bloqueos</div>${lista(s.bloqueos, 'Sin bloqueos declarados.')}</div>
       <div class="card fit short"><div class="label">Pendientes del usuario</div>${lista(s.pendientes, 'Nada pendiente.')}</div>
       <div class="card fit short"><div class="label">Riesgos abiertos</div>${lista(s.riesgos, 'Sin riesgos declarados.')}</div>
-      <div class="card fit short"><div class="label">Parte de avance (negocio + foto técnica)</div>
+      <div class="card fit short" id="partes-card"><div class="label">Parte de avance (negocio + foto técnica)</div>
         <div class="muted small">Anota lo que no se deduce del código (reuniones, aprobaciones, horas tuyas). Se guarda con la foto técnica de ahora como un fichero nuevo; el STATUS lo actualizas con el prompt.</div>
-        <div class="cmd"><code>${CMD}</code> <button class="lnk" type="button" data-act="copy" data-text="${CMD}">Copiar</button> ${coBtn('status_update.md')}</div>
+        <div class="cmd">${coBtn('status_update.md')}</div>
         <div class="actions"><button class="btn sm" type="button" data-act="parte">+ Registrar parte</button></div>
         ${partes ? `<ul class="list docs" style="margin-top:12px">${partes}</ul>` : ''}</div>
     </div>`;

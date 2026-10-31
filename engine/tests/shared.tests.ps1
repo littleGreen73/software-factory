@@ -19,6 +19,7 @@ function New-TaskFile($d, $file, $id, $proyecto) {
 function Clear-Queue($d) {
     $dir = Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\pending'
     Get-ChildItem $dir -Filter *.md | Remove-Item
+    foreach ($k in 'blocked', 'done', 'discarded') { Get-ChildItem (Join-Path (Split-Path $dir) $k) -Filter *.md -ErrorAction SilentlyContinue | Remove-Item }
     Remove-Item (Join-Path $d '.factory\state.json') -ErrorAction SilentlyContinue
 }
 
@@ -84,5 +85,60 @@ Clear-Queue $d
 [IO.File]::WriteAllText((Join-Path $q 'T-1-mac.md'), "---`nid: T-1`nentorno: $mac`n---`ntarea", [Text.UTF8Encoding]::new($false))
 $r = Run-Stage $d 'next' $null
 Check 'solo con tareas de Mac: cola vacía y las nombra como manuales' ($r.empty -eq $true -and @($r.manuales) -contains 'T-1')
+
+Write-Host 'Puerta de fase y «Depende»'
+function New-Fase($q, $file, $id, $fase, $extra = '', $dir = 'pending') {
+    $dd = Join-Path (Split-Path $q) $dir; New-Item -ItemType Directory -Force $dd | Out-Null
+    Set-Content (Join-Path $dd $file) "---`nid: $id`norigen: `"TEC-01 · $fase · X`"`n$extra---`ntarea" -Encoding UTF8
+}
+$d = New-Case 'fases' 'src\ok.js' 'export const a = 1;'
+Clear-Queue $d
+$q = Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\pending'
+New-Fase $q 'T-1-a.md' 'T-1' 'F1'
+New-Fase $q 'T-2-b.md' 'T-2' 'F2'
+$r = Run-Stage $d 'next' $null
+Check 'F1 abierta: toma T-1' ($r.id -eq 'T-1')
+Clear-Queue $d
+New-Fase $q 'T-2-b.md' 'T-2' 'F2'
+New-Fase $q 'T-1-a.md' 'T-1' 'F1' "en_espera: true`n"
+$r = Run-Stage $d 'next' $null
+Check 'una tarea en espera de F1 mantiene F1 abierta: T-2 espera' ($r.empty -eq $true -and $r.esperaFase.'T-2')
+Clear-Queue $d
+Remove-Item (Join-Path $q '..\blocked\*') -ErrorAction SilentlyContinue
+New-Fase $q 'T-2-b.md' 'T-2' 'F2'
+New-Fase $q 'T-1-a.md' 'T-1' 'F1' '' 'blocked'
+$r = Run-Stage $d 'next' $null
+Check 'una bloqueada de F1 frena F2' ($r.empty -eq $true -and $r.esperaFase.'T-2')
+Remove-Item (Join-Path $q '..\blocked\*')
+New-Fase $q 'T-1-a.md' 'T-1' 'F1' '' 'done'
+New-Fase $q 'T-0-a.md' 'T-0' 'F1' '' 'discarded'
+$r = Run-Stage $d 'next' $null
+Check 'F1 hecha o descartada: F2 pasa' ($r.id -eq 'T-2')
+Clear-Queue $d
+New-Fase $q 'T-1-a.md' 'T-1' 'F1' '' 'blocked'
+New-Fase $q 'T-2-b.md' 'T-2' 'F2' "prioridad: urgente`n"
+$r = Run-Stage $d 'next' $null
+Check 'urgente se salta la fase' ($r.id -eq 'T-2')
+Clear-Queue $d
+New-Fase $q 'T-2-b.md' 'T-2' 'F2' "tipo: hotfix`n"
+$r = Run-Stage $d 'next' $null
+Check 'hotfix se salta la fase' ($r.id -eq 'T-2')
+Clear-Queue $d
+Set-Content (Join-Path $q 'T-3-sinfase.md') "---`nid: T-3`n---`ntarea" -Encoding UTF8
+$r = Run-Stage $d 'next' $null
+Check 'sin fase no se bloquea (aunque F1 siga abierta)' ($r.id -eq 'T-3')
+Clear-Queue $d
+Set-Content (Join-Path $q 'T-4-dep.md') "---`nid: T-4`n---`n(Depende de: T-5, T-6 · RF: —)" -Encoding UTF8
+New-Fase $q 'T-5-x.md' 'T-5' 'F1'
+$r = Run-Stage $d 'next' $null
+Check 'T-5 (sin dependencias) sale antes' ($r.id -eq 'T-4' -or $r.id -eq 'T-5')
+Clear-Queue $d
+Set-Content (Join-Path $q 'T-4-dep.md') "---`nid: T-4`n---`n(Depende de: T-5, T-6 · RF: —)" -Encoding UTF8
+New-Fase $q 'T-5-x.md' 'T-5' 'F1' '' 'done'
+$r = Run-Stage $d 'next' $null
+Check 'dependencia T-6 sin cerrar: espera' ($r.empty -eq $true -and $r.esperaDepende.'T-4' -match 'T-6' -and $r.esperaDepende.'T-4' -notmatch 'T-5')
+New-Fase $q 'T-6-x.md' 'T-6' 'F1' '' 'discarded'
+$r = Run-Stage $d 'next' $null
+Check 'dependencias hechas/descartadas: pasa' ($r.id -eq 'T-4')
 
 if ($fail) { Write-Host "`n$fail comprobación(es) fallida(s)"; exit 1 } else { Write-Host "`nTodo OK" }

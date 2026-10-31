@@ -20,6 +20,28 @@ tarea → spec_writer → builder → reviewer → tests → cierre
 
 ## 2. Tu rutina diaria (5 pasos)
 
+### ODD → SDD → TDD, con escenarios BDD por incremento
+
+**F0, F1… son incrementos**, no estados del pipeline. Cada fase empieza con su `REQ-Fn-NN`: resultado de negocio esperado, destinatario/situación actual, indicador y objetivo verificable, fuente de evidencia y cuándo evaluarlo. Si faltan métricas se dejan pendientes, no se inventan. «Nuevo REQ» pide fase y resultado; conserva los REQ previos.
+
+La spec concreta ese REQ en FR/SC y escenarios identificados `EA-NNN`: **Dado** un contexto, **Cuando** una acción, **Entonces** un resultado observable, incluidos errores/casos límite. La revisión no equivale a aprobación: una tarea con `spec: SPEC-NNN` espera hasta que esa spec esté **Aprobada o Implementada**, incluso si es urgente/hotfix. Builder 1.1.0 convierte cada escenario en tests antes del código y deja trazabilidad escenario → test, con evidencia rojo/verde; no necesita un framework BDD nuevo. Un comportamiento ya cubierto se demuestra verde, sin romperlo para fabricar un rojo.
+
+Las specs/REQ existentes se conservan, igual que las plantillas personalizadas de bóvedas adoptadas. Antes de implementar una spec antigua, completa sus escenarios y trazabilidad con `spec_revision`; no hay migración o reaprobación automática. Los nuevos RF usan identificadores libres del proyecto, no reinician su numeración en cada fase.
+
+En **Diseño**, el selector abre la primera fase no cerrada del STATUS y permite cambiar de incremento o consultar el resumen global. Requisitos, specs, TEC/backlog y contadores de cola se separan por fase; propuesta/material/wiki son contexto transversal. Documentos sin fase quedan en **Sin fase asignada**: no completan otra fase. Los chips llevan el filtro de fase a Tareas/Specs; las acciones masivas respetan ese filtro. La API conserva el resumen global si no se envía `fase`; admite `auto`, `F0`, `F1…` y `SIN-FASE`. Las fases desconocidas devuelven error.
+
+El motor mantiene la puerta de fase y «Depende»: no toma trabajo de una fase posterior mientras falte diseño/desarrollo previo. Urgente/hotfix conserva la excepción de fase/dependencias, **no** la de aprobación de spec. Tener todo el backlog enviado o descartado no aprueba specs ni acredita el resultado de negocio: su evidencia se revisa aparte.
+
+**Descartar exige motivo y confirmación expresa**, tanto en la ficha como en «Enviar a Desarrollo». Se aplica a todos los descartes, también en fases abiertas, para no depender de un STATUS atrasado. Cancelar o dejar el motivo vacío no envía la petición. La API exige `confirmar: true` y `motivo` de 1–200 caracteres antes de mutar el lote; una tarea en curso/hecha sigue protegida y un `state.json` corrupto bloquea el descarte. La tarea se conserva en `discarded` y puede restaurarse; el motivo queda registrado. El descarte puede cambiar el avance técnico, pero no certifica el resultado de negocio.
+
+### Aprender sin tocar un proyecto
+
+En el primer inicio se ofrece **Aprender con la demo** o **Continuar sin tutorial**. La demo recorre las fases de Diseño y Desarrollo, edición de una nota, revisión de un diff y recuperación de una pausa: sus datos son ficticios, no registra proyectos, no ejecuta Git ni envía prompts. Es independiente del proyecto `demo` que ya tengas.
+
+Desde **Más → Configuración general** puedes activar/desactivar las ayudas, continuar o reiniciar el recorrido (con confirmación). El progreso y la nota didáctica se guardan en este navegador; no se sincronizan entre equipos. Desactivar las ayudas no cambia permisos ni confirmaciones. **Ayuda de esta fase** explica las entradas, resultados y condiciones de avance de las fases reales, pero no ejecuta acciones.
+
+En un proyecto real, cada mensaje del chat pide confirmación y puede enviar contexto al proveedor. Aplicar una propuesta es otra confirmación; si el archivo ha cambiado desde que viste el diff, se rechaza la aplicación y debes actualizarlo y revisarlo de nuevo.
+
 1. **Escribe la tarea.** Copia `vault\03_Arquitectura_y_Codigo\tasks\_plantilla.md` a `tasks\pending\T-NNN-nombre.md` y rellénala (ver «Cómo escribir una buena tarea»).
 2. **Lanza la factory:**
    ```bash
@@ -131,6 +153,20 @@ El panel **no ejecuta IA**: para generar o revisar con IA, cada etapa muestra el
 
 El botón **Guía** (arriba a la derecha) abre esta guía y la de configuración sin salir del panel.
 
+## 6d. Fases, Documentos y chat con la IA
+- **Orden de fases:** la factory no pasa a una tarea de otra fase hasta terminar la anterior ni mientras falte una «Depende de». Si algo no puede esperar, márcalo `prioridad: urgente` o `tipo: hotfix`.
+- **Navegación:** pincha una tarea en cola o una rama por revisar y se abre su ficha en Tareas; los chips de las tarjetas de Diseño te llevan a la vista filtrada.
+- **Documentos:** pestaña con el árbol de la bóveda, pestañas de edición, previa, `[[wikilinks]]` y backlinks. Guarda con Ctrl+S. Ya no hace falta Obsidian; queda «Abrir la bóveda en Obsidian» en el menú «Más».
+- **Consola → Chat con la IA:** pregunta lo que quieras del proyecto y su bóveda. Si propone cambios, verás un diff y solo se aplican si pulsas «Aplicar». Cada mensaje gasta cuota. Si la consola pierde la conexión, usa «Reintentar» (también reintenta sola).
+
+### Documentos, requisitos y wiki enlazados
+- **El título es el enlace.** En Diseño, Estado y las fichas ya no hay botones «Abrir»: pincha el título del documento (H1 o `titulo:` del frontmatter; si no hay, el nombre) y se abre en el editor. «Copiar ruta» sigue disponible. Las bóvedas adoptadas (unión a otra carpeta) ya no dan «enlace fuera de la bóveda».
+- **FR y RF con título.** Las fichas muestran «FR-001 · Título» y «RF-01 · Título»; al pincharlos se abre la spec o el REQ **en esa línea** (reutiliza la pestaña si ya estaba abierta). Si un RF no está definido en ningún REQ verás «no encontrado». Escribe cada FR como `- **FR-001**: Título corto — La app DEBE …` y cada RF como `- **RF-01**: Título corto — …`; Diseño lista en «Avisos» los documentos, FR y RF sin título.
+- **Wiki.** Los chips con 0 notas salen atenuados con «+» para crear la primera. Todos abren el visor del wiki, que enseña el frontmatter como chips (las fuentes son enlaces), navega los `[[wikilinks]]` (si no existe la nota, ofrece crearla) y tiene «Editar» en cada página.
+- **Dudas.** El chip «! N dudas» abre la pestaña **Dudas** del visor: título, descripción, origen y enlace de cada nota de `revisar/`. «Marcar resuelta» pide confirmación, pone `estado: resuelta` y la mueve a `revisar/resueltas/`. En Documentos las dudas llevan la etiqueta *duda*, un aviso encima del documento y el filtro «Solo dudas».
+- **Selector de fase** con el mismo estilo que el selector de proyecto.
+- **Modo foco.** Pulsa una etapa del tren (o «Siguiente acción»): se oscurecen las demás tarjetas, la vía hasta esa etapa se ilumina y su tarjeta se centra y resalta. Un segundo clic abre su contenido (Requisitos → «Nuevo REQ», Wiki → visor…). Sale con Esc o clic fuera. La etapa que toca dice «Siguiente»; las posteriores, «Bloqueada por …». Con «reducir movimiento» el resalte es estático.
+
 ## 6c. Estado y auditoría dual (paso 5 de la bóveda)
 
 La pestaña **Estado** es el panel de control del proyecto: lee `00_STATUS_CLIENTE.md` y lo compara con lo que **realmente** hay en el repo. Encima de las pestañas hay una **franja fija** con la fase activa, el % declarado, el % real, las horas y un semáforo.
@@ -237,3 +273,109 @@ La tarjeta **Trazabilidad por fase** muestra el árbol (fase → requisito → s
 | Ver el estado de la tarea en curso | `engine\scripts\factory.ps1 -Project x -Stage status` |
 | Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) y `node --test engine\tests\server.test.js engine\tests\estado.test.js engine\tests\contrast.test.js` (el panel) |
 | Regresión con agentes reales | `engine\regression\regress.ps1` |
+
+## 10. Datos locales, búsquedas e historial
+
+**Markdown y JSONL siguen siendo la fuente de verdad.** El panel crea un índice derivado por proyecto en `.factory\documents.sqlite` mediante SQLite integrado en Node 24. No sustituye `state.json`, el registro de proyectos ni los escritores PowerShell. No es un servidor ni una solución multiusuario.
+
+El esquema 2 añade metadatos estructurados de tareas/specs, compartiendo las reglas del lector original. Estado, fichas, objetos y trazabilidad consultan esa proyección; la auditoría técnica usa también tareas, fechas y TEC del índice, manteniendo las consultas Git en vivo. En bóvedas compartidas se excluyen tareas de otros proyectos sin ocultar el conocimiento compartido. La migración desde esquema 1 completa los registros que falten sin editar los Markdown. Un documento estructurado demasiado grande causa un error explícito: no se presenta como una cola o trazabilidad vacía.
+
+Las escrituras confirmadas por la API invalidan las cachés después de terminar la respuesta; los cambios externos convergen al reconciliar. Diseño consulta requisitos, specs, TEC y tareas del índice; Desarrollo obtiene la cola indexada y no muestra como propias las tareas en espera de otro proyecto. Los adjuntos, logs, Git, estado del motor y algunos detalles siguen consultándose en archivos; no se ha eliminado toda lectura del sistema de archivos ni se ha paginado el modelo completo de tareas. Un `state.json` dañado produce un aviso también en Desarrollo.
+
+Documentos, búsquedas, backlinks, conversaciones y mensajes se cargan por páginas, con botones para cargar más. Los wikilinks se resuelven contra el índice completo aunque el documento no esté cargado en el árbol. Si un nombre es ambiguo, se indica: no se elige un archivo arbitrariamente. El orden documental es estable mientras no cambien los archivos; si hay altas/bajas durante la paginación, vuelve a actualizar y recorrer las páginas.
+
+La primera consulta indexa la bóveda; después se reconcilian cambios externos al consultar. El intervalo se adapta al coste del escaneo, entre 2 y 60 segundos, para no recorrer continuamente una bóveda grande. **Actualizar índice**, en Documentos, fuerza una reconciliación inmediata y muestra fecha, cambios y archivos demasiado grandes para indexar su contenido. Estos últimos sí aparecen en el listado. La indexación trabaja fuera del hilo HTTP. No se ofrece una capacidad máxima garantizada: depende del disco, los tamaños y el número de proyectos.
+
+Los chats conservan los índices originales de mensajes y propuestas. Las líneas JSONL finales incompletas se reintentan; una línea ya terminada pero inválida genera un error visible, no se descarta silenciosamente. Corrige o recupera el archivo fuente antes de reintentar. No borres el historial para arreglar el índice.
+
+Aplicar una propuesta consulta solo su registro indexado y comprueba que tanto el historial como el documento siguen en la versión revisada. Enviar otro mensaje rechaza un registro final incompleto; si el registro final está completo pero no tiene salto de línea, añade el separador sin fusionarlo con el nuevo. Para preparar el contexto del agente se leen hacia atrás los últimos 13 mensajes de usuario/asistente, no todo el historial; cada registro tiene un límite de 4 MiB.
+
+Si el índice está dañado: detén el panel y los escritores, conserva una copia del proyecto, aparta **solo** `.factory\documents.sqlite` y su posible `-journal`, y abre de nuevo el panel para reconstruirlo. Nunca borres `vault`, JSONL, `state.json`, `budget.json` o los backups para reconstruir una caché. Los errores de versión, bloqueo o permisos se muestran; no se reinician datos silenciosamente.
+
+Una versión anterior del motor puede rechazar un esquema más nuevo. No fuerces el número de esquema: restaura una copia compatible o reconstruye únicamente el índice derivado con la versión elegida, conservando siempre las fuentes. Esto no equivale a un actualizador con rollback automático.
+
+Para una copia nueva del motor existe un paquete offline con manifiesto y comprobación SHA-256, descrito en `GUIA_CONFIGURACION.md`. No incluye proyectos ni credenciales y no sustituye tu instalación actual. Requiere una huella obtenida por un canal de confianza; no equivale a una distribución firmada.
+
+La retirada offline de una copia portable solo elimina archivos de aplicación sin modificar que consten en su manifiesto. Conserva datos, archivos modificados y carpetas, y exige declarar que has detenido los escritores. No borres recursivamente la carpeta instalada para intentar desinstalarla: puede contener tu registro y credenciales.
+
+La actualización offline puede prepararse en una carpeta nueva conservando registro y credenciales y dejando intacta la instalación anterior. No activa versiones ni migra proyectos: consulta `GUIA_CONFIGURACION.md`. Antes de usar el motor nuevo, conserva copias offline de los proyectos externos. Volver al lanzador anterior no revierte cambios posteriores en esos proyectos ni publicaciones.
+
+La regresión local construye el paquete del código real, instala dos copias y abre el dashboard actualizado con un proyecto ficticio externo. Comprueba el registro, la configuración, el editor y el aviso MIT sin lanzar IA. Esta prueba no sustituye instalar en un Windows limpio ni recuperar proyectos modificados por una versión nueva.
+
+La plantilla distribuida está en `template\vault`: incluye `AGENTS.md` y los diez prompts del flujo en `prompts`. Los tres agentes base se distribuyen en `engine\prompts`. Al crear un proyecto nuevo se copia la plantilla; al adoptar una bóveda existente se añaden únicamente los archivos obligatorios que falten, sin sobrescribir instrucciones o prompts personalizados.
+
+### Documentación en bruto, wiki y entregables
+
+Deposita el material del proyecto en `02_Requisitos_y_Consultoria\inputs_cliente`; conserva los originales y añade una fuente nueva para correcciones. Ejecuta `prompts\wiki_compilar.md` para crear o actualizar notas por concepto en `wiki`, con `fuentes`, wikilinks, índice y registro. Los documentos oficiales (propuesta, REQ, specs y TEC) se enlazan, no se duplican en el wiki. Contradicciones y requisitos pendientes van a revisión, no se convierten automáticamente en decisiones aprobadas.
+
+Antes de generar un documento consolidado, revisa fuentes nuevas y versiones posteriores, completa la compilación y resuelve o identifica contradicciones. Que una fuente aparezca en `fuentes` no demuestra que se haya procesado íntegramente ni que su última versión esté incorporada. Solicita el entregable con tema, público, fuentes vigentes, destino y estado de borrador; conserva los documentos existentes. `manual_usuario.md` parte de la bitácora y requisitos completados: incorpora explícitamente wiki, specs y decisiones vigentes si quieres un manual integral.
+
+La skill portable **sube-conocimiento** está en `.github\skills\sube-conocimiento`, incluida en el paquete. Primero conserva la documentación solicitada en la bóveda del proyecto y después transfiere solo una síntesis reutilizable anonimizada a la general. No sustituye compilar el wiki ni autoriza compartir originales confidenciales. Su README explica instalación en Claude/Copilot y uso como instrucciones en ChatGPT; sin acceso autorizado a archivos, ChatGPT solo puede preparar la salida, no guardarla en carpetas locales.
+
+Las tareas enlazadas a issues conservan su URL completa en `issue:`. El motor identifica el cierre con `owner/repo#N`; la publicación abrevia a `#N` solo cuando corresponde al mismo repositorio destino. Así evita cerrar otra issue con igual número. El cierre sucede al integrar en la rama por defecto, no al abrir el PR; el enlace no concede permisos sobre repositorios ajenos. Consulta `GUIA_DISTRIBUCION.md` para CI, trabajo parcial y reapertura explícita.
+
+También ensaya la recuperación ante datos incompatibles simulados: restaura documentos, historial y presupuesto en otro destino y abre esa copia con el motor anterior, conservando el proyecto alterado. Debes seleccionar explícitamente la ruta restaurada y mantener detenidos los escritores; no basta cambiar el lanzador. La actualización rechaza versiones inferiores, y la copia previa comprueba todo el inventario y sus hashes antes de publicarse. No deshace publicaciones ni certifica migraciones de versiones futuras.
+
+La base debe estar en disco local, fuera de carpetas sincronizadas y unidades de red. Se rechazan rutas UNC y enlaces para la base, pero no se garantiza detectar todos los discos mapeados ni proveedores de sincronización. Una bóveda adoptada puede seguir enlazada; su índice no debe sincronizarse. No hay limpieza automática de historiales ni de `.factory\md-backups`: revisa su crecimiento y conserva copias antes de una retención manual.
+
+### Medición reproducible de crecimiento
+
+`node engine\scripts\benchmark-storage.mjs` crea y elimina proyectos temporales sintéticos con 721, 2.500 y 10.000 documentos, más diez registros de chat por documento. No consulta proyectos registrados, Git ni proveedores. También admite cantidades explícitas: `node engine\scripts\benchmark-storage.mjs 721 2500`. Devuelve JSON con latencias, lecturas lógicas de Markdown, memoria del proceso, tamaño de base y respuestas paginadas.
+
+Medición local con Node 24.21.0/Windows x64, documentos de unos 3,8 KB y diez búsquedas por caso, anterior a añadir los metadatos estructurados del esquema 2:
+
+| Documentos | Indexación inicial | Diez escaneos | Diez búsquedas indexadas |
+|---|---|---|---|
+| 721 | 2,67 s | 3,28 s | 25,68 ms |
+| 2.500 | 9,10 s | 17,50 s | 58,17 ms |
+| 10.000 | 59,41 s | 47,82 s | 45,64 ms |
+
+El caso mayor incluye 100.000 registros de chat: base de 219,4 MiB y pico de memoria del proceso de 263,1 MiB. Una página de 200 rutas ocupó unos 3,5 KB; una de 40 mensajes, unos 14,7 KB. Reconciliar sin cambios todavía recorrió metadatos y tardó unos 7 s: de ahí el intervalo adaptativo y la actualización manual.
+
+Medición HTTP posterior con el esquema actual: `node engine\scripts\benchmark-http.mjs 10000` crea exclusivamente una fixture temporal (10.000 documentos, 1.000 tareas, 500 specs y 100.000 mensajes), sirve en un puerto libre y cierra servidor/worker al terminar. Verifica paginación sin duplicados, cantidades de objetos, chat acotado y actualización de una edición externa. No toca el registro real ni ejecuta proveedores.
+
+En este equipo, la primera indexación HTTP tardó 50,28 s y reconciliar sin cambios 11,71 s; listar las 10.000 rutas paginadas tardó 488 ms. Las búsquedas calientes tardaron 7,93–38,41 ms; las páginas de chat, 5,93–8,80 ms. La respuesta de objetos completa ocupó 590.261 bytes y Diseño 149.215 bytes: todavía no están paginadas. Base de 184.373.248 bytes y RSS muestreado de 196.194.304 bytes, no un pico aislado por worker. Es una prueba sintética con cachés y carga variable del equipo, no una garantía de capacidad ni instalación limpia. El coste de reconciliar metadatos sigue siendo una limitación visible.
+
+Son consultas directas al índice, no latencias HTTP completas ni garantías de capacidad. La caché del sistema y la carga del equipo afectan al resultado. Las lecturas medidas excluyen E/S nativa de SQLite y operaciones de metadatos; cero bytes Markdown no significa cero acceso al disco. La base incluye tanto documentos como historial, no solo el índice textual.
+
+## 11. Límites de llamadas y gasto
+
+En `factory.psd1` de cada proyecto puedes añadir los límites siguientes; **0 los desactiva** y los proyectos existentes mantienen su comportamiento:
+
+```powershell
+MaxCallsPerTask = 10
+MaxCallsPerProject = 100
+MaxCostUSDPerTask = 2
+MaxCostUSDPerProject = 20
+```
+
+Cada intento real reserva una llamada **antes** de lanzar el proveedor; cuentan reintentos, respaldo, chat y asistentes. Los límites de tarea cubren spec/build/review; chat y asistentes cuentan a nivel de proyecto. Los contadores se conservan en `.factory\budget.json` con bloqueo y copia `.previous`, también al reiniciar. Empiezan con esta funcionalidad; no importan automáticamente el consumo anterior de `usage.jsonl`.
+
+El límite de llamadas es determinista. El monetario impide **nuevas** llamadas cuando se alcanzó el gasto conocido o hay coste desconocido: una llamada ya autorizada puede superar el saldo. No es un límite duro de facturación. Codex/Copilot sin USD, errores sin medición y reservas interrumpidas no se interpretan como gratuitos. El panel distingue USD conocidos de llamadas con coste desconocido; el precio de lista no es tu factura ni tu cuota disponible. No hay consulta automática de tu saldo al proveedor.
+
+Al alcanzar un límite la tarea se pausa por `presupuesto`; el chat deja un mensaje de error. Revisa la configuración y las reservas antes de reanudar. No borres contadores ni restaures `.previous` para eludir el límite: una reserva pendiente puede corresponder a una llamada realmente cobrada. Recuperar un contador dañado requiere reconciliar también los intentos posteriores.
+
+## 12. Copias sin escritores y diagnóstico
+
+La utilidad de copia es **offline**: detén el dashboard, el motor, los agentes y cualquier editor que escriba en el proyecto. `--offline` es tu declaración, no una garantía de que se hayan detectado todos los escritores:
+
+```powershell
+node engine\dashboard\project-backup.js backup "C:\proyectos\mi-proyecto" "D:\copias\mi-proyecto-01" --offline
+node engine\dashboard\project-backup.js restore "D:\copias\mi-proyecto-01" "C:\proyectos\mi-proyecto-restaurado" --offline
+```
+
+El directorio padre del destino debe existir; el destino no puede existir ni quedar dentro del origen. Se verifican tamaños y SHA-256, se conserva configuración, bóveda, historiales y contadores, y se excluye la base derivada para reconstruirla. La bóveda adoptada se copia como documentos independientes. Las rutas de tarea/worktree guardadas en un estado pausado se trasladan cuando pertenecen al proyecto o su bóveda. El proyecto restaurado **no se registra automáticamente**.
+
+Los worktrees normales de la factory (`work\T-…` vinculados a `target\.git\worktrees`) se copian y sus punteros se trasladan al destino nuevo, junto con las rutas del estado pausado. No se ejecuta `git repair` ni se cambian punteros del proyecto original. La copia conserva también los cambios sin confirmar.
+
+**Límites:** se rechazan almacenes Git externos/alternates, worktrees ausentes o externos al proyecto, `core.worktree` explícito, submódulos inicializados, worktrees anidados y enlaces internos. No es una restauración universal de cualquier disposición Git: no retires el original mientras no hayas probado la recuperación. Tampoco copia archivos arbitrarios fuera de `vault`, `.factory`, `target`, `work` y `factory.psd1`, ni el registro global o las credenciales del proveedor.
+
+Las copias contienen conocimiento, código, prompts e historial privados: elige un destino protegido y no las envíes a soporte. Para soporte usa **Más → Configuración general → Diagnóstico local**: muestra versión del motor, esquema del índice, versiones/hashes de prompts base, Node y disponibilidad de herramientas, sin ejecutar proveedores ni comprobar login/cuota. Puedes revisar todos sus datos y descargarlos; la descarga no envía nada.
+
+## 13. Revisar una ejecución antes de autorizarla
+
+La consola y el chat consultan la configuración local antes de pedir confirmación de una llamada con coste, publicación, importación de issues o ejecución de tests. La revisión muestra proyecto, rutas de repositorio/bóveda, argumentos, proveedor/modelo por rol, posibles escrituras/commits/fusiones/publicación, límites y valores actuales de `AutoPR`, `AutoMergeBajo` y `PrRemote`. **La revisión no ejecuta agentes ni cambia esos ajustes.** Si cambia `factory.psd1` o la configuración de proveedores entre revisión y arranque, se rechaza el inicio y debes revisar de nuevo.
+
+Configuración, revisión y proceso hijo usan el mismo archivo de proveedores, incluso cuando se configura una ruta alternativa. Las claves personalizadas se protegen con DPAPI de Windows; la migración del legado y sus limitaciones de portabilidad están explicadas en `GUIA_CONFIGURACION.md`. El gasto sin medición USD se muestra como desconocido también en la vista Proveedores, no como una llamada gratuita.
+
+Una consulta o chat pide solo lectura; un prompt de bóveda sí puede escribir sin un diff previo por archivo. El pipeline puede crear commits y fusionar cambios de riesgo bajo en `target`. Publicar no significa siempre «borrador»: con `AutoMergeBajo` activo, el riesgo bajo puede pedir auto-merge en GitHub. El comando de tests corre con tus permisos y puede tener efectos secundarios. Los permisos traducidos de cada CLI **no son un sandbox del sistema operativo**. Parar una acción no deshace archivos, commits o publicaciones ya realizados.

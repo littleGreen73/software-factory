@@ -54,6 +54,15 @@ $r = Run-Stage $d 'next' $null
 Check 'sin más tareas: cola vacía' ($r.empty -eq $true)
 Check 'informa de T-1 esperando' (@($r.waiting) -contains 'T-1')
 
+Write-Host 'La excepción urgente/hotfix no salta la aprobación de spec'
+$file = Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\pending\T-1-a.md'
+foreach ($flag in 'prioridad: urgente', 'tipo: hotfix') {
+    Set-Content $file "---`nid: T-1`nspec: SPEC-009`n$flag`n---`nTarea rápida" -Encoding UTF8
+    $r = Run-Stage $d 'next' $null
+    Check "$flag sigue esperando la spec" ($r.empty -eq $true -and @($r.waiting) -contains 'T-1')
+    Check "$flag no crea estado de ejecución" (-not (Test-Path (Join-Path $d '.factory\state.json')))
+}
+
 Write-Host 'Spec inexistente: espera'
 $d = New-Queue 'br4'
 Add-Task $d 'T-1-a.md' 'T-1' 'SPEC-050'

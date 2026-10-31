@@ -1,24 +1,42 @@
-// Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
+﻿// Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
 import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme, toast, postJson } from './ui.js';
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
+import { destino, goAttrs, idDeTarea, FILTROS } from './nav.js';
 import { getAssembly, hideTip } from './assembly.js';
-import { designHTML, designStates, designDetails, designNextIndex, bindDesign } from './design.js';
+import { designHTML, designStates, designDetails, designNextIndex, bindDesign, stageLabel, enfocarEtapa, salirFoco, focoActivo, STAGE_OPEN, openDialog } from './design.js';
 import { openGuide, openDocs, openWiki } from './guide.js';
 import { openNuevo } from './nuevo.js';
 import { startLive, liveHTML, liveState } from './live.js';
 import { bindConsola, prepararPrompt, syncConsola, toggleConsola, consolaAbierta } from './consola.js';
-import { objetosHTML, bindObjetos, OBJ } from './objetos.js';
+import { objetosHTML, bindObjetos, OBJ, inPhase } from './objetos.js';
 import { openFicha, bindFicha } from './ficha.js';
 import { aplicarPlegables, bindPlegables } from './plegables.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
+import { proveedoresHTML, loadCuota, loadConfig, provCfg } from './proveedores.js';
+import { configHTML, bindConfig } from './provconfig.js';
+import { bindEditor } from './editor.js';
+import { documentosHTML, documentosMontado, bindDocumentos } from './documentos.js';
+import { bindTutorial } from './tutorial.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, objetosData = {}, timer = null;
+const designPhase = {};
 const [h0, h1, h2] = location.hash.slice(1).split('/');
 let fichaPendiente = /^(T|SPEC)-\d+$/.test(h2 || '') ? h2 : '';
 let fichaId = '';
 let sel = decodeURIComponent(h0 || '') || store.get('proj') || '';
-const TABS = ['specs', 'tareas', 'diseno', 'desarrollo', 'estado'];
-const NAV = [['Objetos', [['specs', '❖', 'Specs'], ['tareas', '☑', 'Tareas']]], ['Vistas actuales', [['diseno', '✎', 'Diseño'], ['desarrollo', '⚙', 'Desarrollo'], ['estado', '◉', 'Estado']]]];
+const TABS = ['specs', 'tareas', 'diseno', 'desarrollo', 'estado', 'documentos', 'proveedores', 'provconfig'];
+const IC = d => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ICONS = {
+  config: IC('<path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>'),
+  specs: IC('<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>'),
+  tareas: IC('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>'),
+  diseno: IC('<path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z"/>'),
+  desarrollo: IC('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>'),
+  estado: IC('<path d="M3 12h4l3-8 4 16 3-8h4"/>'),
+  documentos: IC('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>'),
+  proveedores: IC('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 4v4.5"/>'),
+};
+const NAV = [['Objetos', [['specs', ICONS.specs, 'Specs'], ['tareas', ICONS.tareas, 'Tareas']]], ['Vistas actuales', [['diseno', ICONS.diseno, 'Diseño'], ['desarrollo', ICONS.desarrollo, 'Desarrollo'], ['estado', ICONS.estado, 'Estado'], ['documentos', ICONS.documentos, 'Documentos']]], ['IA', [['proveedores', ICONS.proveedores, 'Proveedores'], ['provconfig', ICONS.config, 'Configuración']]]];
 let tab = TABS.includes(h1) ? h1 : TABS.includes(store.get('tab')) ? store.get('tab') : 'desarrollo';
 
 const IDX = { spec: 0, build: 1, review: 2, gate: 3, finish: 4 };
@@ -26,7 +44,7 @@ const IDX = { spec: 0, build: 1, review: 2, gate: 3, finish: 4 };
 function summary(d) {
   const run = !!d.state, hechas = d.hechas.length, pend = d.pendientes.length;
   const paused = run && ['pausada', 'interrumpida'].includes(d.state.status);
-  const motivo = paused ? d.state.status + (d.state.pauseReason ? ' · ' + d.state.pauseReason : '') : '';
+  const motivo = paused ? d.state.status + (d.state.pauseReason ? ' · ' + d.state.pauseReason : '') + (d.state.pauseDetail ? ': ' + d.state.pauseDetail : '') : '';
   return { run, paused, motivo, hechas, pend, bloq: d.bloqueos.length + d.bloqueadas.length };
 }
 
@@ -50,7 +68,7 @@ function devStates(d) {
   }
   for (let i = 0; i < cur; i++) st[i] = 'ok';
   st[cur] = paused ? 'paused' : 'active';
-  det[cur] = paused ? `${s.status}${s.pauseReason ? ' · ' + s.pauseReason : ''}: resuelve el motivo y relanza run.ps1` : `Tarea ${s.id}${s.round ? ' · vuelta ' + s.round : ''}`;
+  det[cur] = paused ? `${s.status}${s.pauseReason ? ' · ' + s.pauseReason : ''}${s.pauseDetail ? ': ' + s.pauseDetail : ''}: resuelve el motivo y relanza run.ps1` : `Tarea ${s.id}${s.round ? ' · vuelta ' + s.round : ''}`;
   if (s.nextStage === 'build' && s.round >= 1 && last?.agent !== 'builder') {
     const fallos = last?.agent === 'reviewer' && last.resultado.some(r => /FALLOS/.test(r));
     const k = fallos ? 2 : 3;
@@ -89,34 +107,46 @@ function groupHTML(g, i) {
 
 // La factory no arranca sola: «Enviar a Desarrollo» solo deja las tareas en la cola. Si hay tareas esperando y el motor no está en marcha, se dice y se ofrece lanzarlo.
 function colaParadaHTML(d) {
-  const n = d ? d.pendientes.length - (d.enEspera || []).length : 0;
+  const esp = new Set((objetosData[sel]?.tareas || []).filter(t => t.esperaFase || t.esperaDepende || t.espera).map(t => t.id));
+  const n = d ? d.pendientes.filter(f => !esp.has((f.match(/^(T-\d+)/) || [])[1])).length - (d.enEspera || []).length : 0;
   if (!d || d.error || d.state || n <= 0) return '';
   return `<div class="card next-card"><div class="label">${n} tarea${n === 1 ? '' : 's'} en la cola y la factory no está en marcha</div><div class="small">Enviar tareas a Desarrollo solo las deja en la cola: el motor no arranca solo (gasta cuota). Pulsa para preparar la consola con «Ejecutar la factory»; por defecto procesa <b>una</b> tarea, súbelo en «Tareas como máximo» (hasta 5).</div><div class="actions"><button class="btn sm" type="button" data-co-accion="run">Preparar la consola para ejecutar</button></div></div>`;
 }
 function devHTML(d, s) {
   const rows = (a, cls, mono = false) => a.length
-    ? `<ul class="list tasks">${a.map(x => { const n = x.replace(/\.md$/, ''); return `<li><span class="dot ${cls}"></span><div class="main"><div class="tname${mono ? ' mono' : ''}" title="${E(n)}">${E(n)}</div></div></li>`; }).join('')}</ul>`
+    ? `<ul class="list tasks">${a.map(x => { const n = x.replace(/\.md$/, ''), id = idDeTarea(n); return `<li${id ? ` class="golink" tabindex="0" role="link" ${goAttrs({ go: 'tareas', id })} title="Abrir la ficha de ${E(id)}"` : ''}><span class="dot ${cls}"></span><div class="main"><div class="tname${mono ? ' mono' : ''}" title="${E(n)}">${E(n)}</div></div></li>`; }).join('')}</ul>`
     : '<div class="muted small">Ninguna</div>';
+  const grupo = (txt, filtro) => `<div class="group golink" tabindex="0" role="link" ${goAttrs({ go: 'tareas', filtro })} title="Ver estas tareas en la vista Tareas">${txt}</div>`;
   const grupos = groupSteps(d.steps);
   const sin = estadoData[sel]?.auditoria?.ramasSinFusionar;
   const ramas = (sin || d.ramas).map(r => r.replace(/^[*+\s]+/, '').trim());
-  return `<div id="asm-slot"></div>
+  const sig = (cls, txt, val, filtro) => `<span class="sig ${cls}${filtro ? ' golink' : ''}"${filtro ? ` tabindex="0" role="link" ${goAttrs({ go: 'tareas', filtro })} title="Ver en la vista Tareas"` : ''}><i></i>${txt} <b>${val}</b></span>`;
+  const prov = (estadoData[sel]?.consumo?.porProveedor || [])[0];
+  const signals = `<div class="card signals" role="status" aria-label="Señales del proyecto">
+    ${sig(s.paused ? 'warn' : s.run ? 'ok' : 'idle', 'Motor', s.paused ? 'pausado' : s.run ? 'en marcha' : 'parado')}
+    ${sig(d.pendientes.length ? 'warn' : 'ok', 'Cola', d.pendientes.length, 'En cola')}
+    ${sig(s.bloq ? 'bad' : 'ok', 'Bloqueos', s.bloq, 'Bloqueada')}
+    ${sig(ramas.length ? 'warn' : 'ok', 'Ramas por revisar', ramas.length, 'En curso')}
+    ${prov ? sig('ok', 'Proveedor', E(prov.proveedor)) : ''}</div>`;
+  return `${signals}<div id="asm-slot"></div>
     <div id="live-bar" class="card live" aria-label="Actividad en vivo">${liveState() ? liveHTML(liveState()) : '<div class="muted small">Leyendo la actividad…</div>'}</div>
     ${colaParadaHTML(d)}
     ${s.paused ? `<div class="card alert"><div class="label">Tarea pausada</div><div class="small">${E(s.motivo)}: resuelve el motivo (cuota, <code>claude login</code>…) y vuelve a lanzar <code>run.ps1</code>; reanuda donde se quedó.</div></div>` : ''}
-    ${d.bloqueos.length ? `<div class="card alert"><div class="label">Bloqueos</div><ul class="list">${d.bloqueos.map(b => `<li><span class="dot warn"></span><div class="main">${E(b)}<div class="sub">Ver <code>vault/revisar/</code></div></div></li>`).join('')}</ul></div>` : ''}
+    ${d.bloqueos.length ? `<div class="card alert"><div class="label">Bloqueos</div><ul class="list">${d.bloqueos.map(b => { const id = idDeTarea(b); return `<li${id ? ` class="golink" tabindex="0" role="link" ${goAttrs({ go: 'tareas', id })} title="Abrir la ficha de ${E(id)}"` : ''}><span class="dot warn"></span><div class="main">${E(b)}<div class="sub">Ver <code>vault/revisar/</code></div></div></li>`; }).join('')}</ul></div>` : ''}
     <div class="grid cols3 fill">
       <div class="card fit tall"><div class="label">Actividad de los agentes · ${grupos.length} ejecución${grupos.length === 1 ? '' : 'es'}</div>${grupos.map(groupHTML).join('') || '<div class="muted small">Aún no hay actividad.</div>'}</div>
       <div class="card fit tall"><div class="label">Tareas en cola</div>
-        <div class="group">Pendientes · ${d.pendientes.length}</div>${rows(d.pendientes, 'wip')}
-        <div class="group">Hechas · ${d.hechas.length}</div>${rows(d.hechas, 'ok')}
-        ${d.bloqueadas.length ? `<div class="group">Bloqueadas · ${d.bloqueadas.length} (revisar a mano)</div>${rows(d.bloqueadas, 'warn')}` : ''}</div>
+        ${grupo(`Pendientes · ${d.pendientes.length}`, 'En cola')}${rows(d.pendientes, 'wip')}
+        ${grupo(`Hechas · ${d.hechas.length}`, 'Hecha')}${rows(d.hechas, 'ok')}
+        ${d.bloqueadas.length ? `${grupo(`Bloqueadas · ${d.bloqueadas.length} (revisar a mano)`, 'Bloqueada')}${rows(d.bloqueadas, 'warn')}` : ''}</div>
       <div class="card fit tall"><div class="label">Ramas por revisar · ${ramas.length}</div>
         ${ramas.length ? rows(ramas, 'wip', true) : '<div class="muted small">Todo fusionado: no hay ramas a la espera.</div>'}
         <div class="group">Últimos commits</div><pre>${E(d.commits.join('\n') || 'Sin commits')}</pre></div></div>`;
 }
 
 function render() {
+  if (tab === 'provconfig' && $('detail').contains(document.activeElement) && document.activeElement.matches('input,select')) return;   // no pisar lo que se está escribiendo
+  if (tab === 'documentos' && documentosMontado(sel)) { renderNav(); return; }   // el editor mantiene su propio estado
   renderInner();
   syncConsola();
   aplicarPlegables($('detail'), `${sel}:${tab}`);
@@ -137,18 +167,27 @@ function renderInner() {
   if (!names.length) { det.innerHTML = ''; return; }
   if (!d || d.error) { det.innerHTML = skeleton(3); return; }
   const s = summary(d);
-  const titulo = { specs: 'Specs', tareas: 'Tareas', diseno: 'Diseño', desarrollo: 'Desarrollo', estado: 'Estado' }[tab];
+  if (tab !== 'diseno') salirFoco();
+  const titulo = { specs: 'Specs', tareas: 'Tareas', diseno: 'Diseño', desarrollo: 'Desarrollo', estado: 'Estado', documentos: 'Documentos', proveedores: 'Proveedores de IA', provconfig: 'Configuración de proveedores' }[tab];
+  if (tab === 'documentos') {
+    det.innerHTML = `<div class="toolbar"><div class="h1s">${titulo}<span class="muted small"> · ${E(sel)}</span></div></div>${documentosHTML(sel)}`;
+    return;
+  }
   const tabs = `<div class="h1s">${titulo}<span class="muted small"> · ${E(sel)}</span></div>`;
   const body = tab === 'specs' || tab === 'tareas'
     ? `${tab === 'tareas' ? colaParadaHTML(d) + '<div id="asm-slot"></div>' : ''}<div class="oview">${objetosData[sel] ? objetosHTML(tab, objetosData[sel]) : skeleton(3)}</div>`
     : tab === 'diseno'
     ? `<div id="asm-slot"></div><div id="design-body">${designData[sel] ? designHTML(designData[sel]) : skeleton(3)}</div>`
-    : tab === 'estado'
+    : tab === 'provconfig'
+      ? (provCfg[sel] ? configHTML(provCfg[sel]) : skeleton(3))
+    : tab === 'proveedores'
+      ? (estadoData[sel] ? proveedoresHTML(estadoData[sel].consumo, sel) : skeleton(3))
+      : tab === 'estado'
       ? (estadoData[sel] ? estadoHTML(estadoData[sel]) : skeleton(3))
       : devHTML(d, s);
-  const strip = tab === 'specs' || tab === 'tareas' ? '' : estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
+  const strip = tab === 'specs' || tab === 'tareas' || tab === 'proveedores' || tab === 'provconfig' ? '' : estadoData[sel] && tab !== 'estado' ? stripHTML(estadoData[sel]) : (tab !== 'estado' ? '<div class="card strip skel" aria-hidden="true"><div class="sk l2"></div></div>' : '');
   const docBtn = (k, label) => `<button class="btn sec sm" type="button" data-doc="${k}">${label}</button>`;
-  const obs = d.vault ? `<a class="btn sec sm" href="obsidian://open?path=${encodeURIComponent(d.vault)}" title="Abrir la bóveda de conocimiento en Obsidian">Obsidian</a>` : '';
+  const obs = ''; window.setObsidianVault?.(d.vault);
   const wikiBtn = `<button class="btn sec sm" type="button" data-wiki="indice" title="Leer el wiki de la bóveda de conocimiento">Wiki</button>`;
   const plegar = tab === 'specs' || tab === 'tareas' ? '' : `<button class="btn sec sm" type="button" data-cl-all="close" title="Contraer todas las tarjetas: solo queda el título">Contraer todo</button><button class="btn sec sm" type="button" data-cl-all="open">Expandir todo</button>`;
   const tools = plegar + (tab === 'estado' ? docBtn('status', 'STATUS') + docBtn('bitacora', 'Bitácora') : docBtn('bitacora', 'Bitácora')) + wikiBtn + obs;
@@ -164,9 +203,11 @@ function renderInner() {
   } else if (tab === 'diseno') {
     const dd = designData[sel];
     const a = getAssembly(`${sel}:diseno`, DESIGN_STAGES);
-    if (dd) a.update(designStates(dd), designDetails(dd), { next: designNextIndex(dd), pkg: designNextIndex(dd) });
+    if (dd) a.update(designStates(dd), designDetails(dd), { next: designNextIndex(dd), pkg: designNextIndex(dd), labels: DESIGN_STAGES.map(st => stageLabel(dd, st.key)) });
     else a.update([], []);
     slot.replaceWith(a.el);
+    // Tras un refresco se conserva el modo foco (sin repetir la animación)
+    const k = focoActivo(); if (k) enfocarEtapa(det, k, a, null, { reaplicar: true });
   } else if (tab === 'estado') {
     const e = estadoData[sel];
     const m = e && phaseModel(e);
@@ -192,7 +233,16 @@ async function loadObjetos() {
 }
 async function loadDesign() {
   if (!sel) return;
-  try { designData[sel] = await getJson(`/api/design?project=${encodeURIComponent(sel)}`); } catch { delete designData[sel]; }
+  const project = sel, phase = designPhase[project] || 'auto';
+  try {
+    const result = await getJson(`/api/design?project=${encodeURIComponent(project)}&fase=${encodeURIComponent(phase)}`);
+    if (phase === (designPhase[project] || 'auto')) designData[project] = result;
+  } catch (err) {
+    if (phase === (designPhase[project] || 'auto')) {
+      delete designData[project];
+      if (sel === project) toast(err.message, 'bad');
+    }
+  }
 }
 
 async function load() {
@@ -207,7 +257,7 @@ async function load() {
     render();
     if (sel && (tab === 'specs' || tab === 'tareas')) {
       await loadObjetos(); render();
-      if (fichaPendiente) { const id = fichaPendiente; fichaPendiente = ''; openFicha(id.startsWith('SPEC') ? 'spec' : 'task', id); }
+      abrirPendiente();
     }
     if (sel) { await loadEstado(); render(); }
     if (sel && tab === 'diseno') { await loadDesign(); render(); }
@@ -229,8 +279,25 @@ $('proj').addEventListener('change', e => {
   if (tab === 'specs' || tab === 'tareas') loadObjetos().then(render);
   if (tab === 'diseno') loadDesign().then(render);
 });
+$('detail').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-go][tabindex]') && !e.target.matches('button,a')) { e.preventDefault(); e.target.click(); }
+});
 $('detail').addEventListener('click', e => {
+  const sg = e.target.closest('[data-stage-go]');
+  if (sg) { focoEtapa(sg.dataset.stageGo); return; }
   const dd = e.target.closest('[data-doc]');
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    e.preventDefault();
+    const d = go.dataset;
+    if (d.go === 'scroll') { const el = document.getElementById(d.to); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1600); } return; }
+    const dest = destino(d);
+    if (!dest) return;
+    OBJ.fase = dest.fase; OBJ.q = ''; if (dest.go in FILTROS) OBJ.filtro[dest.go] = dest.filtro;
+    if (dest.id) fichaPendiente = dest.id;
+    if (dest.go === tab) { render(); abrirPendiente(); } else irA(dest.go);
+    return;
+  }
   if (dd) { openDocs(sel, dd.dataset.doc); return; }
   const wk = e.target.closest('[data-wiki]');
   if (wk) { openWiki(sel, wk.dataset.wiki); return; }
@@ -246,12 +313,19 @@ function renderNav() {
   const herr = `<div class="ng">Herramientas</div><a href="#" data-consola title="Consola de la factory: acciones y prompts de la bóveda"${consolaAbierta() ? ' aria-current="true"' : ''}><span class="ic" aria-hidden="true">›_</span><span class="lb">Consola</span></a>`;
   $('nav').innerHTML = NAV.map(([grupo, items]) => `<div class="ng">${grupo}</div>${items.map(([k, ic, l]) => `<a href="#${E(sel)}/${k}" data-tab="${k}" title="${l}"${tab === k ? ' aria-current="page"' : ''}><span class="ic" aria-hidden="true">${ic}</span><span class="lb">${l}</span>${n[k] != null ? `<span class="nn">${n[k]}</span>` : ''}</a>`).join('')}`).join('') + herr;
 }
+function abrirPendiente() {
+  if (!fichaPendiente) return;
+  const id = fichaPendiente; fichaPendiente = '';
+  openFicha(id.startsWith('SPEC') ? 'spec' : 'task', id);
+}
 function irA(k) {
   if (!TABS.includes(k) || k === tab) return;
   tab = k; store.set('tab', tab); setHash(); hideTip(); render();
   if (tab === 'diseno') loadDesign().then(render);
   if (tab === 'estado') loadEstado().then(render);
-  if (tab === 'specs' || tab === 'tareas') loadObjetos().then(render);
+  if (tab === 'provconfig') loadConfig(sel).then(render);
+  if (tab === 'proveedores') Promise.all([loadEstado(), loadCuota(sel)]).then(render);
+  if (tab === 'specs' || tab === 'tareas') loadObjetos().then(() => { render(); abrirPendiente(); });
 }
 $('nav').addEventListener('click', e => { const a = e.target.closest('[data-tab]'); if (a) { e.preventDefault(); irA(a.dataset.tab); } });
 function toggleSide(force) { const c = force ?? !$('app').classList.contains('collapsed'); $('app').classList.toggle('collapsed', c); store.set('side', c ? '1' : '0'); $('collapse').setAttribute('aria-label', c ? 'Mostrar barra lateral' : 'Ocultar barra lateral'); }
@@ -260,7 +334,7 @@ document.addEventListener('keydown', e => { if (e.key === '[' && !['INPUT', 'SEL
 if (store.get('side') === '1') toggleSide(true);
 // «Restaurar todas»: devuelve todas las tareas descartadas del proyecto (las de la cola vuelven a la cola; las del TEC, a «Enviar a Desarrollo»)
 async function restaurarTodas() {
-  const ids = (objetosData[sel]?.tareas || []).filter(t => t.descartada).map(t => t.id);
+  const ids = (objetosData[sel]?.tareas || []).filter(inPhase).filter(t => t.descartada).map(t => t.id);
   if (!ids.length) return;
   if (!confirm(`¿Restaurar las ${ids.length} tarea(s) descartadas? Las que estaban en la cola vuelven a la cola y las del TEC vuelven a ofrecerse en «Enviar a Desarrollo».`)) return;
   try {
@@ -272,7 +346,7 @@ async function restaurarTodas() {
 }
 // «Devolver todas al backlog»: saca de la cola las tareas del TEC que aún no se han ejecutado (vuelven a «Sin enviar»)
 async function devolverTodas() {
-  const ids = (objetosData[sel]?.tareas || []).filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).map(t => t.id);
+  const ids = (objetosData[sel]?.tareas || []).filter(inPhase).filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).map(t => t.id);
   if (!ids.length) return;
   if (!confirm(`¿Devolver ${ids.length} tarea(s) al backlog? Salen de la cola y vuelven a «Sin enviar»; podrás enviarlas más adelante desde Diseño → Enviar a Desarrollo.`)) return;
   try {
@@ -285,7 +359,7 @@ async function devolverTodas() {
 // «Poner en espera todas» / «Reanudar todas»: la tarea sigue en la cola pero la factory no la coge mientras esté en espera
 async function masiva(accion) {
   const etapa = accion === 'pausar' ? (OBJ.filtro.tareas === 'Sin enviar' ? 'Sin enviar' : 'En cola') : 'En espera';
-  const ids = (objetosData[sel]?.tareas || []).filter(t => t.etapa === etapa && !t.vuelta).map(t => t.id);
+  const ids = (objetosData[sel]?.tareas || []).filter(inPhase).filter(t => t.etapa === etapa && !t.vuelta).map(t => t.id);
   if (!ids.length) return;
   const motivo = accion === 'pausar' ? (prompt(`Poner ${ids.length} tarea(s) en espera. Motivo (opcional):`, '') ?? null) : '';
   if (motivo === null) return;
@@ -297,8 +371,11 @@ async function masiva(accion) {
   } catch (e) { toast(e.message, 'bad'); }
 }
 bindObjetos($('detail'), () => tab, () => render(), (k, id) => openFicha(k, id), restaurarTodas, devolverTodas, masiva);
-bindFicha(() => sel, id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota), async () => { await Promise.all([loadObjetos(), loadEstado()]); render(); });
+bindEditor(() => sel);
+bindDocumentos($('detail'));
+bindFicha(() => sel,  id => { fichaId = id; setHash(); }, (file, nota) => prepararPrompt(file, nota), async () => { await Promise.all([loadObjetos(), loadEstado()]); render(); });
 bindPlegables($('detail'), () => `${sel}:${tab}`);
+bindConfig($('detail'), () => sel, () => { document.activeElement?.blur?.(); render(); });
 // Mientras algo corre se refresca cada 5 s; y si alguien lanza la factory (desde la consola, run.ps1 a mano o un hueco entre refrescos)
 // se detecta aquí con una consulta ligera, para que las ruedas y la barra de actividad empiecen a moverse sin recargar la página.
 const hayEnMarcha = () => Object.values(data).some(x => x && x.state && !['pausada', 'interrumpida'].includes(x.state.status));
@@ -313,9 +390,42 @@ setInterval(vigilar, 8000);
 bindConsola($('codock'), () => sel, () => load(), () => renderNav(), () => load());
 $('nav').addEventListener('click', e => { if (e.target.closest('[data-consola]')) { e.preventDefault(); toggleConsola(); } });
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
+// Etapa del tren de Diseño ↔ su tarjeta (modo foco); el segundo clic abre su contenido
+function abrirEtapa(key) {
+  const act = STAGE_OPEN[key];
+  if (act === 'wiki') return openWiki(sel);
+  if (act === 'handoff' && !designData[sel]?.handoff.length) return irA('tareas');
+  if (act) openDialog(act, { project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } });
+}
+function focoEtapa(key) {
+  if (tab !== 'diseno' || !designData[sel]) return;
+  enfocarEtapa($('detail'), key, getAssembly(`${sel}:diseno`, DESIGN_STAGES), abrirEtapa);
+}
+$('detail').addEventListener('stage-select', e => { if (e.detail.key) focoEtapa(e.detail.key); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && focoActivo()) salirFoco(); });
+document.addEventListener('click', e => { if (focoActivo() && !e.target.closest?.('.dcard.focus-on,.st,[data-stage-go],dialog,#drawer,#tip')) salirFoco(); });
+$('detail').addEventListener('change', async e => {
+  if (e.target.id !== 'design-phase') return;
+  designPhase[sel] = e.target.value;
+  await loadDesign(); render();
+  $('design-phase')?.focus();
+});
 $('refresh').addEventListener('click', load);
 $('guide').addEventListener('click', () => openGuide('uso'));
 $('newproj').addEventListener('click', () => openNuevo(async nombre => { sel = nombre; store.set('proj', sel); tab = 'desarrollo'; setHash(); await load(); }));
 $('theme').addEventListener('click', cycleTheme);
+// Menú «Más»: Tema, Nuevo proyecto y Guía
+{
+  const more = $('more'), pop = $('pop'), abre = o => { pop.classList.toggle('open', o); more.setAttribute('aria-expanded', String(o)); };
+  more.addEventListener('click', e => { e.stopPropagation(); abre(!pop.classList.contains('open')); });
+  document.addEventListener('click', e => { if (!e.target.closest('#theme')) abre(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop.classList.contains('open')) { abre(false); more.focus(); } });
+}
 applyTheme(); watchTheme();
+{
+  const a = $('obsvault');
+  window.addEventListener('hashchange', () => {}, { passive: true });
+  window.setObsidianVault = v => { a.hidden = !v; if (v) a.href = `obsidian://open?path=${encodeURIComponent(v)}`; };
+}
+bindTutorial(() => tab);
 load();

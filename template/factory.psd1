@@ -1,6 +1,13 @@
 @{
     TestCmd    = 'npm test'   # comando de tests en target/
     MaxRounds  = 3            # vueltas máximas builder <-> reviewer
+    # 0 = sin limite. Contadores persistentes por proyecto/tarea; cada reintento o respaldo cuenta.
+    # Los limites USD paran ANTES de nuevas llamadas: una llamada puede superar el saldo.
+    # Un coste no medido (incluidos proveedores sin USD) impide nuevas llamadas si hay limite USD.
+    MaxCallsPerTask = 0
+    MaxCallsPerProject = 0
+    MaxCostUSDPerTask = 0
+    MaxCostUSDPerProject = 0
     BaseBranch = 'main'
     ProtectedPaths = @('.github/*', '.env*', 'package-lock.json', 'factory.psd1')   # tocarlas fuerza riesgo alto (PR humano)
     Models          = @{ spec_writer = 'claude-sonnet-5-5'; builder = 'claude-sonnet-5-5'; reviewer = 'claude-sonnet-5-5' }   # modelo fijado por agente
@@ -9,6 +16,7 @@
     GateTimeoutSec  = 300     # tiempo máximo del comando de tests
     AutoPR          = $false   # true: en riesgo alto empuja la rama y abre un PR en BORRADOR (necesita remoto y gh); nunca fusiona
     PrDraft         = $true    # abrir el PR en borrador
+    AutoMergeBajo   = $false   # true: en riesgo bajo publish.ps1 abre el PR listo y activa el auto-merge de GitHub (exige tests como check obligatorio de la rama base)
     PrRemote        = 'origin' # remoto al que se empuja
     ProjectName     = ''       # nombre del proyecto (lo escribe new-project.ps1): las tareas con «proyecto: <nombre>» son suyas
     SharedVault     = $false   # $true: la bóveda la comparten varios proyectos; una tarea sin «proyecto:» no se ejecuta en ninguno

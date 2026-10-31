@@ -62,13 +62,13 @@ export const DESIGN_STAGES = [
     listo: 'Todas las tareas del TEC están en la cola' },
 ];
 
-// Cómo se lanza en Claude Code el prompt de cada etapa de Diseño (la panel no ejecuta IA; solo carga y muestra)
+// Prompt de la bóveda que prepara la consola de IA para cada etapa de Diseño (nota = indicación sugerida)
 export const DESIGN_PROMPTS = {
-  propuesta: 'ejecuta prompts/prop_inicial.md',
-  wiki: 'ejecuta prompts/wiki_compilar.md',
-  requisitos: 'ejecuta prompts/req_analisis.md',
-  specs: 'ejecuta prompts/spec_revision.md sobre la spec que quieras aprobar',
-  arquitectura: 'ejecuta prompts/tec_arquitectura.md',
+  propuesta: { file: 'prop_inicial.md' },
+  wiki: { file: 'wiki_compilar.md' },
+  requisitos: { file: 'req_analisis.md' },
+  specs: { file: 'spec_revision.md', nota: 'sobre la spec que quieras aprobar' },
+  arquitectura: { file: 'tec_arquitectura.md' },
 };
 
 export const ESTADO = {

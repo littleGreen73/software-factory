@@ -106,7 +106,7 @@ before(async () => {
   app = createServer({ registryFile, token: TOKEN, guideDir: repo });
   port = await app.listen(0);
 });
-after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test('normPhase unifica los códigos de fase del STATUS y del TEC', () => {
   assert.equal(normPhase('Fase 1: MVP'), 'F1');

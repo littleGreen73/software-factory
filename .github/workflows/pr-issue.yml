@@ -1,0 +1,49 @@
+name: PR issue linkage
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+jobs:
+  linkage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const repo = context.repo;
+            const body = (pr.body || '').replace(/<!--[\s\S]*?-->/g, '').replace(/^([ \t]*)(`{3,}|~{3,})[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm, '');
+            const lines = body.split(/\r?\n/);
+            const links = lines.map(line => line.trim().match(/^(Closes|Fixes|Resolves|Refs)\s+(?:#([1-9]\d*)|([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#([1-9]\d*))\s*$/i)).filter(Boolean);
+            if (!links.length) {
+              core.setFailed('Incluye una linea Closes #N para una solucion completa o Refs #N para trabajo parcial/apilado.');
+              return;
+            }
+            for (const match of links) {
+              const owner = match[3] || repo.owner;
+              const name = match[4] || repo.repo;
+              if (`${owner}/${name}`.toLowerCase() !== `${repo.owner}/${repo.repo}`.toLowerCase()) {
+                core.setFailed('La issue de seguimiento debe pertenecer a este repositorio.');
+                return;
+              }
+              const number = Number(match[2] || match[5]);
+              if (!Number.isSafeInteger(number)) {
+                core.setFailed('Numero de issue no valido.');
+                return;
+              }
+              const result = await github.rest.issues.get({ owner, repo: name, issue_number: number });
+              if (result.data.pull_request) {
+                core.setFailed(`#${number} es un PR, no una issue.`);
+                return;
+              }
+              if (result.data.state !== 'open') {
+                core.setFailed(`#${number} no esta abierta; reabrela explicitamente si vas a continuar ese trabajo.`);
+                return;
+              }
+              core.info(`${match[1]} #${number}: issue abierta verificada.`);
+            }
+            core.info('El cierre solo ocurre al integrar una palabra de cierre en la rama por defecto. Refs no cierra.');

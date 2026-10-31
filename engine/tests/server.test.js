@@ -12,7 +12,7 @@ import { createServer } from '../dashboard/server.js';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..');
 const TOKEN = 'token-de-prueba';
-let tmp, home, app, port;
+let tmp, home, app, port, providersFile;
 
 const vaultPath = (...p) => path.join(home, 'vault', ...p);
 const exists = (...p) => fs.existsSync(vaultPath(...p));
@@ -46,10 +46,11 @@ before(async () => {
   fs.cpSync(path.join(repo, 'template', 'vault'), path.join(home, 'vault'), { recursive: true });
   const registryFile = path.join(tmp, 'projects.json');
   fs.writeFileSync(registryFile, JSON.stringify({ p: home }));
-  app = createServer({ registryFile, token: TOKEN, guideDir: repo });
-  port = await app.listen(0);
+  providersFile = path.join(tmp, 'providers.json');
+  app = createServer({ registryFile, providersFile, token: TOKEN, guideDir: repo });
+  port = await app.listen(Number(process.env.FACTORY_TEST_PORT) || 0);
 });
-after(() => { app.server.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
+after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
 test('Diseño sobre la plantilla vacía: todo vacío y la siguiente acción es la propuesta', async () => {
   const r = await get('/api/design?project=p');
@@ -63,6 +64,22 @@ test('proyecto inexistente o con ../ → 404', async () => {
   assert.equal((await get('/api/design?project=..%2F..')).status, 404);
 });
 
+test('development status returns indexed queue and rejects corrupt engine state', async () => {
+  const fdir = path.join(home, '.factory'), file = path.join(fdir, 'state.json');
+  fs.mkdirSync(fdir, { recursive: true });
+  try {
+    const r = await get('/api/status?project=p');
+    assert.equal(r.status, 200);
+    assert.ok(Array.isArray(r.json.pendientes));
+    fs.writeFileSync(file, '{broken');
+    await new Promise(resolve => setTimeout(resolve, 2100));
+    const broken = await get('/api/status?project=p');
+    assert.equal(broken.status, 503);
+    assert.match(broken.json.error, /state.json/);
+    assert.equal((await get('/api/status?project=missing')).status, 404);
+  } finally { fs.rmSync(file, { force: true }); }
+});
+
 test('escrituras sin token, con token malo, con Origin ajeno o con Host raro → 403', async () => {
   const body = { filename: 'a.md', contentBase64: Buffer.from('x').toString('base64') };
   assert.equal((await post('/api/design/upload', body, {})).status, 403);
@@ -70,6 +87,25 @@ test('escrituras sin token, con token malo, con Origin ajeno o con Host raro →
   assert.equal((await post('/api/design/upload', body, { 'x-factory-token': TOKEN, origin: 'http://evil.example' })).status, 403);
   assert.equal((await post('/api/design/upload', body, { 'x-factory-token': TOKEN, host: 'evil.example' })).status, 403);
   assert.equal(fs.readdirSync(vaultPath('02_Requisitos_y_Consultoria', 'inputs_cliente')).filter(f => f.endsWith('.md')).length, 0);
+});
+
+test('provider protection requires local authorization and preserves malformed configuration', async () => {
+  const legacy = JSON.stringify({ fixture: { adaptador: 'codex', env: { OPENAI_API_KEY: 'synthetic-only-1234' } } });
+  fs.writeFileSync(providersFile, legacy);
+  try {
+    assert.equal((await post('/api/proveedores/proteger', {}, {})).status, 403);
+    assert.equal((await post('/api/proveedores/proteger', {}, { 'x-factory-token': TOKEN, origin: 'http://evil.example' })).status, 403);
+    assert.equal(fs.readFileSync(providersFile, 'utf8'), legacy);
+    assert.equal((await post('/api/proveedores/proteger', {})).status, 200);
+    assert.doesNotMatch(fs.readFileSync(providersFile, 'utf8'), /synthetic-only/);
+    const config = await get('/api/proveedores/config?project=p');
+    assert.equal(config.json.propios[0].env[0].protegida, true);
+    fs.writeFileSync(providersFile, '{broken');
+    const bad = await post('/api/proveedores/proteger', {});
+    assert.equal(bad.status, 503);
+    assert.match(bad.json.error, /No se pudo leer/);
+    assert.equal(fs.readFileSync(providersFile, 'utf8'), '{broken');
+  } finally { fs.writeFileSync(providersFile, '{}'); }
 });
 
 test('subir material: solo añade, no sobrescribe y sanea el nombre', async () => {
@@ -100,9 +136,14 @@ test('nueva propuesta y nuevo requisito desde la plantilla, con número libre', 
   assert.match(read('01_Comercial_y_Propuestas', 'PROP-01-acme-nandu.md'), /Acme Ñandú/);
   const p2 = await post('/api/design/new', { kind: 'propuesta', fields: { titulo: 'Otra' } });
   assert.match(p2.json.creado, /PROP-02-otra\.md$/);
-  const r = await post('/api/design/new', { kind: 'req', fields: { titulo: 'Facturación' } });
-  assert.match(r.json.creado, /REQ-01-facturacion-Requisitos\.md$/);
-  assert.doesNotMatch(read('02_Requisitos_y_Consultoria', 'REQ-01-facturacion-Requisitos.md'), /\[Nombre del Requisito\]/);
+  assert.equal((await post('/api/design/new', { kind: 'req', fields: { titulo: 'Facturación' } })).status, 400);
+  assert.equal((await post('/api/design/new', { kind: 'req', fields: { titulo: 'Facturación', fase: 'F1' } })).status, 400);
+  const r = await post('/api/design/new', { kind: 'req', fields: { titulo: 'Facturación', fase: 'F1', resultado: 'Reducir errores de facturación; métrica pendiente' } });
+  assert.match(r.json.creado, /REQ-F1-01-facturacion-Requisitos\.md$/);
+  const text = read('02_Requisitos_y_Consultoria', 'REQ-F1-01-facturacion-Requisitos.md');
+  assert.doesNotMatch(text, /\[Nombre del Requisito\]/);
+  assert.match(text, /Resultado de negocio esperado:\*\* Reducir errores/);
+  assert.match(text, /\*\*Fase:\*\* F1/);
 });
 
 test('nueva spec: numeración tras las existentes (también las de la factory), en Borrador y sin el comentario de cabecera', async () => {
@@ -138,9 +179,10 @@ test('nueva tarea: número libre en toda la cola, spec solo si es válida y ries
 });
 
 test('estado de las etapas con documentos reales', async () => {
-  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'REQ-01-facturacion-Requisitos.md'), '# REQ\nRF-01 una\nRF-02 dos\nRF-01 otra vez');
+  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'REQ-F1-01-facturacion-Requisitos.md'), '# REQ\n**Fase:** F1\nRF-01 una\nRF-02 dos\nRF-01 otra vez');
   fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-006-login-con-comillas.md'), '# SPEC-006 · Login\n\n**Estado**: Aprobada (01/01/2026)\n**Origen**: reunión\n- **FR-001**: a\n- **SC-001**: b\n');
-  const r = await get('/api/design?project=p');
+  await get('/api/md/indice?project=p');
+  const r = await get('/api/design?project=p&fase=todas');
   assert.equal(r.json.stages.requisitos.estado, 'ok');
   assert.match(r.json.stages.requisitos.resumen, /2 RF/);
   const spec6 = r.json.docs.specs.find(s => s.id === 'SPEC-006');
@@ -152,6 +194,7 @@ test('estado de las etapas con documentos reales', async () => {
 test('enviar a Desarrollo: crea solo las tareas que faltan, con spec, y no repite', async () => {
   const tec = `# TEC-01\n\n### F1 · Base (10 h · deadline 01/01/2027)\n\n| ID | Tarea | Labels | h | Depende | RF | Entorno | Hecho cuando… |\n| :--- | :--- | :--- | :---: | :--- | :--- | :---: | :--- |\n| T-101 | Login | backend | 2 | — | SPEC-006/FR-001 | 🪟 | El usuario entra |\n| T-102 | Informe | frontend | 3 | T-101 | RF-02 | 🪟 | Se descarga el PDF |\n| T-103 | Fila rota | x | 1 | — |\n`;
   fs.writeFileSync(vaultPath('03_Arquitectura_y_Codigo', 'TEC-01-prueba-Planificacion.md'), tec);
+  await get('/api/md/indice?project=p');
   const d = await get('/api/design?project=p');
   assert.deepEqual(d.json.handoff.map(h => h.id), ['T-101', 'T-102']);
   assert.equal(d.json.handoff[0].spec, 'SPEC-006'); assert.equal(d.json.handoff[0].specAprobada, true);
@@ -169,6 +212,55 @@ test('enviar a Desarrollo: crea solo las tareas que faltan, con spec, y no repit
   assert.ok(again.json.omitidas.every(o => o.motivo === 'ya está en la cola'));
   const after = await get('/api/design?project=p');
   assert.equal(after.json.stages.backlog.estado, 'ok');
+});
+
+test('Diseño por fase: specs aprobadas de F0 no completan F1; TEC compartido, legado y cola permanecen separados', async () => {
+  const statusFile = vaultPath('00_STATUS_CLIENTE.md'), originalStatus = fs.readFileSync(statusFile);
+  const files = [
+    [vaultPath('02_Requisitos_y_Consultoria', 'REQ-F0-90-base.md'), '# REQ\nRF-90 Base'],
+    [vaultPath('02_Requisitos_y_Consultoria', 'REQ-F1-90-mvp.md'), '# REQ\n**Fase:** F1\nRF-91 MVP'],
+    [vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-901-base.md'), '# SPEC-901 · Base\n**Fase**: Fase 0\n**Estado**: Aprobada'],
+    [vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-902-mvp.md'), '# SPEC-902 · MVP\n**Fase**: F1\n**Estado**: Borrador'],
+    [vaultPath('03_Arquitectura_y_Codigo', 'TEC-90-incrementos.md'), '# TEC\n### F0 · Base\n| T-901 | Base | back | 1 | — | SPEC-901/FR-001 | Windows | lista |\n### F1 · MVP\n| T-902 | MVP | front | 1 | T-901 | SPEC-902/FR-001 | Windows | lista |'],
+    [vaultPath('03_Arquitectura_y_Codigo', 'TEC-91-borrador.md'), '# TEC\n### F2 · Futuro\nPendiente de concretar las tareas'],
+    [vaultPath('03_Arquitectura_y_Codigo', 'tasks', 'pending', 'T-901-base.md'), '---\nid: T-901\norigen: "TEC-90 · F0 · Base"\n---\nBase'],
+  ];
+  try {
+    fs.writeFileSync(statusFile, '# Estado\n| Fase | Estado | Progreso |\n| --- | --- | --- |\n| F0 · Base | ✅ | (100%) |\n| F1 · MVP | 🔄 | (0%) |\n');
+    for (const [file, content] of files) fs.writeFileSync(file, content);
+    await get('/api/md/indice?project=p');
+    const f0 = (await get('/api/design?project=p&fase=F0')).json;
+    const f1 = (await get('/api/design?project=p&fase=F1')).json;
+    assert.equal(f0.fase, 'F0');
+    assert.equal(f1.fase, 'F1');
+    assert.equal(f0.stages.specs.estado, 'ok');
+    assert.equal(f1.stages.specs.estado, 'wip');
+    assert.deepEqual(f0.docs.reqs.map(r => r.nombre), ['REQ-F0-90-base.md']);
+    assert.ok(f1.docs.reqs.every(r => r.fase === 'F1'));
+    assert.deepEqual(f0.docs.specs.map(s => s.id), ['SPEC-901']);
+    assert.deepEqual(f1.docs.specs.map(s => s.id), ['SPEC-902']);
+    assert.ok(f0.docs.tec.includes('TEC-90-incrementos.md'));
+    assert.ok(f1.docs.tec.includes('TEC-90-incrementos.md'));
+    assert.equal(f0.cola.pendientes, 1);
+    assert.equal(f1.cola.pendientes, 2);
+    assert.deepEqual(f1.handoff.map(t => t.id), ['T-902']);
+    assert.equal(f1.handoff[0].specAprobada, false);
+    assert.deepEqual(f0.docs.propuestas, f1.docs.propuestas);
+    assert.deepEqual(f0.docs.wiki, f1.docs.wiki);
+    assert.equal((await get('/api/design?project=p&fase=auto')).json.fase, 'F1');
+    const unassigned = (await get('/api/design?project=p&fase=SIN-FASE')).json;
+    assert.ok(unassigned.docs.specs.some(s => s.id === 'SPEC-006'));
+    assert.ok(!unassigned.docs.reqs.some(r => r.fase));
+    assert.equal((await get('/api/design?project=p&fase=F999')).status, 400);
+    const f2 = (await get('/api/design?project=p&fase=F2')).json;
+    assert.equal(f2.stages.arquitectura.estado, 'wip');
+    assert.deepEqual(f2.docs.tec, ['TEC-91-borrador.md']);
+    assert.equal(f2.handoff.length, 0);
+  } finally {
+    for (const [file] of files) fs.rmSync(file, { force: true });
+    fs.writeFileSync(statusFile, originalStatus);
+    await get('/api/md/indice?project=p');
+  }
 });
 
 test('documentos del proyecto: bitácora, log y STATUS desde la lista blanca', async () => {
@@ -201,4 +293,78 @@ test('estáticos: solo la lista blanca y el token se inyecta en index.html', asy
 test('métodos no permitidos', async () => {
   assert.equal((await request('PUT', '/api/design/new', { body: {} })).status, 405);
   assert.equal((await request('DELETE', '/api/status')).status, 405);
+});
+
+test('health and tutorial resources work without AI credentials', async () => {
+  const r = await get('/api/health');
+  assert.equal(r.status, 200); assert.equal(r.json.application, 'software-factory-local');
+  assert.match(r.json.version, /beta/);
+  for (const resource of ['/tutorial.js', '/tutorial-model.js', '/documentos.js', '/chat-ui.js']) assert.equal((await get(resource)).status, 200, resource);
+});
+
+test('indexed document APIs paginate, search deep documents and reject invalid paths', async () => {
+  const ruta = 'a/b/c/d/e/f/g/h/profundo.md';
+  fs.mkdirSync(path.dirname(vaultPath(...ruta.split('/'))), { recursive: true });
+  fs.writeFileSync(vaultPath(...ruta.split('/')), '# Único\nTexto identificable');
+  fs.writeFileSync(vaultPath('enlace.md'), '[[a/b/c/d/e/f/g/h/profundo]]');
+  await get('/api/md/indice?project=p');
+  const first = await get('/api/md/lista?project=p&limit=2');
+  assert.equal(first.status, 200); assert.equal(first.json.ficheros.length, 2);
+  assert.equal(first.json.nextOffset, 2);
+  const second = await get('/api/md/lista?project=p&limit=2&offset=2');
+  assert.ok(!second.json.ficheros.some(f => first.json.ficheros.includes(f)));
+  const search = await get('/api/md/buscar?project=p&q=identificable');
+  assert.deepEqual(search.json.resultados.map(r => r.ruta), [ruta]);
+  const backlinks = await get(`/api/md/backlinks?project=p&ruta=${encodeURIComponent(ruta)}`);
+  assert.deepEqual(backlinks.json.ficheros, ['enlace.md']);
+  const resolve = await get('/api/md/resolver?project=p&nombre=profundo');
+  assert.equal(resolve.json.ruta, ruta);
+  assert.equal((await get('/api/md/lista?project=p&limit=0')).status, 400);
+  assert.equal((await get('/api/md/backlinks?project=p&ruta=..%2Ffuera.md')).status, 403);
+});
+
+test('chat API paginates history with stable proposal references and requires the reviewed version', async () => {
+  const chatDir = path.join(home, '.factory', 'chat');
+  fs.mkdirSync(chatDir, { recursive: true });
+  fs.writeFileSync(path.join(chatDir, 'api123.jsonl'), Array.from({ length: 60 }, (_, i) => JSON.stringify({ rol: 'usuario', texto: `Mensaje ${i}`, ts: '2026-10-30' })).join('\n') + '\n'
+    + JSON.stringify({ rol: 'asistente', texto: '<<<CAMBIO chat-api.md>>>\n# Propuesta\n<<<FIN>>>', ts: '2026-10-30' }) + '\n');
+  const r = await get('/api/chat?project=p&id=api123&limit=20');
+  assert.equal(r.status, 200); assert.equal(r.json.mensajes.length, 20);
+  assert.equal(r.json.mensajes.at(-1).idx, 60);
+  const older = await get(`/api/chat?project=p&id=api123&limit=20&before=${r.json.before}`);
+  assert.ok(older.json.mensajes.at(-1).idx < r.json.mensajes[0].idx);
+  assert.equal((await get('/api/chat/lista?project=p')).json.total, 1);
+  assert.equal((await get('/api/chat?project=p&id=..%2Fx')).status, 400);
+  assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0 })).status, 409);
+  assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '' }, {})).status, 403);
+  assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '' })).status, 200);
+});
+
+test('ampliación: Diseño da títulos, rel y avisos; wiki «dudas» por páginas; resolver duda con token y confirmación', async () => {
+  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'REQ-F1-02-sin-titulo.md'), 'texto\n- **RF-31**:\n- **RF-32**: Exportar — CSV\n');
+  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-031-fr.md'), '# SPEC-031 · Exportar\n\n**Estado**: Borrador\n- **FR-001**:\n- **FR-002**: Botón — La app DEBE\n');
+  fs.mkdirSync(vaultPath('revisar'), { recursive: true });
+  fs.writeFileSync(vaultPath('revisar', 'iva.md'), '---\norigen: reunion-01\n---\n# ¿IVA?\n\nNo está claro.\n');
+  fs.writeFileSync(vaultPath('revisar', 'T-9-bloqueada.md'), '# Bloqueo\n');
+  await get('/api/md/indice?project=p');
+  const d = (await get('/api/design?project=p&fase=todas')).json;
+  const req = d.docs.reqs.find(r => r.nombre.startsWith('REQ-F1-02'));
+  assert.equal(req.rel, '02_Requisitos_y_Consultoria/REQ-F1-02-sin-titulo.md');
+  assert.ok(d.avisos.some(a => a.tipo === 'doc' && /REQ-F1-02/.test(a.texto)));
+  assert.ok(d.avisos.some(a => a.tipo === 'rf' && /RF-31/.test(a.texto) && !/RF-32/.test(a.texto)));
+  assert.ok(d.avisos.some(a => a.tipo === 'fr' && /SPEC-031: FR-001 sin/.test(a.texto)));
+  const w = (await get('/api/wiki?project=p&grupo=dudas')).json;
+  assert.equal(w.carpeta, 'revisar');
+  assert.deepEqual(w.paginas.map(p => p.rel), ['revisar/iva.md']);
+  assert.equal(w.paginas[0].titulo, '¿IVA?');
+  assert.match(w.paginas[0].origen, /reunion-01/);
+  assert.match(w.paginas[0].descripcion, /No está claro/);
+  assert.equal((await post('/api/wiki/resolver-duda', { ruta: 'revisar/iva.md', confirmar: true }, {})).status, 403);
+  assert.equal((await post('/api/wiki/resolver-duda', { ruta: 'revisar/iva.md' })).status, 400);
+  assert.equal((await post('/api/wiki/resolver-duda', { ruta: 'revisar/T-9-bloqueada.md', confirmar: true })).status, 403);
+  const r = await post('/api/wiki/resolver-duda', { ruta: 'revisar/iva.md', confirmar: true });
+  assert.equal(r.status, 200);
+  assert.equal(exists('revisar', 'iva.md'), false);
+  assert.match(read('revisar', 'resueltas', 'iva.md'), /estado: resuelta/);
+  assert.equal((await get('/api/wiki?project=p&grupo=dudas')).json.paginas.length, 0);
 });

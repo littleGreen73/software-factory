@@ -28,7 +28,7 @@ export function liveHTML(l) {
     l.tarea && (enCurso || pausada) ? chip(`${l.tarea}${l.vuelta ? ` · vuelta ${l.vuelta}` : ''}`) : '',
     l.etapa && enCurso ? chip(`etapa ${l.etapa}`) : '',
     l.herramientas && trabajando ? chip(`${l.herramientas} herramienta${l.herramientas === 1 ? '' : 's'}`) : '',
-    l.modelo && trabajando ? chip(l.modelo) : '',
+    l.modelo && trabajando ? chip(l.proveedor ? `${l.proveedor} · ${l.modelo}` : l.modelo) : '',
     l.cuota && l.cuota.uso != null ? chip(`cuota ${l.cuota.limite === 'seven_day' ? 'semanal' : l.cuota.limite === 'five_hour' ? '5 h' : E(l.cuota.limite)} ${Math.round(l.cuota.uso * 100)}%`, l.cuota.uso >= 0.9 ? 'bad' : l.cuota.uso >= 0.75 ? 'warn' : '') : '',
   ].join('');
   const lista = l.recientes.length
