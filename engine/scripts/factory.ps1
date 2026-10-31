@@ -13,6 +13,12 @@ $EngineDir = Split-Path $PSScriptRoot
 . (Join-Path $PSScriptRoot 'budget.ps1')
 . (Join-Path $PSScriptRoot 'chat-context.ps1')
 . (Join-Path $PSScriptRoot 'provider-secrets.ps1')
+$EngineVersionFile = Join-Path $EngineDir 'VERSION'
+if (-not (Test-Path $EngineVersionFile -PathType Leaf)) { throw 'Falta engine\VERSION; no se ejecutará con una versión de motor ambigua.' }
+$EngineVersion = (Get-Content $EngineVersionFile -Raw -Encoding UTF8).Trim()
+if ($EngineVersion -notmatch '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)?$') { throw 'engine\VERSION no contiene una versión semántica válida.' }
+$packageVersion = (Get-Content (Join-Path $EngineDir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json).version
+if ($packageVersion -ne $EngineVersion) { throw 'engine\VERSION no coincide con engine\package.json; no se ejecutará una build inconsistente.' }
 $P = Resolve-Project $Project
 $Cfg = $P.Cfg; $Vault = $P.Vault; $Target = $P.Target; $Work = $P.Work
 $StateFile = Join-Path $P.FDir 'state.json'
@@ -20,7 +26,7 @@ $LogDir = Join-Path $P.FDir 'logs'
 New-Item -ItemType Directory -Force $LogDir, $Work | Out-Null
 
 function Get-State { if (Test-Path $StateFile) { Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json } else { [pscustomobject]@{} } }
-function Save-State($s) { $s | ConvertTo-Json -Depth 5 | Set-Content $StateFile -Encoding utf8 }
+function Save-State($s) { Set-Prop $s engineVersion $EngineVersion; $s | ConvertTo-Json -Depth 5 | Set-Content $StateFile -Encoding utf8 }
 function Set-Prop($s, $k, $v) { if ($s.PSObject.Properties[$k]) { $s.$k = $v } else { $s | Add-Member $k $v } }
 function Out-Json($o) { $o | ConvertTo-Json -Compress -Depth 5 }
 
@@ -302,7 +308,7 @@ function Add-Usage($UsageFile, $LogName, $Model, $T0, $TimedOut, $Provider = 'cl
         $tid = if ($s -and $s.PSObject.Properties['id']) { [string]$s.id } else { '' }
         $agent = $LogName -replace '-reintento$', ''
         $rec = [ordered]@{
-            ts = (Get-Date -Format 's'); task = $tid; agent = $agent; retry = ($LogName -like '*-reintento'); provider = $Provider; model = $Model
+            ts = (Get-Date -Format 's'); engineVersion = $EngineVersion; task = $tid; agent = $agent; retry = ($LogName -like '*-reintento'); provider = $Provider; model = $Model
             wallMs = [int]((Get-Date) - $T0).TotalMilliseconds; timedOut = [bool]$TimedOut
             measured = [bool]$u
             usdKnown = [bool]($u -and (Get-Adapter $Provider) -eq 'claude' -and $u.PSObject.Properties['costUSD'] -and $null -ne $u.costUSD)
@@ -324,7 +330,7 @@ function Write-Live($Text, [switch]$Reset, $Kind = 'step') {
         $f = Join-Path $P.FDir 'live.jsonl'
         if ($Reset) { [IO.File]::WriteAllText($f, '', [Text.UTF8Encoding]::new($false)) }
         $tid = if ($s -and $s.PSObject.Properties['id']) { [string]$s.id } else { '' }
-        $o = [ordered]@{ ts = (Get-Date -Format 's'); agent = 'motor'; task = $tid; kind = $Kind; text = [string]$Text }
+        $o = [ordered]@{ ts = (Get-Date -Format 's'); engineVersion = $EngineVersion; agent = 'motor'; task = $tid; kind = $Kind; text = [string]$Text }
         [IO.File]::AppendAllText($f, ($o | ConvertTo-Json -Compress) + "`n", [Text.UTF8Encoding]::new($false))
     } catch { }   # el panel nunca debe romper una tarea
 }
@@ -564,8 +570,22 @@ function New-FactoryPR($s, $risk) {
     return @{ created = $true; url = $url }
 }
 
-$s = Get-State
-switch ($Stage) {
+$script:EngineQueueHandle = $null
+$script:HadPreviousQueueOwner = $false
+$script:PreviousQueueOwner = $null
+if ($Stage -notin @('status', 'context', 'prompt')) {
+    . (Join-Path $PSScriptRoot 'engine-queue.ps1')
+    $script:PreviousQueueOwner = Get-Variable -Name FactoryEngineQueue -Scope Global -ValueOnly -ErrorAction SilentlyContinue
+    $script:HadPreviousQueueOwner = $null -ne $script:PreviousQueueOwner
+    if (-not (Test-FactoryEngineQueueHeld $EngineDir)) {
+        $queue = Enter-FactoryEngineQueue $EngineDir
+        $script:EngineQueueHandle = $queue.Handle
+        $global:FactoryEngineQueue = [pscustomobject]@{ EngineDir = $EngineDir; Handle = $queue.Handle; Token = $queue.Token }
+    }
+}
+try {
+  $s = Get-State
+  switch ($Stage) {
   'status' {
     if ($s.PSObject.Properties['task']) { Out-Json $s } else { Out-Json @{ none = $true } }
   }
@@ -787,7 +807,7 @@ switch ($Stage) {
     Move-Item $s.task (Join-Path $Vault '03_Arquitectura_y_Codigo\tasks\done') -Force
     $agentsInfo = if ($s.agents) { ' · Agentes: ' + (($s.agents.PSObject.Properties | ForEach-Object { "$($_.Name) $($_.Value)" }) -join '; ') } else { '' }
     $prInfo = if ($pr -and $pr.created) { " · PR: $($pr.url)" } elseif ($pr) { " · sin PR: $($pr.note)" } else { '' }
-    $entry = "`n#### [$date] - $($s.id)`n- Spec: [[$([IO.Path]::GetFileNameWithoutExtension($s.spec))]] · Rama: factory/$($s.id) · Revisión: OK en $($s.round) vuelta(s) · Riesgo: $risk → $resultado$(if ($s.guardFiles) { ' · rutas protegidas: ' + $s.guardFiles })$prInfo$agentsInfo`n"
+    $entry = "`n#### [$date] - $($s.id)`n- Motor: v$EngineVersion · Spec: [[$([IO.Path]::GetFileNameWithoutExtension($s.spec))]] · Rama: factory/$($s.id) · Revisión: OK en $($s.round) vuelta(s) · Riesgo: $risk → $resultado$(if ($s.guardFiles) { ' · rutas protegidas: ' + $s.guardFiles })$prInfo$agentsInfo`n"
     Add-Content (Join-Path $Vault '03_Arquitectura_y_Codigo\BITACORA.md') $entry -Encoding utf8
     Add-Content (Join-Path $Vault 'log.md') "- $date · factory $($s.id) · $resultado$prInfo" -Encoding utf8
     Remove-Item $StateFile -ErrorAction SilentlyContinue
@@ -858,4 +878,12 @@ switch ($Stage) {
     Write-Output "version=$($ap.Version) hash=$($ap.Hash) override=$($ap.Override)"
     Write-Output $ap.Text
   }
+  }
+}
+finally {
+    if ($script:EngineQueueHandle) {
+        $script:EngineQueueHandle.Dispose()
+        if ($script:HadPreviousQueueOwner) { $global:FactoryEngineQueue = $script:PreviousQueueOwner }
+        else { Remove-Variable -Name FactoryEngineQueue -Scope Global -ErrorAction SilentlyContinue }
+    }
 }

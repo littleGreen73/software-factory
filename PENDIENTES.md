@@ -13,7 +13,7 @@
 | **F · Memoria controlada** | Fase de lecciones → `wiki/lecciones/` como propuesta; las promueve la persona | Aprender sin que los agentes se desvíen |
 | ✅ **G · Coste y cuota** (medición hecha 2026-10-29; falta el tope de cuota por tarea) | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
 | **H · LLM por API** (adaptadores `copilot` y `codex` hechos 2026-10-30; falta API directa) | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
-| **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; cola global y versionado del motor; n8n; tareas en paralelo | Después de lo anterior |
+| **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; n8n; tareas en paralelo | Después de lo anterior |
 
 ## v1.0 vendible (PR #5, rama `feat/v1-vendible`; sustituye a #2 ya fusionado, issue #4)
 **Orden de trabajo (2026-10-31).** 🧑 = necesita acción humana (no lo puede cerrar la factory).
@@ -21,7 +21,7 @@
 2. ✅ **(e) Tope de cuota y formulario**: los topes por tarea/proyecto (llamadas y USD) ya eran duros (reserva previa persistente, pausa por presupuesto). Nuevo **Configuración → Límites de gasto** (`GET /api/proveedores/config` → `limites`, `POST /api/proveedores/limites`): valida, conserva comentarios del `factory.psd1`, no escribe nada si un valor no vale. Tests `proveedores-store.test.js`.
 3. ✅ **(h) Documentos y paginación**: filtro `revisar` («Solo dudas») y paginación real de `/api/objetos` y Diseño, de 50 en 50. Specs/Tareas envían página, filtro, búsqueda y fase al servidor; sus contadores usan totales, y las operaciones masivas cargan la colección completa explícitamente. Diseño pagina cada colección visible y carga todos los registros solo al abrir formularios que dependen de ellos. El endpoint legacy `/api/objetos?project=…` conserva la respuesta completa para clientes anteriores. Tests: `server.test.js`, `objetos.test.js`, `methodology.test.js`.
 4. ✅ **(i) Recuperación de disposiciones Git externas/no convencionales**: comando `inspect` de solo lectura y preflight de backup reportan disposiciones y acciones seguras; los layouts no portables se bloquean antes de escribir. No reescribe Git.
-5. ✅ **(k) Decisión mono/multiproyecto** (recomendación): seguir **multiproyecto** con una **cola global de una tarea a la vez** (sin paralelismo hasta el backlog) y **versionar el motor** (versión en `engine/VERSION`, registrada en cada ejecución y en el instalador). Falta implementar la cola global y el fichero de versión.
+5. ✅ **(k) Multiproyecto, cola global y versionado**: se conserva un motor compartido y proyectos separados; `run.ps1` mantiene una cola de una tarea a la vez entre procesos/proyectos y las etapas directas se serializan. `engine/VERSION` debe coincidir con `engine/package.json`, se registra en estado/uso/bitácora y queda verificada dentro del paquete portable. No se habilita paralelismo.
 6. ⬜ **(f) Proveedor por API directa** (DeepSeek, Gemini, OpenAI, Claude) sin CLI, claves en DPAPI (las plantillas por pasarela ya existen). Probar solo con stubs; la prueba real 🧑 necesita cuota autorizada.
 7. ⬜ **(g) Fase F, memoria controlada**: lecciones → `wiki/lecciones/` como propuesta que promueve la persona.
 8. 🧑 **(a) Instalación/retirada portable en un Windows limpio** (la CI Windows/Node 24 remota ya está en verde).
@@ -332,9 +332,9 @@ Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/eric
 - La bóveda de `demo` tiene su propio repo git en `factory-projects\demo\vault` (creado al sacarla del repo principal).
 - `engine/projects.json` se escribe con BOM al registrar proyectos con `new-project.ps1`; el dashboard lo tolera, Python necesita `utf-8-sig`.
 
-## Dudas abiertas (añadidas 2026-10-29)
+## Decisión de arquitectura (resuelta 2026-10-31)
 - **¿Mono proyecto o multiproyecto? ¿Y cómo se haría? ¿Interesa o no?**
   - Estado actual: ya es **multiproyecto** (un motor compartido en `engine/`; cada proyecto en `factory-projects\<nombre>\` con su bóveda, repo objetivo, worktrees, estado/logs y `factory.psd1`; registro en `engine/projects.json`; el dashboard los lista todos). Se crea con `new-project.ps1`.
   - A favor: una sola mejora del motor beneficia a todos; las bóvedas siguen separadas (NDA); un único dashboard.
-  - En contra / a decidir: varios proyectos a la vez compiten por la cuota de suscripción y la máquina (hoy se ejecutan de uno en uno); cualquier fallo del motor afecta a todos; hace falta versionar el motor para que los proyectos no se rompan al actualizarlo.
-  - Pendiente de decidir: ¿se queda multiproyecto (recomendado) o se simplifica a un solo proyecto? Si se queda, definir ejecución concurrente (cola global o por proyecto) y versionado del motor.
+  - Decisión: se conserva multiproyecto, con cola global de una tarea a la vez y versión explícita del motor; no se habilita ejecución paralela.
+  - La cola/versionado se implementan en el punto (k). El versionado no sustituye la firma autenticada ni demuestra que una actualización sea confiable.

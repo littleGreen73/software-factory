@@ -299,7 +299,7 @@ test('métodos no permitidos', async () => {
 test('health and tutorial resources work without AI credentials', async () => {
   const r = await get('/api/health');
   assert.equal(r.status, 200); assert.equal(r.json.application, 'software-factory-local');
-  assert.match(r.json.version, /beta/);
+  assert.equal(r.json.version, fs.readFileSync(path.join(repo, 'engine', 'VERSION'), 'utf8').trim());
   for (const resource of ['/tutorial.js', '/tutorial-model.js', '/documentos.js', '/chat-ui.js']) assert.equal((await get(resource)).status, 200, resource);
 });
 

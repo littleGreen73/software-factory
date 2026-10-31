@@ -3,6 +3,8 @@
 param([string]$TempRoot = $env:TEMP)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'helpers.ps1')
+$engineVersionFile = Join-Path (Split-Path $PSScriptRoot) 'VERSION'
+$engineVersion = (Get-Content $engineVersionFile -Raw -Encoding UTF8).Trim()
 
 function Get-Status($d) { Run-Stage $d 'status' $null }
 function Set-TestCmd($d, $cmd) {
@@ -41,6 +43,7 @@ $d = New-Case 'meta' 'src\ok.js' 'export const a = 1;'
 Run-Stage $d 'review' | Out-Null
 $st = Get-Status $d
 Check 'agents.reviewer = versión, hash y modelo' ($st.agents.reviewer -match '^v\d+\.\d+\.\d+ #[0-9a-f]{8} · claude-sonnet-5-5$')
+Check 'la ejecución registra la versión del motor' ($st.engineVersion -eq $engineVersion)
 
 Write-Host 'Cola: orden, plantilla ignorada, riesgo y cola vacía'
 $d = New-Case 'cola' 'src\ok.js' 'export const a = 1;'
@@ -106,7 +109,7 @@ $r = Run-Stage $d 'finish' $null
 Check 'result = merge' ($r.result -eq 'merge')
 Check 'el merge llegó a main' ([bool](git -C (Join-Path $d 'target') log main --oneline --grep 'factory: T-9'))
 Check 'tarea en done' (Test-Path (Join-Path $d 'vault\03_Arquitectura_y_Codigo\tasks\done\T-9-x.md'))
-Check 'bitácora anota los agentes con versión' ((Get-Content (Join-Path $d 'vault\03_Arquitectura_y_Codigo\BITACORA.md') -Raw -Encoding UTF8) -match 'Agentes: reviewer v\d')
+Check 'bitácora anota versión del motor y agentes' ((Get-Content (Join-Path $d 'vault\03_Arquitectura_y_Codigo\BITACORA.md') -Raw -Encoding UTF8) -match "Motor: v$([regex]::Escape($engineVersion)).*Agentes: reviewer v\d")
 Check 'estado limpio' ((Get-Status $d).none -eq $true)
 
 if ($fail) { Write-Host "`n$fail comprobación(es) fallida(s)"; exit 1 } else { Write-Host "`nTodo OK" }

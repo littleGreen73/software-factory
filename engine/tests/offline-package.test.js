@@ -17,7 +17,8 @@ function fixture(t) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, data);
   };
-  for (const name of ['LICENSE', 'README.md', 'GUIA_DE_USO.md', 'GUIA_CONFIGURACION.md', 'GUIA_DISTRIBUCION.md', 'Abrir dashboard.bat', 'Instalar acceso directo.ps1', 'engine/vault-required.json', 'engine/dashboard/server.js', 'engine/scripts/open-dashboard.ps1', 'engine/scripts/factory.ps1', 'engine/prompts/builder.md', 'template/factory.psd1']) put(name, `fixture: ${name}`);
+  for (const name of ['LICENSE', 'README.md', 'GUIA_DE_USO.md', 'GUIA_CONFIGURACION.md', 'GUIA_DISTRIBUCION.md', 'Abrir dashboard.bat', 'Instalar acceso directo.ps1', 'engine/vault-required.json', 'engine/VERSION', 'engine/dashboard/server.js', 'engine/scripts/open-dashboard.ps1', 'engine/scripts/factory.ps1', 'engine/scripts/engine-queue.ps1', 'engine/prompts/builder.md', 'template/factory.psd1']) put(name, `fixture: ${name}`);
+  put('engine/VERSION', '0.2.0-beta.1\n');
   put('engine/package.json', '{"version":"0.2.0-beta.1","type":"module"}');
   for (const name of ['engine/projects.json', 'engine/providers.json', 'engine/scripts/.env', 'template/.factory/state.json', 'template/.git/config']) put(name, 'PRIVATE-MUST-NOT-SHIP');
   return { root, source, put, bundle: path.join(root, 'bundle'), installed: path.join(root, 'installed') };
@@ -28,12 +29,20 @@ test('offline package excludes private data, verifies hashes and installs withou
   const manifest = verifyPackage(f.bundle, built.manifestSha256);
   assert.equal(manifest.files.length, built.files);
   assert.ok(manifest.files.some(r => r.path === 'LICENSE'));
+  assert.ok(manifest.files.some(r => r.path === 'engine/VERSION'));
   assert.ok(!manifest.files.some(r => /providers|projects|\.env|\.factory|\.git\//.test(r.path)));
   assert.equal(installPackage(f.bundle, f.installed, built.manifestSha256).version, built.version);
   assert.deepEqual(verifyPackage(f.installed, built.manifestSha256), manifest);
   assert.equal(fs.readFileSync(path.join(f.installed, 'LICENSE'), 'utf8'), 'fixture: LICENSE');
   assert.throws(() => installPackage(f.bundle, f.installed, built.manifestSha256), /ya existe/);
   assert.throws(() => buildPackage(f.source, path.join(f.source, 'nested')), /fuera/);
+});
+
+test('engine version file and package metadata must match before distribution', t => {
+  const f = fixture(t);
+  f.put('engine/VERSION', '0.2.0-beta.2\n');
+  assert.throws(() => buildPackage(f.source, f.bundle), /VERSION no coincide/);
+  assert.equal(fs.existsSync(f.bundle), false);
 });
 test('modified files, unknown files, altered manifests and missing trust digest fail explicitly', t => {
   const f = fixture(t), { manifestSha256 } = buildPackage(f.source, f.bundle);
@@ -126,6 +135,7 @@ test('side-by-side offline update preserves local configuration and leaves the p
   fs.mkdirSync(path.join(f.installed, 'local-data'));
   fs.writeFileSync(path.join(f.installed, 'local-data', 'note.md'), 'user knowledge');
   f.put('engine/package.json', '{"version":"0.3.0-beta.1","type":"module","license":"MIT"}');
+  f.put('engine/VERSION', '0.3.0-beta.1\n');
   f.put('engine/dashboard/server.js', 'updated fixture server');
   const bundle = path.join(f.root, 'next-bundle'), destination = path.join(f.root, 'next-install');
   const next = buildPackage(f.source, bundle);
@@ -197,6 +207,7 @@ test('real portable update starts the installed dashboard with copied fixture re
     const metadata = JSON.parse(fs.readFileSync(releaseMetadata, 'utf8'));
     metadata.version = '0.2.0-beta.2';
     fs.writeFileSync(releaseMetadata, JSON.stringify(metadata));
+    fs.writeFileSync(path.join(releaseSource, 'engine', 'VERSION'), '0.2.0-beta.2\n');
     const release = buildPackage(releaseSource, releaseBundle);
     const project = path.join(root, 'external-project');
     fs.mkdirSync(project);
@@ -255,6 +266,7 @@ test('update rejects downgrades and invalid version metadata without publishing 
   installPackage(f.bundle, f.installed, built.manifestSha256);
   for (const version of ['0.1.9', '0.2.0-alpha', '0.2.0-beta.0']) {
     f.put('engine/package.json', JSON.stringify({ version }));
+    f.put('engine/VERSION', `${version}\n`);
     const folder = path.join(f.root, `release-${version}`), target = path.join(f.root, `update-${version}`);
     const release = buildPackage(f.source, folder);
     assert.throws(() => prepareUpdate(f.installed, folder, target, built.manifestSha256, release.manifestSha256, { offline: true }), /versión anterior/);
@@ -262,11 +274,13 @@ test('update rejects downgrades and invalid version metadata without publishing 
   }
   for (const version of ['0.2.0-beta.2', '0.2.0-beta.10', '0.2.0', '0.10.0']) {
     f.put('engine/package.json', JSON.stringify({ version }));
+    f.put('engine/VERSION', `${version}\n`);
     const folder = path.join(f.root, `release-${version}`), target = path.join(f.root, `update-${version}`);
     const release = buildPackage(f.source, folder);
     assert.equal(prepareUpdate(f.installed, folder, target, built.manifestSha256, release.manifestSha256, { offline: true }).version, version);
   }
   f.put('engine/package.json', '{"version":"01.2.0"}');
+  f.put('engine/VERSION', '01.2.0\n');
   assert.throws(() => buildPackage(f.source, path.join(f.root, 'invalid')), /Versión/);
   const file = path.join(f.bundle, 'factory-package.json'), manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
   manifest.version = '9.0.0';
