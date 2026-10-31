@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFileSync } from 'node:child_process';
-import { backupProject, restoreProject } from '../dashboard/project-backup.js';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { backupProject, restoreProject, inspectProjectGit } from '../dashboard/project-backup.js';
 import { DocumentIndex } from '../dashboard/document-index.js';
 import { HistoryIndex } from '../dashboard/history-index.js';
 
@@ -57,8 +58,107 @@ test('restore rejects traversal and linked Git metadata instead of offering an i
   assert.throws(() => restoreProject(backup, path.join(root, 'restored'), { offline: true }), /Ruta inválida/);
   fs.mkdirSync(path.join(home, 'target', '.git', 'worktrees', 'T-1'), { recursive: true });
   fs.writeFileSync(path.join(home, 'target', '.git', 'worktrees', 'T-1', 'gitdir'), 'ruta externa');
-  assert.throws(() => backupProject(home, path.join(root, 'linked'), { offline: true }), /recuperación específica/);
+  const report = inspectProjectGit(home);
+  assert.equal(report.compatible, false);
+  assert.ok(report.findings.some(f => f.code === 'external-worktree' && f.severity === 'blocker'));
+  assert.throws(() => backupProject(home, path.join(root, 'linked'), { offline: true }), /Disposición Git no recuperable automáticamente/);
   assert.equal(fs.existsSync(path.join(root, 'linked')), false);
+});
+
+test('Git inspection is read-only and reports detached HEAD/remotes without exposing URLs', t => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-git-inspect-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const home = path.join(root, 'project'), target = path.join(home, 'target');
+  fs.mkdirSync(path.join(home, 'vault'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'factory.psd1'), '@{}');
+  fs.mkdirSync(target);
+  const git = (...args) => execFileSync('git', ['-C', target, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  git('init', '-q', '-b', 'main');
+  fs.writeFileSync(path.join(target, 'base.txt'), 'Base');
+  git('add', '.'); git('commit', '-qm', 'Fixture');
+  git('remote', 'add', 'origin', 'https://example.invalid/repo.git');
+  git('remote', 'add', 'PrRemote', 'https://example.invalid/pr.git');
+  git('checkout', '--detach', 'HEAD');
+  const configBefore = fs.readFileSync(path.join(target, '.git', 'config'));
+  const headBefore = fs.readFileSync(path.join(target, '.git', 'HEAD'));
+  const report = inspectProjectGit(home);
+  assert.equal(report.compatible, true);
+  assert.equal(report.branch, null);
+  assert.deepEqual(report.remotes, ['origin', 'PrRemote']);
+  assert.ok(report.findings.some(f => f.code === 'detached-head' && f.severity === 'warning'));
+  assert.ok(report.findings.some(f => f.code === 'remotes-preserved'));
+  assert.doesNotMatch(JSON.stringify(report), /example\.invalid/);
+  assert.deepEqual(fs.readFileSync(path.join(target, '.git', 'config')), configBefore);
+  assert.deepEqual(fs.readFileSync(path.join(target, '.git', 'HEAD')), headBefore);
+  const cliReport = execFileSync(process.execPath, [fileURLToPath(new URL('../dashboard/project-backup.js', import.meta.url)), 'inspect', home], { encoding: 'utf8' });
+  assert.deepEqual(JSON.parse(cliReport).remotes, ['origin', 'PrRemote']);
+
+  const backup = path.join(root, 'backup'), restored = path.join(root, 'restored');
+  const created = backupProject(home, backup, { offline: true });
+  assert.ok(created.warnings.some(f => f.code === 'detached-head'));
+  restoreProject(backup, restored, { offline: true });
+  const restoredGit = (...args) => execFileSync('git', ['-C', path.join(restored, 'target'), ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  assert.equal(restoredGit('rev-parse', 'HEAD'), git('rev-parse', 'HEAD'));
+  assert.deepEqual(restoredGit('remote').trim().split(/\r?\n/), ['PrRemote', 'origin']);
+});
+
+test('Git inspection explains external gitdirs and nested repositories without mutating either source', t => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-git-layout-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const home = path.join(root, 'project'), target = path.join(home, 'target'), external = path.join(root, 'external.git');
+  fs.mkdirSync(path.join(home, 'vault'), { recursive: true });
+  fs.mkdirSync(target, { recursive: true });
+  fs.writeFileSync(path.join(home, 'factory.psd1'), '@{}');
+  fs.mkdirSync(external);
+  fs.writeFileSync(path.join(target, '.git'), `gitdir: ${external}\n`);
+  const pointerBefore = fs.readFileSync(path.join(target, '.git'));
+  let report = inspectProjectGit(home);
+  assert.equal(report.compatible, false);
+  assert.ok(report.findings.some(f => f.code === 'external-gitdir' && /no sigue ni copia almacenes externos/.test(f.message)));
+  assert.throws(() => backupProject(home, path.join(root, 'external-backup'), { offline: true }), /Disposición Git no recuperable automáticamente/);
+  assert.deepEqual(fs.readFileSync(path.join(target, '.git')), pointerBefore);
+  assert.equal(fs.existsSync(path.join(root, 'external-backup')), false);
+
+  fs.rmSync(path.join(target, '.git'));
+  const git = (...args) => execFileSync('git', ['-C', target, '-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  git('init', '-q', '-b', 'main');
+  fs.mkdirSync(path.join(target, 'vendor', 'submodule'), { recursive: true });
+  fs.writeFileSync(path.join(target, 'vendor', 'submodule', '.git'), 'gitdir: ../.git/modules/submodule\n');
+  report = inspectProjectGit(home);
+  assert.equal(report.compatible, false);
+  assert.ok(report.findings.some(f => f.code === 'nested-git-repository' && /submódulo/.test(f.message)));
+});
+
+test('Git inspection blocks embedded remote credentials, alternates and a non-directory target', t => {
+  const root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-git-blockers-')));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const home = path.join(root, 'project'), target = path.join(home, 'target'), gitDir = path.join(target, '.git');
+  fs.mkdirSync(path.join(home, 'vault'), { recursive: true });
+  fs.mkdirSync(path.join(gitDir, 'objects', 'info'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'factory.psd1'), '@{}');
+  fs.writeFileSync(path.join(gitDir, 'HEAD'), 'ref: refs/heads/main\n');
+  fs.writeFileSync(path.join(gitDir, 'config'), '[remote "origin"]\n\turl = https://super-secret-token@example.invalid/repo.git\n');
+  fs.writeFileSync(path.join(gitDir, 'objects', 'info', 'alternates'), 'C:/private/objects\n');
+  const configBefore = fs.readFileSync(path.join(gitDir, 'config'));
+  const alternatesBefore = fs.readFileSync(path.join(gitDir, 'objects', 'info', 'alternates'));
+  let report = inspectProjectGit(home);
+  assert.equal(report.compatible, false);
+  assert.ok(report.findings.some(f => f.code === 'remote-credentials'));
+  assert.ok(report.findings.some(f => f.code === 'git-alternates'));
+  assert.doesNotMatch(JSON.stringify(report), /super-secret-token|example\.invalid|C:\/private/);
+  assert.deepEqual(fs.readFileSync(path.join(gitDir, 'config')), configBefore);
+  assert.deepEqual(fs.readFileSync(path.join(gitDir, 'objects', 'info', 'alternates')), alternatesBefore);
+  const cli = spawnSync(process.execPath, [fileURLToPath(new URL('../dashboard/project-backup.js', import.meta.url)), 'inspect', home], { encoding: 'utf8' });
+  assert.equal(cli.status, 2);
+  assert.doesNotMatch(cli.stdout, /super-secret-token|example\.invalid|C:\/private/);
+  assert.equal(JSON.parse(cli.stdout).compatible, false);
+  assert.throws(() => backupProject(home, path.join(root, 'credential-backup'), { offline: true }), /Disposición Git no recuperable automáticamente/);
+
+  fs.rmSync(target, { recursive: true, force: true });
+  fs.writeFileSync(target, 'not a directory');
+  report = inspectProjectGit(home);
+  assert.equal(report.compatible, false);
+  assert.ok(report.findings.some(f => f.code === 'target-not-directory'));
 });
 
 test('portable worktrees resume at restored paths without changing any source Git pointers', t => {
