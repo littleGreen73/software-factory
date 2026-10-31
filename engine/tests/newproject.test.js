@@ -90,6 +90,15 @@ test('bóveda existente: se adopta y se listan solo los elementos que faltan', (
   assert.equal(nivel(checkNew({ name: 'a', vault: path.join(tmp, 'no-existe') }, ctx), 'boveda'), 'bad');
 });
 
+test('el prompt de lecciones propone conocimiento local y deja la promoción general a la persona', () => {
+  const prompt = fs.readFileSync(path.join(engineDir, '..', 'template', 'vault', 'prompts', 'lecciones_conocimiento.md'), 'utf8');
+  assert.ok(ctx.required.files.includes('prompts/lecciones_conocimiento.md'));
+  assert.match(prompt, /wiki\/lecciones\/AAAA-MM-DD-fase-N\.md/);
+  assert.match(prompt, /_para_conocimiento\/AAAA-MM-DD-tema\.md/);
+  assert.match(prompt, /No muevas nada a la bóveda de conocimiento/);
+  assert.match(prompt, /Luis Miguel revisa/);
+});
+
 test('una bóveda no puede pertenecer a dos proyectos', () => {
   const home = path.join(tmp, 'otro'); fs.mkdirSync(home);
   fs.symlinkSync(vaultExistente, path.join(home, 'vault'), 'junction');

@@ -250,6 +250,8 @@ La tarjeta **Trazabilidad por fase** muestra el árbol (fase → requisito → s
 
 La versión activa se lee de `engine/VERSION`, debe coincidir con `engine/package.json` y se registra en el estado de cada tarea, las llamadas de uso y la bitácora. El paquete offline incorpora esa misma versión como parte verificada de su manifiesto.
 
+**Fase F · memoria controlada.** Al cerrar una fase, ejecuta desde la consola `prompts/lecciones_conocimiento.md`. El agente redacta la lección en `wiki/lecciones/` y deja patrones reutilizables anonimizados en `_para_conocimiento/`, dentro de la bóveda de ese proyecto. Revisa y anonimiza las propuestas antes de promoverlas manualmente a la bóveda general; no hay copia automática ni memoria compartida entre proyectos. El prompt no debe incluir nombres, datos ni cifras que identifiquen al cliente.
+
 **Registrar un parte** (pestaña Estado → **+ Registrar parte**): escribes tus notas, las horas (opcional) y la fase (opcional). El panel crea un fichero **nuevo** en `vault/03_Arquitectura_y_Codigo/partes/` con tus notas, la foto técnica de ese momento y una tabla de cambios propuestos al STATUS. **El panel no edita el STATUS** (la bóveda lo reserva a `status_update.md`): para aplicarlo ejecuta en Claude Code `ejecuta prompts/status_update.md`; el prompt usa los partes sin aplicar, verifica los commits, actualiza el STATUS y marca cada parte con `**Aplicado**: fecha`. Mientras falte esa marca, el panel avisa de que hay partes sin aplicar.
 
 ## 7. Costes y límites que conviene saber
