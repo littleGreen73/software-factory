@@ -39,6 +39,18 @@ Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/eric
   - `gaps.md` como formato de las «dudas» del wiki; carpeta por herramienta con `.env.example`, README y test de conexión de solo lectura; rúbrica objetiva antes de aceptar prompts/skills; hooks que hagan cumplir reglas (no commit en main, confirmar comandos destructivos, documentar antes del primer cambio); memoria/consejos de equipo compartidos.
   - No se adopta su instalador, su catálogo de skills ni la dependencia de Claude Code para las guardas.
 
+## Hecho: independencia del revisor (2026-11-02, v1.0, idea de Foreman)
+- El reviewer y el verifier reciben solo la tarea, la spec aprobada, el contexto del proyecto, el **diff real** que genera el motor (`git diff <base>...HEAD`, tope `MaxDiffChars` = 40 000) y el estado de los tests según el motor (la puerta de tests va después de la revisión).
+- Nunca la salida, el razonamiento, el resumen, el feedback ni los mensajes de commit del builder: se retira `git log` de sus herramientas. El feedback del reviewer sigue yendo solo al builder.
+- `reviewer.md` 1.1.1 (sección «Independencia»; ya no supone «tests en verde»). Hook de test `FACTORY_PROMPT_CAPTURE` (guarda el prompt que recibiría cada agente, sin llamar a la IA).
+- Tests: `reviewer-independence.tests.ps1` (marcas únicas del builder en su salida, commit, feedback y log no aparecen en el prompt del reviewer ni del verifier; diff recortado), `methodology.test.js`.
+
+## Hecho: editor Markdown único (2026-10-31)
+- Todo `data-md` abre ahora `abrirDocumento()` en la vista Documentos, incluido el acceso desde fichas, tarjetas, Wiki/Dudas y REQ/FR/RF; se conserva `data-linea` para seleccionar la línea de destino y se reutiliza la pestaña abierta.
+- Las notas nuevas creadas desde Wiki o Diseño también van a la pestaña Documentos. Al navegar desde una ficha o panel Wiki se cierra ese panel y se activa Documentos.
+- Retirado el diálogo-editor simple de `editor.js` y la lógica auxiliar/CSS que solo servían para él. Se mantiene una sola interfaz con pestañas, modos Editar/Dividido/Leer, formato, guardado, duplicar, renombrar, copiar ruta y avisos de dudas.
+- Tests: `editor-unico.test.js` verifica entradas `data-md`, REQ/FR/RF, Wiki/Dudas, notas nuevas, reutilización de pestaña, salto de línea y ausencia del editor antiguo.
+
 ## Hecho: Documentos, FR/RF y wiki enlazados, modo foco (2026-10-31, PR #2)
 - **Títulos clicables:** documentos relacionados y seleccionados como `{ruta, rel, nombre, titulo, tipo}`; el título abre el editor (`data-md` relativo a la bóveda). Fuera los botones «Abrir»/«Abrir en el editor» de Diseño, Estado y fichas; se mantiene «Copiar ruta».
 - **Causa del «enlace fuera de la bóveda»:** `realRutas` daba la ruta real de la unión y `mdstore.resolver` la rechazaba. Ahora el servidor añade `rel` y `resolver` traduce rutas absolutas de la bóveda real a la unión.

@@ -4,6 +4,11 @@ Cada prompt base lleva su versión en la primera línea (`<!-- prompt-version: X
 
 Un proyecto puede **añadir** ajustes (nunca quitar reglas) con `vault\prompts\<agente>.override.md`; se anexan al final del prompt base.
 
+## Reviewer 1.1.1 · 2026-11-02
+- Independencia del revisor (idea de Foreman): el motor entrega al reviewer (y al verifier) solo la tarea, la spec aprobada, el contexto del proyecto, el **diff real** generado por el motor (`MaxDiffChars`, 40 000 por defecto) y el estado de los tests según el motor. Nunca la salida, el razonamiento, el resumen, el feedback ni los mensajes de commit del builder: se retira `git log` de sus herramientas.
+- El prompt deja de suponer «tests en verde» (la puerta de tests va después) y añade la sección «Independencia».
+- Test: `engine\tests\reviewer-independence.tests.ps1` (marca única del builder que no debe aparecer en el prompt capturado). Sin cuota real.
+
 ## Reviewer 1.1.0 · Verifier 1.0.0 · 2026-11-01
 - Reviewer: pasadas ordenadas (alcance → escenarios/tests → corrección → seguridad) y una línea `HALLAZGO: severidad | confianza | ubicación | defecto | evidencia | arreglo` por defecto; por debajo de 80 % de confianza se marca `[pregunta]` y no bloquea. Mantiene `VEREDICTO`/`RIESGO`.
 - El motor deduplica los hallazgos y decide el veredicto por los `blocker` con confianza ≥ 80 y evidencia; sin líneas `HALLAZGO` (formato antiguo) se respeta el `VEREDICTO`.

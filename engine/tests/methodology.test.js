@@ -94,7 +94,8 @@ test('hallazgosHTML: resumen, confirmados primero, escape y prompts del reviewer
   assert.match(html, /el reviewer dijo OK/); assert.match(html, /Verificador: hay test/);
   assert.equal(hallazgosHTML(null), '');
   const rev = text('engine/prompts/reviewer.md'), ver = text('engine/prompts/verifier.md');
-  assert.match(rev, /prompt-version: 1\.1\.0/); assert.match(rev, /HALLAZGO: <severidad> \| <confianza/);
+  assert.match(rev, /prompt-version: 1\.1\.[1-9]/); assert.match(rev, /HALLAZGO: <severidad> \| <confianza/);
+  assert.match(rev, /## Independencia/); assert.doesNotMatch(rev, /git log/);
   assert.match(rev, /^`VEREDICTO: OK` o `VEREDICTO: FALLOS`$/m);
   assert.match(ver, /el hallazgo es falso/); assert.match(ver, /VERIFICACION: HECHA/);
   assert.match(text('engine/prompts/CHANGELOG.md'), /Reviewer 1\.1\.0/);
