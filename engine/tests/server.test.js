@@ -369,3 +369,22 @@ test('ampliación: Diseño da títulos, rel y avisos; wiki «dudas» por página
   assert.match(read('revisar', 'resueltas', 'iva.md'), /estado: resuelta/);
   assert.equal((await get('/api/wiki?project=p&grupo=dudas')).json.paginas.length, 0);
 });
+
+test('/api/design: pagina las colecciones visibles, informa totales y permite carga completa explícita', async () => {
+  const dir = vaultPath('02_Requisitos_y_Consultoria', 'inputs_cliente');
+  fs.mkdirSync(dir, { recursive: true });
+  for (let i = 1; i <= 13; i++) fs.writeFileSync(path.join(dir, `paginacion-${String(i).padStart(2, '0')}.txt`), `material ${i}`);
+  const total = fs.readdirSync(dir).filter(f => !f.startsWith('.') && f !== 'README_ASSETS.md').length;
+  const page1 = await get('/api/design?project=p&fase=todas&limite=5&p_inputs=1');
+  const page2 = await get('/api/design?project=p&fase=todas&limite=5&p_inputs=2');
+  assert.equal(page1.status, 200); assert.equal(page2.status, 200);
+  assert.equal(page1.json.docs.inputs.length, 5); assert.equal(page2.json.docs.inputs.length, 5);
+  assert.equal(page1.json.paginacion.inputs.total, total);
+  assert.equal(page2.json.paginacion.inputs.page, 2);
+  assert.ok(page1.json.docs.inputs.every(x => !page2.json.docs.inputs.some(y => y.nombre === x.nombre)));
+  const complete = await get('/api/design?project=p&fase=todas&all=1');
+  assert.equal(complete.json.docs.inputs.length, total);
+  assert.equal(complete.json.handoff.length, complete.json.handoffTotal);
+  assert.equal((await get('/api/design?project=p&limite=101')).status, 400);
+  assert.equal((await get('/api/design?project=p&p_inputs=0')).status, 400);
+});

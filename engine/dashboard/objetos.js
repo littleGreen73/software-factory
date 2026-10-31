@@ -37,11 +37,11 @@ const grupos = (items, fases) => {
   return [...m.entries()].sort((a, b) => (a[0] ? orden.indexOf(a[0]) : 99) - (b[0] ? orden.indexOf(b[0]) : 99)).map(([k, v]) => ({ nombre: nombre(k), items: v }));
 };
 
-function filtros(kind, items) {
+function filtros(kind, items, serverCounts) {
   const opts = kind === 'specs'
     ? [['todas', 'Todas', () => true], ['Borrador', 'Borrador', s => s.etapa === 'Borrador'], ['Aprobada', 'Aprobada', s => s.etapa === 'Aprobada'], ['En cola', 'En cola', s => s.etapa === 'En cola'], ['En desarrollo', 'En desarrollo', s => s.etapa === 'En desarrollo'], ['Implementada', 'Implementada', s => s.etapa === 'Implementada']]
     : [['todas', 'Todas', t => t.etapa !== 'Descartada'], ['Sin enviar', 'Sin enviar', t => t.etapa === 'Sin enviar'], ['En cola', 'En cola', t => t.etapa === 'En cola'], ['En espera', 'En espera', t => t.etapa === 'En espera'], ['En curso', 'En curso', t => EN_CURSO.includes(t.etapa)], ['Bloqueada', 'Bloqueada', t => t.etapa === 'Bloqueada'], ['Hecha', 'Hecha', t => t.etapa === 'Hecha'], ['Descartada', 'Descartadas', t => t.etapa === 'Descartada']];
-  return opts.map(([k, l, fn]) => ({ k, l, fn, n: items.filter(fn).length }));
+  return opts.map(([k, l, fn]) => ({ k, l, fn, n: serverCounts?.[k] ?? items.filter(fn).length }));
 }
 
 function filaSpec(s) {
@@ -61,26 +61,27 @@ function tabla(kind, o) {
   const cab = kind === 'specs'
     ? '<th>ID</th><th>Título</th><th>Fase</th><th>RF</th><th>Estado</th><th>Tareas</th><th>Coste*</th>'
     : '<th>ID</th><th>Título</th><th>Spec</th><th>Fase</th><th>Proceso</th><th>Riesgo</th><th>Coste*</th>';
-  const pg = paginar(OBJ.agrupar ? grupos(vis, o.fases).flatMap(g => g.items) : vis, OBJ.pagina[kind]);
+  const pg = o.paginacion || paginar(OBJ.agrupar ? grupos(vis, o.fases).flatMap(g => g.items) : vis, OBJ.pagina[kind]);
   OBJ.pagina[kind] = pg.pagina;
   const cuerpo = OBJ.agrupar
     ? grupos(pg.items, o.fases).map(g => `<tr class="grp"><td colspan="${cols}">${E(g.nombre)} · ${g.items.length}</td></tr>${g.items.map(fila).join('')}`).join('')
     : pg.items.map(fila).join('');
   const pie = pg.paginas > 1 ? `<div class="opag" role="navigation" aria-label="Páginas"><button class="btn sm sec" type="button" data-opagina="${pg.pagina - 1}" ${pg.pagina <= 1 ? 'disabled' : ''}>‹ Anterior</button><span class="small muted">${pg.desde}–${pg.hasta} de ${pg.total} · página ${pg.pagina} de ${pg.paginas}</span><button class="btn sm sec" type="button" data-opagina="${pg.pagina + 1}" ${pg.pagina >= pg.paginas ? 'disabled' : ''}>Siguiente ›</button></div>` : '';
-  const vacio = !items.length
+  const sinCoincidencias = o.paginacion ? pg.total === 0 : !vis.length;
+  const vacio = (!o.paginacion && !items.length) || (o.paginacion && pg.baseTotal === 0)
     ? (kind === 'specs' ? 'Este proyecto todavía no tiene specs. Se crean en Diseño (Specs aprobadas) o las escribe la factory.' : 'Todavía no hay tareas: llegan del TEC (Diseño → Desarrollo) o de la cola.')
-    : 'Nada con ese filtro.';
+    : sinCoincidencias ? 'Nada con ese filtro.' : 'Nada en esta página.';
   return `<table class="otbl"><thead><tr>${cab}</tr></thead><tbody>${cuerpo || `<tr><td colspan="${cols}" class="muted">${vacio}</td></tr>`}</tbody></table>${pie}`;
 }
 
 export function objetosHTML(kind, o) {
   o = { ...o, tareas: o.tareas.filter(inPhase), specs: o.specs.filter(inPhase) };
   const items = kind === 'specs' ? o.specs : o.tareas;
-  const fs = filtros(kind, items);
-  const nDesc = kind === 'tareas' ? o.tareas.filter(t => t.descartada).length : 0;
-  const nPausar = kind === 'tareas' && ['En cola', 'Sin enviar'].includes(OBJ.filtro.tareas) ? o.tareas.filter(t => t.etapa === OBJ.filtro.tareas && !t.vuelta).length : 0;
-  const nReanudar = kind === 'tareas' && OBJ.filtro.tareas === 'En espera' ? o.tareas.filter(t => t.etapa === 'En espera').length : 0;
-  const nCola = kind === 'tareas' && OBJ.filtro.tareas === 'En cola' ? o.tareas.filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).length : 0;
+  const fs = filtros(kind, items, o.paginacion?.filtros);
+  const nDesc = kind === 'tareas' ? (o.paginacion?.acciones?.descartadas ?? o.tareas.filter(t => t.descartada).length) : 0;
+  const nPausar = kind === 'tareas' && ['En cola', 'Sin enviar'].includes(OBJ.filtro.tareas) ? (o.paginacion?.acciones?.pausar ?? o.tareas.filter(t => t.etapa === OBJ.filtro.tareas && !t.vuelta).length) : 0;
+  const nReanudar = kind === 'tareas' && OBJ.filtro.tareas === 'En espera' ? (o.paginacion?.acciones?.reanudar ?? o.tareas.filter(t => t.etapa === 'En espera').length) : 0;
+  const nCola = kind === 'tareas' && OBJ.filtro.tareas === 'En cola' ? (o.paginacion?.acciones?.devolver ?? o.tareas.filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).length) : 0;
   const aviso = kind === 'tareas' && o.compartida ? `<div class="card alert"><div class="label">Bóveda compartida</div><div class="small">Se ven las tareas de este proyecto. Las tareas que no dicen de quién son (<code>proyecto:</code>) no se ejecutan en ninguno.</div></div>` : '';
   return `${aviso}<div class="otools"><div class="filters" role="group" aria-label="Filtro">${OBJ.fase ? `<button class="filter" type="button" data-ofase-quitar title="Quitar el filtro de fase" aria-pressed="true">Fase: ${E(o.fases.find(f => f.codigo === OBJ.fase)?.nombre || OBJ.fase)} ✕</button>` : ''}${fs.map(x => `<button class="filter" type="button" data-ofiltro="${E(x.k)}" aria-pressed="${OBJ.filtro[kind] === x.k}">${E(x.l)} <span class="n">${x.n}</span></button>`).join('')}</div>
     ${nPausar ? `<button class="btn sm sec" type="button" data-omasiva="pausar" title="Las tareas en cola siguen en ella pero la factory no las coge; las sin enviar no se ofrecen marcadas. Se reanudan cuando quieras">Poner en espera todas (${nPausar})</button>` : ''}${nReanudar ? `<button class="btn sm sec" type="button" data-omasiva="reanudar">Reanudar todas (${nReanudar})</button>` : ''}
@@ -109,9 +110,14 @@ export function bindObjetos(root, getKind, repaint, onOpen, onRestaurarTodas = (
     if (o) { e.stopPropagation(); const [k, id] = o.dataset.obj.split(':'); onOpen(k, id); }
   });
   root.addEventListener('keydown', e => { if (e.key === 'Enter') { const o = e.target.closest?.('tr[data-obj]'); if (o) { const [k, id] = o.dataset.obj.split(':'); onOpen(k, id); } } });
+  let searchTimer = null;
   root.addEventListener('input', e => {
     if (e.target.id !== 'osearch') return;
-    OBJ.q = e.target.value; OBJ.pagina[getKind()] = 1; const pos = e.target.selectionStart; repaint();
-    const i = document.getElementById('osearch'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch { /* tipo search */ } }
+    OBJ.q = e.target.value; OBJ.pagina[getKind()] = 1; const pos = e.target.selectionStart;
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(async () => {
+      await repaint();
+      const i = document.getElementById('osearch'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch { /* tipo search */ } }
+    }, 180);
   });
 }

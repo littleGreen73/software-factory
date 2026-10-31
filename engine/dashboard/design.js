@@ -26,10 +26,14 @@ function docRow(name, doc, extra = '', abre = '') {
     <div class="docact">${abre ? `<button class="lnk" type="button" ${abre} title="Abrir la ficha">Ficha</button>` : ''}
     <button class="lnk" type="button" data-act="copy" data-text="${E(ruta)}" title="Copiar la ruta del fichero">Copiar ruta</button></div></li>`;
 }
-function docList(rows, max = 6) {
+function pageControl(d, key) {
+  const p = d.paginacion?.[key];
+  if (!p || p.pages <= 1) return '';
+  return `<div class="opag" role="navigation" aria-label="Páginas de ${E(key)}"><button class="btn sm sec" type="button" data-dpage="${E(key)}" data-page="${p.page - 1}" ${p.page <= 1 ? 'disabled' : ''}>‹ Anterior</button><span class="small muted">${p.desde}–${p.hasta} de ${p.total} · página ${p.page} de ${p.pages}</span><button class="btn sm sec" type="button" data-dpage="${E(key)}" data-page="${p.page + 1}" ${p.page >= p.pages ? 'disabled' : ''}>Siguiente ›</button></div>`;
+}
+function docList(rows, d, key) {
   if (!rows.length) return '<div class="muted small">Todavía no hay documentos.</div>';
-  const more = rows.length > max ? `<li class="more">… y ${rows.length - max} más</li>` : '';
-  return `<ul class="list docs">${rows.slice(0, max).join('')}${more}</ul>`;
+  return `<ul class="list docs">${rows.join('')}</ul>${pageControl(d, key)}`;
 }
 const promptHint = key => DESIGN_PROMPTS[key]
   ? `<div class="cmd">${coBtn(DESIGN_PROMPTS[key].file, DESIGN_PROMPTS[key].nota || '')}</div>` : '';
@@ -62,20 +66,20 @@ export function designHTML(d) {
     ? `<button class="chip chipbtn warn" type="button" data-wiki="dudas" title="Ver las dudas pendientes de revisar"><b aria-hidden="true">!</b> ${D.dudas} dudas</button>`
     : `<button class="chip chipbtn dim" type="button" data-wiki="dudas" title="No hay dudas pendientes">0 dudas</button>`;
   const tecRows = (D.tecDocs || D.tec.map(nombre => ({ nombre, ruta: `03_Arquitectura_y_Codigo/${nombre}` }))).map(t => docRow(t.titulo || t.nombre, t, t.fases?.length ? t.fases.map(f => chip(f)).join(' ') : ''));
-  const avisos = d.avisos?.length ? `<details class="card avisos"><summary><span class="chip warn">${d.avisos.length}</span> aviso(s) de calidad: documentos, FR o RF sin título</summary><ul class="list">${d.avisos.map(a => `<li><span class="chip">${E(a.tipo.toUpperCase())}</span> ${mdLink(a.texto, a)}</li>`).join('')}</ul></details>` : '';
+  const avisos = d.avisos?.length ? `<details class="card avisos"><summary><span class="chip warn">${d.paginacion?.avisos?.total ?? d.avisos.length}</span> aviso(s) de calidad: documentos, FR o RF sin título</summary><ul class="list">${d.avisos.map(a => `<li><span class="chip">${E(a.tipo.toUpperCase())}</span> ${mdLink(a.texto, a)}</li>`).join('')}</ul></details>${pageControl(d, 'avisos')}` : '';
   const cards = [
     card('propuesta',
-      docList(D.propuestas.map(p => docRow(p.titulo || p.nombre, p))) +
-      `<div class="sub" style="margin-top:8px">Material subido: ${D.inputs.length ? D.inputs.slice(-3).map(i => `${E(i.nombre)} (${kb(i.size)})`).join(' · ') : 'ninguno'}</div>`,
+      docList(D.propuestas.map(p => docRow(p.titulo || p.nombre, p)), d, 'propuestas') +
+      `<div class="sub" style="margin-top:8px">Material subido: ${D.inputs.length ? D.inputs.map(i => `${E(i.nombre)} (${kb(i.size)})`).join(' · ') : 'ninguno'} · ${D.inputsTotal ?? D.inputs.length} en total</div>${pageControl(d, 'inputs')}`,
       btn('upload', '+ Subir material') + btn('new:propuesta', '+ Nueva propuesta')),
     card('wiki', `<div class="chips">${wikiChips}${dudasChip}</div>`, `<button class="btn sec sm" type="button" data-wiki="indice">Abrir el wiki</button>`),
-    card('requisitos', docList(D.reqs.map(r => docRow(r.titulo || r.nombre, r, chip(`${r.rf} RF`)))), btn('new:req', '+ Nuevo REQ')),
-    card('specs', docList(specRows, 8), btn('new:spec', '+ Nueva spec')),
-    card('arquitectura', docList(tecRows), ''),
+    card('requisitos', docList(D.reqs.map(r => docRow(r.titulo || r.nombre, r, chip(`${r.rf} RF`))), d, 'reqs'), btn('new:req', '+ Nuevo REQ')),
+    card('specs', docList(specRows, d, 'specs'), btn('new:spec', '+ Nueva spec')),
+    card('arquitectura', docList(tecRows, d, 'tecDocs'), ''),
     card('backlog',
       `<div class="chips">${chipGo(`${d.cola.pendientes} en cola`, d.cola.pendientes ? 'wip' : '', nav({ go: 'tareas', filtro: 'En cola' }), 'Ver las tareas en cola')}${chipGo(`${d.cola.hechas} hechas`, d.cola.hechas ? 'ok' : '', nav({ go: 'tareas', filtro: 'Hecha' }), 'Ver las tareas hechas')}${d.cola.bloqueadas ? chipGo(`${d.cola.bloqueadas} bloqueadas`, 'warn', nav({ go: 'tareas', filtro: 'Bloqueada' }), 'Ver las tareas bloqueadas') : ''}</div>` +
-      (d.handoff.length ? `<div class="sub" style="margin-top:8px"><button class="lnk" type="button" ${nav({ go: 'tareas', filtro: 'Sin enviar' })}>${d.handoff.length} tarea(s) del TEC aún sin enviar</button></div>` : ''),
-      btn('new:tarea', '+ Nueva tarea') + `<button class="btn sm" type="button" data-act="handoff" ${d.handoff.length ? '' : 'disabled'}>Enviar a Desarrollo${d.handoff.length ? ` (${d.handoff.length})` : ''}</button>`),
+      ((d.handoffTotal ?? d.handoff.length) ? `<div class="sub" style="margin-top:8px"><button class="lnk" type="button" ${nav({ go: 'tareas', filtro: 'Sin enviar' })}>${d.handoffTotal ?? d.handoff.length} tarea(s) del TEC aún sin enviar</button></div>` : ''),
+      btn('new:tarea', '+ Nueva tarea') + `<button class="btn sm" type="button" data-act="handoff" ${d.handoffTotal ?? d.handoff.length ? '' : 'disabled'}>Enviar a Desarrollo${(d.handoffTotal ?? d.handoff.length) ? ` (${d.handoffTotal ?? d.handoff.length})` : ''}</button>`),
   ];
   const selector = d.fases?.length ? `<div class="actions"><label for="design-phase">Diseño de la fase</label><span class="psel fsel"><select id="design-phase"><option value="todas"${d.fase === 'todas' ? ' selected' : ''}>Resumen global</option>${d.fases.map(f => `<option value="${E(f.codigo)}"${d.fase === f.codigo ? ' selected' : ''}>${E(f.nombre)}</option>`).join('')}</select></span><span class="muted small">Propuesta, material y wiki son contexto compartido. Requisitos, specs y backlog se calculan por fase; «listo» no aprueba el resultado de negocio.</span></div>` : '';
   return `${selector}${banner}${avisos}<div class="grid dgrid fill rows2">${cards.join('')}</div>`;
@@ -241,6 +245,12 @@ export const STAGE_OPEN = { propuesta: 'new:propuesta', wiki: 'wiki', requisitos
 // Delegación de clics de la pestaña Diseño
 export function bindDesign(root, ctx) {
   root.onclick = async e => {
+    const pg = e.target.closest('[data-dpage]');
+    if (pg) {
+      try { await ctx().setPage?.(pg.dataset.dpage, Number(pg.dataset.page)); }
+      catch (err) { toast(err.message, 'bad'); }
+      return;
+    }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const act = b.dataset.act;
@@ -255,6 +265,13 @@ export function bindDesign(root, ctx) {
       } catch (err) { toast(err.message, 'bad'); }
     }
     else if (!ctx().d) toast('Espera a que cargue el diseño', 'bad');
-    else openDialog(act, ctx());
+    else {
+      let context = ctx();
+      if ((act === 'handoff' || act === 'new:tarea') && context.loadFull) {
+        try { context = await context.loadFull(); }
+        catch (err) { toast(err.message, 'bad'); return; }
+      }
+      openDialog(act, context);
+    }
   };
 }
