@@ -22,10 +22,11 @@ export function resolver(home, ruta) {
   let abs = path.resolve(vault, raw);
   // Una ruta absoluta dentro de la bóveda REAL (vault es una unión a una bóveda adoptada) se traduce a la ruta por la unión.
   if (path.isAbsolute(raw) && fuera(path.relative(vault, abs))) {
-    let rv = vault;
+    let rv = vault, ra = abs;
     try { rv = fs.realpathSync.native(vault); } catch { /* sin bóveda */ }
-    const r = path.relative(rv, abs);
-    if (r && !fuera(r)) abs = path.join(vault, r);
+    // Normaliza también la ruta pedida (nombres cortos 8.3, mayúsculas, uniones intermedias)
+    try { ra = fs.existsSync(abs) ? fs.realpathSync.native(abs) : path.join(fs.realpathSync.native(path.dirname(abs)), path.basename(abs)); } catch { /* no existe */ }
+    for (const c of [abs, ra]) { const r = path.relative(rv, c); if (r && !fuera(r)) { abs = path.join(vault, r); break; } }
   }
   const rel = path.relative(vault, abs);
   if (!rel || fuera(rel)) throw new MdError(403, 'Esa ruta queda fuera de la bóveda');
