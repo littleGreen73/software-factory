@@ -48,7 +48,7 @@ before(async () => {
   fs.writeFileSync(registryFile, JSON.stringify({ p: home }));
   providersFile = path.join(tmp, 'providers.json');
   app = createServer({ registryFile, providersFile, token: TOKEN, guideDir: repo });
-  port = await app.listen(0);
+  port = await app.listen(Number(process.env.FACTORY_TEST_PORT) || 0);
 });
 after(async () => { await app.close(); fs.rmSync(tmp, { recursive: true, force: true }); });
 
@@ -136,9 +136,14 @@ test('nueva propuesta y nuevo requisito desde la plantilla, con número libre', 
   assert.match(read('01_Comercial_y_Propuestas', 'PROP-01-acme-nandu.md'), /Acme Ñandú/);
   const p2 = await post('/api/design/new', { kind: 'propuesta', fields: { titulo: 'Otra' } });
   assert.match(p2.json.creado, /PROP-02-otra\.md$/);
-  const r = await post('/api/design/new', { kind: 'req', fields: { titulo: 'Facturación' } });
-  assert.match(r.json.creado, /REQ-01-facturacion-Requisitos\.md$/);
-  assert.doesNotMatch(read('02_Requisitos_y_Consultoria', 'REQ-01-facturacion-Requisitos.md'), /\[Nombre del Requisito\]/);
+  assert.equal((await post('/api/design/new', { kind: 'req', fields: { titulo: 'Facturación' } })).status, 400);
+  assert.equal((await post('/api/design/new', { kind: 'req', fields: { titulo: 'Facturación', fase: 'F1' } })).status, 400);
+  const r = await post('/api/design/new', { kind: 'req', fields: { titulo: 'Facturación', fase: 'F1', resultado: 'Reducir errores de facturación; métrica pendiente' } });
+  assert.match(r.json.creado, /REQ-F1-01-facturacion-Requisitos\.md$/);
+  const text = read('02_Requisitos_y_Consultoria', 'REQ-F1-01-facturacion-Requisitos.md');
+  assert.doesNotMatch(text, /\[Nombre del Requisito\]/);
+  assert.match(text, /Resultado de negocio esperado:\*\* Reducir errores/);
+  assert.match(text, /\*\*Fase:\*\* F1/);
 });
 
 test('nueva spec: numeración tras las existentes (también las de la factory), en Borrador y sin el comentario de cabecera', async () => {
@@ -174,10 +179,10 @@ test('nueva tarea: número libre en toda la cola, spec solo si es válida y ries
 });
 
 test('estado de las etapas con documentos reales', async () => {
-  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'REQ-01-facturacion-Requisitos.md'), '# REQ\nRF-01 una\nRF-02 dos\nRF-01 otra vez');
+  fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'REQ-F1-01-facturacion-Requisitos.md'), '# REQ\n**Fase:** F1\nRF-01 una\nRF-02 dos\nRF-01 otra vez');
   fs.writeFileSync(vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-006-login-con-comillas.md'), '# SPEC-006 · Login\n\n**Estado**: Aprobada (01/01/2026)\n**Origen**: reunión\n- **FR-001**: a\n- **SC-001**: b\n');
   await get('/api/md/indice?project=p');
-  const r = await get('/api/design?project=p');
+  const r = await get('/api/design?project=p&fase=todas');
   assert.equal(r.json.stages.requisitos.estado, 'ok');
   assert.match(r.json.stages.requisitos.resumen, /2 RF/);
   const spec6 = r.json.docs.specs.find(s => s.id === 'SPEC-006');
@@ -207,6 +212,55 @@ test('enviar a Desarrollo: crea solo las tareas que faltan, con spec, y no repit
   assert.ok(again.json.omitidas.every(o => o.motivo === 'ya está en la cola'));
   const after = await get('/api/design?project=p');
   assert.equal(after.json.stages.backlog.estado, 'ok');
+});
+
+test('Diseño por fase: specs aprobadas de F0 no completan F1; TEC compartido, legado y cola permanecen separados', async () => {
+  const statusFile = vaultPath('00_STATUS_CLIENTE.md'), originalStatus = fs.readFileSync(statusFile);
+  const files = [
+    [vaultPath('02_Requisitos_y_Consultoria', 'REQ-F0-90-base.md'), '# REQ\nRF-90 Base'],
+    [vaultPath('02_Requisitos_y_Consultoria', 'REQ-F1-90-mvp.md'), '# REQ\n**Fase:** F1\nRF-91 MVP'],
+    [vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-901-base.md'), '# SPEC-901 · Base\n**Fase**: Fase 0\n**Estado**: Aprobada'],
+    [vaultPath('02_Requisitos_y_Consultoria', 'specs', 'SPEC-902-mvp.md'), '# SPEC-902 · MVP\n**Fase**: F1\n**Estado**: Borrador'],
+    [vaultPath('03_Arquitectura_y_Codigo', 'TEC-90-incrementos.md'), '# TEC\n### F0 · Base\n| T-901 | Base | back | 1 | — | SPEC-901/FR-001 | Windows | lista |\n### F1 · MVP\n| T-902 | MVP | front | 1 | T-901 | SPEC-902/FR-001 | Windows | lista |'],
+    [vaultPath('03_Arquitectura_y_Codigo', 'TEC-91-borrador.md'), '# TEC\n### F2 · Futuro\nPendiente de concretar las tareas'],
+    [vaultPath('03_Arquitectura_y_Codigo', 'tasks', 'pending', 'T-901-base.md'), '---\nid: T-901\norigen: "TEC-90 · F0 · Base"\n---\nBase'],
+  ];
+  try {
+    fs.writeFileSync(statusFile, '# Estado\n| Fase | Estado | Progreso |\n| --- | --- | --- |\n| F0 · Base | ✅ | (100%) |\n| F1 · MVP | 🔄 | (0%) |\n');
+    for (const [file, content] of files) fs.writeFileSync(file, content);
+    await get('/api/md/indice?project=p');
+    const f0 = (await get('/api/design?project=p&fase=F0')).json;
+    const f1 = (await get('/api/design?project=p&fase=F1')).json;
+    assert.equal(f0.fase, 'F0');
+    assert.equal(f1.fase, 'F1');
+    assert.equal(f0.stages.specs.estado, 'ok');
+    assert.equal(f1.stages.specs.estado, 'wip');
+    assert.deepEqual(f0.docs.reqs.map(r => r.nombre), ['REQ-F0-90-base.md']);
+    assert.ok(f1.docs.reqs.every(r => r.fase === 'F1'));
+    assert.deepEqual(f0.docs.specs.map(s => s.id), ['SPEC-901']);
+    assert.deepEqual(f1.docs.specs.map(s => s.id), ['SPEC-902']);
+    assert.ok(f0.docs.tec.includes('TEC-90-incrementos.md'));
+    assert.ok(f1.docs.tec.includes('TEC-90-incrementos.md'));
+    assert.equal(f0.cola.pendientes, 1);
+    assert.equal(f1.cola.pendientes, 2);
+    assert.deepEqual(f1.handoff.map(t => t.id), ['T-902']);
+    assert.equal(f1.handoff[0].specAprobada, false);
+    assert.deepEqual(f0.docs.propuestas, f1.docs.propuestas);
+    assert.deepEqual(f0.docs.wiki, f1.docs.wiki);
+    assert.equal((await get('/api/design?project=p&fase=auto')).json.fase, 'F1');
+    const unassigned = (await get('/api/design?project=p&fase=SIN-FASE')).json;
+    assert.ok(unassigned.docs.specs.some(s => s.id === 'SPEC-006'));
+    assert.ok(!unassigned.docs.reqs.some(r => r.fase));
+    assert.equal((await get('/api/design?project=p&fase=F999')).status, 400);
+    const f2 = (await get('/api/design?project=p&fase=F2')).json;
+    assert.equal(f2.stages.arquitectura.estado, 'wip');
+    assert.deepEqual(f2.docs.tec, ['TEC-91-borrador.md']);
+    assert.equal(f2.handoff.length, 0);
+  } finally {
+    for (const [file] of files) fs.rmSync(file, { force: true });
+    fs.writeFileSync(statusFile, originalStatus);
+    await get('/api/md/indice?project=p');
+  }
 });
 
 test('documentos del proyecto: bitácora, log y STATUS desde la lista blanca', async () => {

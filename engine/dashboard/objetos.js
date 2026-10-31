@@ -2,6 +2,7 @@
 import { E, chip, formatCostUSD } from './ui.js';
 
 export const OBJ = { filtro: { specs: 'todas', tareas: 'todas' }, agrupar: false, q: '', fase: '' };
+export const inPhase = it => !OBJ.fase || (it.fase || 'SIN-FASE') === OBJ.fase;
 const EN_CURSO = ['Spec', 'Build', 'Review', 'Tests', 'Cierre'];
 const CLS = { Hecha: 'ok', Implementada: 'ok', Aprobada: 'ok', Spec: 'wip', Build: 'wip', Review: 'wip', Tests: 'wip', Cierre: 'wip', 'En desarrollo': 'wip', 'En cola': '', 'Sin enviar': '', Borrador: 'warn', Bloqueada: 'bad', Descartada: '', 'En espera': 'warn' };
 const chipEtapa = (t) => chip(t.pausada ? `${t.etapa} · pausada` : t.etapa, t.pausada ? 'warn' : CLS[t.etapa] || '');
@@ -48,7 +49,7 @@ function tabla(kind, o) {
   const items = kind === 'specs' ? o.specs : o.tareas;
   const f = filtros(kind, items).find(x => x.k === OBJ.filtro[kind]) || filtros(kind, items)[0];
   const q = OBJ.q.trim().toLowerCase();
-  const vis = items.filter(f.fn).filter(it => !OBJ.fase || it.fase === OBJ.fase).filter(it => !q || [it.id, it.titulo, it.fase, it.spec, it.etapa, (it.rf || []).join(' ')].join(' ').toLowerCase().includes(q));
+  const vis = items.filter(f.fn).filter(inPhase).filter(it => !q || [it.id, it.titulo, it.fase, it.spec, it.etapa, (it.rf || []).join(' ')].join(' ').toLowerCase().includes(q));
   const fila = kind === 'specs' ? filaSpec : t => filaTarea(t, o.pathTarea);
   const cols = kind === 'specs' ? 7 : 7;
   const cab = kind === 'specs'
@@ -64,6 +65,7 @@ function tabla(kind, o) {
 }
 
 export function objetosHTML(kind, o) {
+  o = { ...o, tareas: o.tareas.filter(inPhase), specs: o.specs.filter(inPhase) };
   const items = kind === 'specs' ? o.specs : o.tareas;
   const fs = filtros(kind, items);
   const nDesc = kind === 'tareas' ? o.tareas.filter(t => t.descartada).length : 0;

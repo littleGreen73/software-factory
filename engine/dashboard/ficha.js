@@ -1,6 +1,6 @@
 // Ficha lateral de una spec o una tarea: dónde está en el proceso (path), sus datos y sus relacionados en tarjetas plegables.
 // Cada registro enlaza con su padre y sus hijos (spec → tareas → ejecuciones y commits) y las migas permiten volver atrás.
-import { $, E, chip, getJson, postJson, store, toast, formatCostUSD } from './ui.js';
+import { $, E, chip, getJson, postJson, store, toast, formatCostUSD, confirmTaskDiscard } from './ui.js';
 import { miniVia } from './objetos.js';
 
 const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
@@ -157,10 +157,10 @@ export function bindFicha(getProject, onChange, onConsola, refrescar = () => {})
     const ds = e.target.closest('[data-descartar]'), rs = e.target.closest('[data-restaurar]');
     if (ds || rs) {
       const id = (ds || rs).dataset.descartar || (ds || rs).dataset.restaurar;
-      if (ds && !confirm(`¿Descartar ${id}? Sale de la cola y de «Enviar a Desarrollo». Podrás restaurarla desde Tareas → Descartadas.`)) return;
-      const motivo = ds ? (prompt('Motivo (opcional)', '') ?? '') : '';
       try {
-        const r = await postJson(ds ? '/api/tareas/descartar' : '/api/tareas/restaurar', { project: proyecto(), ids: [id], motivo });
+        const motivo = ds ? confirmTaskDiscard([id]) : '';
+        if (motivo === null) return;
+        const r = await postJson(ds ? '/api/tareas/descartar' : '/api/tareas/restaurar', { project: proyecto(), ids: [id], motivo, ...(ds ? { confirmar: true } : {}) });
         const o = (r.omitidas || [])[0];
         if (o) toast(`${o.id}: ${o.motivo}`, 'bad'); else toast(ds ? `${id} descartada` : `${id} restaurada`);
         await refrescar(); if (!o) openFicha(trail.at(-1).kind, trail.at(-1).id, false);

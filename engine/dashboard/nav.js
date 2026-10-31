@@ -8,14 +8,15 @@ export const FILTROS = {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const idValido = id => /^(T|SPEC)-\d+$/.test(String(id || ''));
-export const faseValida = f => /^F\d+[a-z]?$/i.test(String(f || ''));
+export const faseValida = f => f === 'SIN-FASE' || /^F\d+[a-z]?$/i.test(String(f || ''));
 
 // Normaliza lo que viene de `dataset`: { go, filtro, id, fase } con solo valores permitidos
 export function destino(ds = {}) {
   const go = VISTAS.includes(ds.go) ? ds.go : '';
   if (!go) return null;
   const filtro = (FILTROS[go] || []).includes(ds.filtro) ? ds.filtro : 'todas';
-  return { go, filtro, id: idValido(ds.id) ? ds.id : '', fase: faseValida(ds.fase) ? ds.fase.toUpperCase() : '' };
+  const fase = faseValida(ds.fase) ? ds.fase === 'SIN-FASE' ? ds.fase : 'F' + ds.fase.slice(1).toLowerCase() : '';
+  return { go, filtro, id: idValido(ds.id) ? ds.id : '', fase };
 }
 
 // Atributos HTML de un enlace entre vistas (todo escapado)

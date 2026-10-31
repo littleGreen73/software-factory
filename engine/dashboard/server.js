@@ -14,7 +14,7 @@ import { diagnostics } from './diagnostics.js';
 import { createIndexService } from './index-service.js';
 import * as provStore from './proveedores-store.js';
 import { checkNew, createProject, loadRequired } from './newproject.js';
-import { parseStatus, parseTec, compare, listPartes, parteMarkdown, liveSummary, ficha, ordenPrioridad, esManual } from './status-lib.js';
+import { parseStatus, parseTec, compare, listPartes, parteMarkdown, liveSummary, ficha, ordenPrioridad, esManual, normPhase } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appVersion = JSON.parse(fs.readFileSync(path.join(here, '..', 'package.json'), 'utf8')).version;
@@ -139,7 +139,7 @@ export function createServer(opts = {}) {
 
   // ---------- Diseño: estado leído de la bóveda ----------
   const taskId = f => (f.match(/^(T-\d+)/) || [])[1] || null;
-  async function designStatus(home) {
+  async function designStatus(home, requestedPhase = '') {
     const vault = path.join(home, 'vault');
     const reqDir = path.join(vault, '02_Requisitos_y_Consultoria');
     const inDir = path.join(reqDir, 'inputs_cliente');
@@ -148,7 +148,7 @@ export function createServer(opts = {}) {
       shared: /SharedVault\s*=\s*\$true/.test(config),
       project: (config.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '',
     });
-    const { propuestas, wiki, dudas, reqs, specs, tec, tecFiles, statusPlaceholder } = data;
+    const { propuestas, wiki, dudas, statusPlaceholder } = data;
     const inputs = ls(inDir).filter(f => !f.startsWith('.') && f !== 'README_ASSETS.md').map(f => {
       let size = 0; try { size = fs.statSync(path.join(inDir, f)).size; } catch {}
       return { nombre: f, ruta: path.join(inDir, f), size };
@@ -157,25 +157,58 @@ export function createServer(opts = {}) {
     const cola = {};
     for (const k of ['pending', 'done', 'blocked', 'discarded']) cola[k] = data.tasks.filter(t => t.k === k).map(t => t.id);
     const enCola = new Set([...cola.pending, ...cola.done, ...cola.blocked, ...cola.discarded]);   // las descartadas no se vuelven a ofrecer en «Enviar a Desarrollo\"
-    const sinCola = tec.filter(t => !enCola.has(t.id));
+    const sinColaTotal = data.tec.filter(t => !enCola.has(t.id));
     const enEsperaTec = new Map(data.tasks.filter(t => t.k === 'waiting').map(t => [t.id, t.motivoEspera]));
 
-    const manual = specs.filter(s => !s.factory);
     const st = (ok, wip) => (ok ? 'ok' : wip ? 'wip' : 'empty');
-    const stages = {
+    const summary = (reqs, specs, tec, tecFiles) => {
+      const manual = specs.filter(s => !s.factory);
+      const sinCola = tec.filter(t => !enCola.has(t.id));
+      const stages = {
       propuesta: { estado: st(propuestas.length > 0 && !statusPlaceholder, propuestas.length > 0 || inputs.length > 0), resumen: `${propuestas.length} propuesta(s) · ${inputs.length} fichero(s) de material${statusPlaceholder ? ' · STATUS sin rellenar' : ''}` },
       wiki: { estado: st(inputs.length > 0 && wikiTotal > 0, wikiTotal > 0 || inputs.length > 0), resumen: `${wikiTotal} nota(s) · ${dudas} duda(s) en revisar/` },
       requisitos: { estado: st(reqs.some(r => r.rf > 0), reqs.length > 0), resumen: reqs.length ? `${reqs.length} documento(s) · ${reqs.reduce((a, r) => a + r.rf, 0)} RF` : 'sin documento de requisitos' },
       specs: { estado: st(manual.length > 0 && manual.every(s => s.aprobada), manual.length > 0), resumen: `${manual.filter(s => s.aprobada).length}/${manual.length} aprobadas${specs.length > manual.length ? ` · ${specs.length - manual.length} autogeneradas por la factory` : ''}` },
       arquitectura: { estado: st(tec.length > 0, tecFiles.length > 0), resumen: tec.length ? `${tec.length} tarea(s) en ${tecFiles.length} TEC` : tecFiles.length ? 'TEC sin tareas con el formato del backlog' : 'sin TEC-01' },
-      backlog: { estado: st(tec.length > 0 && sinCola.length === 0, tec.length > 0 && sinCola.length < tec.length), resumen: tec.length ? `${tec.length - sinCola.length}/${tec.length} tareas en la cola de desarrollo` : 'sin tareas que enviar' },
+      backlog: { estado: st(tec.length > 0 && sinCola.length === 0, tec.length > 0 && sinCola.length < tec.length), resumen: tec.length ? `${tec.length - sinCola.length}/${tec.length} tareas enviadas o descartadas · ${tec.filter(t => cola.discarded.includes(t.id)).length} descartadas (no hechas)` : 'sin tareas que enviar' },
+      };
+      return stages;
     };
     const orden = ['propuesta', 'wiki', 'requisitos', 'specs', 'arquitectura', 'backlog'];
+    const phaseOf = t => normPhase(t.fase) || 'SIN-FASE';
+    const tecPhaseById = new Map(data.tec.map(t => [t.id, phaseOf(t)]));
+    const taskPhase = t => normPhase(t.origen) || tecPhaseById.get(t.id) || 'SIN-FASE';
+    const codes = new Set([
+      ...(data.fases || []).map(f => f.codigo).filter(Boolean),
+      ...data.reqs.map(phaseOf), ...data.specs.filter(s => !s.factory).map(phaseOf), ...data.tec.map(phaseOf),
+      ...data.tecs.flatMap(t => t.fases.length ? t.fases : ['SIN-FASE']),
+      ...data.tasks.filter(t => t.k !== 'waiting').map(taskPhase),
+    ]);
+    const scoped = codigo => {
+      const reqs = data.reqs.filter(r => phaseOf(r) === codigo);
+      const specs = data.specs.filter(s => phaseOf(s) === codigo);
+      const tec = data.tec.filter(t => phaseOf(t) === codigo);
+      const tecFiles = data.tecs.filter(t => t.fases.includes(codigo) || (!t.fases.length && codigo === 'SIN-FASE')).map(t => t.nombre);
+      return { reqs, specs, tec, tecFiles };
+    };
+    const fases = [...codes].sort((a, b) => a === 'SIN-FASE' ? 1 : b === 'SIN-FASE' ? -1 : a.localeCompare(b, 'es', { numeric: true })).map(codigo => {
+      const docs = scoped(codigo);
+      const stages = summary(docs.reqs, docs.specs, docs.tec, docs.tecFiles);
+      const declared = data.fases?.find(f => f.codigo === codigo);
+      return { codigo, nombre: declared?.nombre || (codigo === 'SIN-FASE' ? 'Sin fase asignada' : codigo), cerrada: declared?.estado === 'done', stages, siguiente: orden.find(k => stages[k].estado !== 'ok') || null };
+    });
+    if (requestedPhase && !['todas', 'auto'].includes(requestedPhase) && !codes.has(requestedPhase)) throw new HttpError(400, 'La fase de Diseño no existe');
+    const fase = requestedPhase === 'auto' ? fases.find(f => !f.cerrada)?.codigo || fases[0]?.codigo || 'todas' : requestedPhase || 'todas';
+    const { reqs, specs, tec, tecFiles } = fase === 'todas' ? data : scoped(fase);
+    const stages = summary(reqs, specs, tec, tecFiles);
+    const sinCola = fase === 'todas' ? sinColaTotal : sinColaTotal.filter(t => phaseOf(t) === fase);
     return {
-      stages, siguiente: orden.find(k => stages[k].estado !== 'ok') || null,
+      fase, fases, stages, siguiente: orden.find(k => stages[k].estado !== 'ok') || null,
       docs: { propuestas, inputs, reqs, specs, tec: tecFiles, wiki, dudas },
-      handoff: ordenPrioridad(sinCola).map(t => ({ id: t.id, titulo: t.titulo, fase: t.fase, spec: t.spec, specAprobada: t.spec ? !!specs.find(s => s.id === t.spec && s.aprobada) : null, hecho: t.hecho, prioridad: t.prioridad, dependeDe: t.dependeDe, enEspera: enEsperaTec.has(t.id), motivoEspera: enEsperaTec.get(t.id) || '', entorno: t.entorno, manual: esManual(t.entorno) })),
-      cola: { pendientes: cola.pending.length, hechas: cola.done.length, bloqueadas: cola.blocked.length },
+      handoff: ordenPrioridad(sinCola).map(t => ({ id: t.id, titulo: t.titulo, fase: t.fase, spec: t.spec, specAprobada: t.spec ? !!data.specs.find(s => s.id === t.spec && s.aprobada) : null, hecho: t.hecho, prioridad: t.prioridad, dependeDe: t.dependeDe, enEspera: enEsperaTec.has(t.id), motivoEspera: enEsperaTec.get(t.id) || '', entorno: t.entorno, manual: esManual(t.entorno) })),
+      cola: Object.fromEntries([['pendientes', 'pending'], ['hechas', 'done'], ['bloqueadas', 'blocked']].map(([key, state]) => [
+        key, data.tasks.filter(t => t.k === state && (fase === 'todas' || taskPhase(t) === fase)).length,
+      ])),
     };
   }
 
@@ -228,20 +261,29 @@ export function createServer(opts = {}) {
       return writeNew(dir, `PROP-${n}-${slug(titulo)}`, '.md', body);
     }
     if (kind === 'req') {
-      const n = nextNum(ls(reqDir), /^REQ-(\d+)/, 2);
+      if (!/^F\d+[a-z]?$/.test(f.fase || '')) throw new HttpError(400, 'Indica la fase del REQ (F0, F1…)');
+      const resultado = oneLine(f.resultado, 1000);
+      if (!resultado) throw new HttpError(400, 'Indica el resultado de negocio esperado de esta fase');
+      const n = nextNum(ls(reqDir).filter(name => !/PLANTILLA/i.test(name)), new RegExp(`^REQ-${f.fase}-(\\d+)`), 2);
       const body = readTemplate(vault, '02_Requisitos_y_Consultoria/REQ-F1-01_PLANTILLA_REQUISITOS.md')
-        .replace('[REQ-F1-01]', `[REQ-${n}]`).replace('[Nombre del Requisito]', () => titulo);
-      return writeNew(reqDir, `REQ-${n}-${slug(titulo)}-Requisitos`, '.md', body);
+        .replace('[REQ-F1-01]', `[REQ-${f.fase}-${n}]`).replace('[Nombre del Requisito]', () => titulo)
+        .replace(/\*\*Fase(?::\*\*|\*\*:)\s*[^|\r\n]+/, () => `**Fase:** ${f.fase} `)
+        .replace(/^\*\*Incremento:\*\*.*$/m, () => `**Incremento:** ${f.fase} · ${titulo}`)
+        .replace(/^\*\*Resultado de negocio esperado:\*\*.*\r?\n/m, '')
+        .replace(/^#### 1\..*$/m, line => `${line}\n\n**Resultado de negocio esperado:** ${resultado}`);
+      return writeNew(reqDir, `REQ-${f.fase}-${n}-${slug(titulo)}-Requisitos`, '.md', body);
     }
     if (kind === 'spec') {
       const dir = path.join(reqDir, 'specs');
       const n = nextNum(ls(dir), /^SPEC-(\d+)/, 3);
+      if (f.fase && !/^F\d+[a-z]?$/.test(f.fase)) throw new HttpError(400, 'La fase de la spec no es válida');
       const rf = /^RF-\d+$/.test(f.rf || '') ? f.rf : 'sin RF';
       const body = readTemplate(vault, '02_Requisitos_y_Consultoria/SPEC-01_PLANTILLA_ESPECIFICACIONES.md')
         .replace(/<!--[\s\S]*?-->\s*/, '')
         .replace('# SPEC-NNN · [Nombre de la función]', () => `# SPEC-${n} · ${titulo}`)
         .replace(/\*\*Creada\*\*: DD\/MM\/AAAA · \*\*Revisada\*\*: DD\/MM\/AAAA/, `**Creada**: ${todayEs()} · **Revisada**: ${todayEs()}`)
         .replace(/^\*\*Estado\*\*:.*$/m, '**Estado**: Borrador')
+        .replace(/^\*\*Fase\*\*:.*$/m, () => `**Fase**: ${f.fase || 'sin fase asignada'}`)
         .replace(/^\*\*Requisito\*\*:.*$/m, () => `**Requisito**: ${rf}`)
         .replace(/^\*\*Origen\*\*:.*$/m, () => `**Origen**: ${oneLine(f.origen) || 'Panel de Diseño'}`);
       return writeNew(dir, `SPEC-${n}-${slug(titulo)}`, '.md', body);
@@ -281,7 +323,12 @@ export function createServer(opts = {}) {
   // fichero de marca (stub: true), así no vuelve a salir en «Enviar a Desarrollo»; restaurar lo borra. Nunca se toca el TEC ni una tarea hecha o en curso.
   function descartar(home, ids, motivo) {
     const vault = path.join(home, 'vault'), tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks'), dir = path.join(tasksDir, 'discarded');
-    let activa = ''; try { activa = JSON.parse(readAll(path.join(home, '.factory', 'state.json'))).id || ''; } catch { /* sin tarea en curso */ }
+    const stateFile = path.join(home, '.factory', 'state.json');
+    let activa = '';
+    if (fs.existsSync(stateFile)) {
+      try { activa = JSON.parse(readAll(stateFile)).id || ''; }
+      catch { throw new HttpError(503, 'state.json no válido: no se puede comprobar si hay una tarea en curso'); }
+    }
     const tec = parseTec(vault), hoy = today(), why = oneLine(motivo, 200);
     const hechas = [], omitidas = [];
     for (const id of ids) {
@@ -551,7 +598,7 @@ export function createServer(opts = {}) {
           return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES });
         }
         if (u.pathname === '/api/live') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, liveSummary(h, await documentIndex.call(h, 'live'))); }
-        if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(await designStatus(h), h)); }
+        if (u.pathname === '/api/design') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(await designStatus(h, u.searchParams.get('fase') || ''), h)); }
         if (u.pathname === '/api/estado') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, realRutas(await estado(h), h)); }
         if (u.pathname === '/api/doc') {
           const d = DOCS[u.searchParams.get('doc')];
@@ -628,6 +675,10 @@ export function createServer(opts = {}) {
         const home = homeOf(body.project);
         const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).filter(i => /^T-\d+$/.test(String(i))))].slice(0, 300);
         if (!ids.length) throw new HttpError(400, 'Indica al menos una tarea (T-nnn)');
+        if (u.pathname.endsWith('/descartar')) {
+          if (body.confirmar !== true) throw new HttpError(400, 'Confirma expresamente el descarte; puede cambiar el avance de una fase abierta');
+          if (typeof body.motivo !== 'string' || !oneLine(body.motivo, 200).trim() || body.motivo.trim().length > 200) throw new HttpError(400, 'El descarte necesita un motivo (1–200 caracteres)');
+        }
         return json(res, 200, u.pathname.endsWith('/descartar') ? descartar(home, ids, body.motivo) : u.pathname.endsWith('/devolver') ? devolver(home, ids) : u.pathname.endsWith('/cerrar') ? cerrar(home, ids, body.motivo) : u.pathname.endsWith('/pausar') ? enEspera(home, ids, true, body.motivo) : u.pathname.endsWith('/reanudar') ? enEspera(home, ids, false) : restaurar(home, ids));
       }
       if (req.method === 'POST' && u.pathname === '/api/estado/parte') {

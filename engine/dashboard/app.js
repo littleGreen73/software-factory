@@ -8,7 +8,7 @@ import { openGuide, openDocs, openWiki } from './guide.js';
 import { openNuevo } from './nuevo.js';
 import { startLive, liveHTML, liveState } from './live.js';
 import { bindConsola, prepararPrompt, syncConsola, toggleConsola, consolaAbierta } from './consola.js';
-import { objetosHTML, bindObjetos, OBJ } from './objetos.js';
+import { objetosHTML, bindObjetos, OBJ, inPhase } from './objetos.js';
 import { openFicha, bindFicha } from './ficha.js';
 import { aplicarPlegables, bindPlegables } from './plegables.js';
 import { phaseModel, stripHTML, estadoHTML } from './estado.js';
@@ -19,6 +19,7 @@ import { documentosHTML, documentosMontado, bindDocumentos } from './documentos.
 import { bindTutorial } from './tutorial.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, objetosData = {}, timer = null;
+const designPhase = {};
 const [h0, h1, h2] = location.hash.slice(1).split('/');
 let fichaPendiente = /^(T|SPEC)-\d+$/.test(h2 || '') ? h2 : '';
 let fichaId = '';
@@ -229,7 +230,16 @@ async function loadObjetos() {
 }
 async function loadDesign() {
   if (!sel) return;
-  try { designData[sel] = await getJson(`/api/design?project=${encodeURIComponent(sel)}`); } catch { delete designData[sel]; }
+  const project = sel, phase = designPhase[project] || 'auto';
+  try {
+    const result = await getJson(`/api/design?project=${encodeURIComponent(project)}&fase=${encodeURIComponent(phase)}`);
+    if (phase === (designPhase[project] || 'auto')) designData[project] = result;
+  } catch (err) {
+    if (phase === (designPhase[project] || 'auto')) {
+      delete designData[project];
+      if (sel === project) toast(err.message, 'bad');
+    }
+  }
 }
 
 async function load() {
@@ -319,7 +329,7 @@ document.addEventListener('keydown', e => { if (e.key === '[' && !['INPUT', 'SEL
 if (store.get('side') === '1') toggleSide(true);
 // «Restaurar todas»: devuelve todas las tareas descartadas del proyecto (las de la cola vuelven a la cola; las del TEC, a «Enviar a Desarrollo»)
 async function restaurarTodas() {
-  const ids = (objetosData[sel]?.tareas || []).filter(t => t.descartada).map(t => t.id);
+  const ids = (objetosData[sel]?.tareas || []).filter(inPhase).filter(t => t.descartada).map(t => t.id);
   if (!ids.length) return;
   if (!confirm(`¿Restaurar las ${ids.length} tarea(s) descartadas? Las que estaban en la cola vuelven a la cola y las del TEC vuelven a ofrecerse en «Enviar a Desarrollo».`)) return;
   try {
@@ -331,7 +341,7 @@ async function restaurarTodas() {
 }
 // «Devolver todas al backlog»: saca de la cola las tareas del TEC que aún no se han ejecutado (vuelven a «Sin enviar»)
 async function devolverTodas() {
-  const ids = (objetosData[sel]?.tareas || []).filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).map(t => t.id);
+  const ids = (objetosData[sel]?.tareas || []).filter(inPhase).filter(t => t.etapa === 'En cola' && t.origen === 'TEC' && !t.vuelta).map(t => t.id);
   if (!ids.length) return;
   if (!confirm(`¿Devolver ${ids.length} tarea(s) al backlog? Salen de la cola y vuelven a «Sin enviar»; podrás enviarlas más adelante desde Diseño → Enviar a Desarrollo.`)) return;
   try {
@@ -344,7 +354,7 @@ async function devolverTodas() {
 // «Poner en espera todas» / «Reanudar todas»: la tarea sigue en la cola pero la factory no la coge mientras esté en espera
 async function masiva(accion) {
   const etapa = accion === 'pausar' ? (OBJ.filtro.tareas === 'Sin enviar' ? 'Sin enviar' : 'En cola') : 'En espera';
-  const ids = (objetosData[sel]?.tareas || []).filter(t => t.etapa === etapa && !t.vuelta).map(t => t.id);
+  const ids = (objetosData[sel]?.tareas || []).filter(inPhase).filter(t => t.etapa === etapa && !t.vuelta).map(t => t.id);
   if (!ids.length) return;
   const motivo = accion === 'pausar' ? (prompt(`Poner ${ids.length} tarea(s) en espera. Motivo (opcional):`, '') ?? null) : '';
   if (motivo === null) return;
@@ -375,6 +385,12 @@ setInterval(vigilar, 8000);
 bindConsola($('codock'), () => sel, () => load(), () => renderNav(), () => load());
 $('nav').addEventListener('click', e => { if (e.target.closest('[data-consola]')) { e.preventDefault(); toggleConsola(); } });
 bindDesign($('detail'), () => ({ project: sel, d: designData[sel], estado: estadoData[sel], refresh: async () => { await load(); } }));
+$('detail').addEventListener('change', async e => {
+  if (e.target.id !== 'design-phase') return;
+  designPhase[sel] = e.target.value;
+  await loadDesign(); render();
+  $('design-phase')?.focus();
+});
 $('refresh').addEventListener('click', load);
 $('guide').addEventListener('click', () => openGuide('uso'));
 $('newproj').addEventListener('click', () => openNuevo(async nombre => { sel = nombre; store.set('proj', sel); tab = 'desarrollo'; setHash(); await load(); }));

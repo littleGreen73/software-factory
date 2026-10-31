@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { listar, resolver, MAX_MD, MdError } from './mdstore.js';
-import { traceability, objetos, specMetadata, taskMetadata, technicalAudit, parseTec } from './status-lib.js';
+import { traceability, objetos, specMetadata, taskMetadata, technicalAudit, parseTec, parseStatus, normPhase } from './status-lib.js';
 
 const SCHEMA = 2;
 function recordKind(ruta) {
@@ -157,28 +157,36 @@ export class DocumentIndex {
     const rows = this.db.prepare(`SELECT ruta,excluded,
       CASE WHEN ruta GLOB '02_Requisitos_y_Consultoria/REQ-*.md'
         OR ruta GLOB '02_Requisitos_y_Consultoria/specs/SPEC-*.md'
+        OR ruta GLOB '03_Arquitectura_y_Codigo/TEC-*.md'
         OR ruta='00_STATUS_CLIENTE.md' THEN body ELSE '' END AS body
       FROM documents ORDER BY ruta COLLATE BINARY`).all();
     if (rows.some(r => r.ruta === '00_STATUS_CLIENTE.md' && r.excluded)) throw new MdError(503, 'El STATUS supera el límite indexable; no se puede calcular Diseño');
     const direct = dir => rows.filter(r => r.ruta.startsWith(dir + '/') && !r.ruta.slice(dir.length + 1).includes('/'));
     const doc = r => ({ nombre: path.basename(r.ruta), ruta: path.join(vault, ...r.ruta.split('/')) });
-    const reqs = direct('02_Requisitos_y_Consultoria').filter(r => /^REQ-.*\.md$/.test(path.basename(r.ruta)) && !/PLANTILLA/i.test(r.ruta)).map(r => ({ ...doc(r), rf: new Set(r.body.match(/RF-\d+/g) || []).size }));
+    const reqs = direct('02_Requisitos_y_Consultoria').filter(r => /^REQ-.*\.md$/.test(path.basename(r.ruta)) && !/PLANTILLA/i.test(r.ruta)).map(r => ({
+      ...doc(r), rf: new Set(r.body.match(/RF-\d+/g) || []).size,
+      fase: normPhase((r.body.match(/^\*\*Fase(?::\*\*|\*\*:)\s*(.+)$/m) || [])[1]) || normPhase(path.basename(r.ruta).replace(/^REQ-/, '')),
+    }));
     const specs = direct('02_Requisitos_y_Consultoria/specs').filter(r => /^SPEC-\d+/.test(path.basename(r.ruta))).map(r => {
       const metadata = specMetadata(path.basename(r.ruta), r.body.replace(/^\uFEFF/, ''));
       return {
-        ...doc(r), id: metadata.id, titulo: metadata.titulo, estado: metadata.estado, aprobada: metadata.aprobada, factory: metadata.factory,
+        ...doc(r), id: metadata.id, titulo: metadata.titulo, estado: metadata.estado, aprobada: metadata.aprobada, factory: metadata.factory, fase: metadata.fase,
         fr: (r.body.match(/^- \*\*FR-\d+\*\*/gm) || []).length, sc: (r.body.match(/^- \*\*SC-\d+\*\*/gm) || []).length,
         aclaraciones: (r.body.match(/NECESITA ACLARACI/g) || []).length,
       };
     });
+    const tecs = direct('03_Arquitectura_y_Codigo').filter(r => /^TEC-.*\.md$/.test(path.basename(r.ruta)) && !/PLANTILLA/i.test(r.ruta)).map(r => ({
+      ...doc(r), fases: [...new Set([...r.body.matchAll(/^###\s+(F\d+\w?)\s*·/gm)].map(m => normPhase(m[1])).filter(Boolean))],
+    }));
     return {
       propuestas: direct('01_Comercial_y_Propuestas').filter(r => !path.basename(r.ruta).startsWith('_') && !/PLANTILLA/i.test(r.ruta)).map(doc),
       wiki: Object.fromEntries(['contexto', 'reuniones', 'temas', 'lecciones'].map(d => [d, direct(`wiki/${d}`).filter(r => !path.basename(r.ruta).startsWith('_')).length])),
       dudas: direct('revisar').filter(r => !r.ruta.endsWith('-bloqueada.md')).length,
       reqs, specs, tec: parseTec(vault, source).filter(t => !source.excludedTaskIds.has(t.id)),
-      tecFiles: source.ls(path.join(vault, '03_Arquitectura_y_Codigo')),
+      tecs, tecFiles: tecs.map(t => t.nombre),
       tasks: source.taskRecords(),
       statusPlaceholder: /<Proyecto>/.test(rows.find(r => r.ruta === '00_STATUS_CLIENTE.md')?.body || ''),
+      fases: parseStatus(rows.find(r => r.ruta === '00_STATUS_CLIENTE.md')?.body || '').fases,
     };
   }
   projectSource(scope = null) {

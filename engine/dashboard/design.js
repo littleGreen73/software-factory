@@ -1,5 +1,5 @@
 // Pestaña Diseño: estado de cada etapa leído de la bóveda + carga de datos (solo añade ficheros nuevos).
-import { $, E, chip, chipGo, postJson, toast } from './ui.js';
+import { $, E, chip, chipGo, postJson, toast, confirmTaskDiscard } from './ui.js';
 import { goAttrs } from './nav.js';
 import { DESIGN_STAGES, DESIGN_PROMPTS } from './stages.js';
 import { openParteDialog } from './estado.js';
@@ -27,6 +27,8 @@ const promptHint = key => DESIGN_PROMPTS[key]
 const btn = (act, label, cls = 'sec') => `<button class="btn ${cls} sm" type="button" data-act="${act}">${E(label)}</button>`;
 
 export function designHTML(d) {
+  const phaseAttrs = d.fase && d.fase !== 'todas' ? { fase: d.fase } : {};
+  const nav = opts => goAttrs({ ...opts, ...phaseAttrs });
   const sig = DESIGN_STAGES.find(s => s.key === d.siguiente);
   const banner = sig
     ? `<div class="card next-card nc1" title="${E(sig.que)}"><span class="eyebrow">Siguiente acción</span><b>${E(sig.nombre)} · ${E(sig.corto)}</b><span class="desc muted small">${E(sig.que)}</span></div>`
@@ -38,8 +40,8 @@ export function designHTML(d) {
       <div class="muted small">${E(S[key].resumen)}</div>${body}${promptHint(key)}<div class="actions">${actions}</div></div>`;
   };
   const specRows = D.specs.map(s => {
-    const abre = goAttrs({ go: 'specs', id: s.id });
-    const est = s.factory ? chipGo('autogenerada', '', goAttrs({ go: 'specs', filtro: 'todas' }), 'Ver todas las specs') : chipGo(s.estado, s.aprobada ? 'ok' : 'warn', goAttrs({ go: 'specs', filtro: s.aprobada ? 'Aprobada' : 'Borrador' }), `Ver las specs en estado ${s.aprobada ? 'Aprobada' : 'Borrador'}`);
+    const abre = nav({ go: 'specs', id: s.id });
+    const est = s.factory ? chipGo('autogenerada', '', nav({ go: 'specs', filtro: 'todas' }), 'Ver todas las specs') : chipGo(s.estado, s.aprobada ? 'ok' : 'warn', nav({ go: 'specs', filtro: s.aprobada ? 'Aprobada' : 'Borrador' }), `Ver las specs en estado ${s.aprobada ? 'Aprobada' : 'Borrador'}`);
     const extra = `${est} ${chipGo(`${s.fr} FR`, '', abre, `Abrir la ficha de ${s.id}`)} ${chipGo(`${s.sc} SC`, '', abre, `Abrir la ficha de ${s.id}`)}${s.aclaraciones ? ' ' + chipGo(`${s.aclaraciones} dudas`, 'warn', abre, `Abrir la ficha de ${s.id}`) : ''}`;
     return docRow(`${s.id} · ${s.titulo}`, s.ruta, extra, abre);
   });
@@ -54,24 +56,28 @@ export function designHTML(d) {
     card('specs', docList(specRows, 8), btn('new:spec', '+ Nueva spec')),
     card('arquitectura', docList(D.tec.map(f => `<li><span class="dot ok"></span><div class="main"><div class="docname">${E(f)}</div></div></li>`)), ''),
     card('backlog',
-      `<div class="chips">${chipGo(`${d.cola.pendientes} en cola`, d.cola.pendientes ? 'wip' : '', goAttrs({ go: 'tareas', filtro: 'En cola' }), 'Ver las tareas en cola')}${chipGo(`${d.cola.hechas} hechas`, d.cola.hechas ? 'ok' : '', goAttrs({ go: 'tareas', filtro: 'Hecha' }), 'Ver las tareas hechas')}${d.cola.bloqueadas ? chipGo(`${d.cola.bloqueadas} bloqueadas`, 'warn', goAttrs({ go: 'tareas', filtro: 'Bloqueada' }), 'Ver las tareas bloqueadas') : ''}</div>` +
-      (d.handoff.length ? `<div class="sub" style="margin-top:8px"><button class="lnk" type="button" ${goAttrs({ go: 'tareas', filtro: 'Sin enviar' })}>${d.handoff.length} tarea(s) del TEC aún sin enviar</button></div>` : ''),
+      `<div class="chips">${chipGo(`${d.cola.pendientes} en cola`, d.cola.pendientes ? 'wip' : '', nav({ go: 'tareas', filtro: 'En cola' }), 'Ver las tareas en cola')}${chipGo(`${d.cola.hechas} hechas`, d.cola.hechas ? 'ok' : '', nav({ go: 'tareas', filtro: 'Hecha' }), 'Ver las tareas hechas')}${d.cola.bloqueadas ? chipGo(`${d.cola.bloqueadas} bloqueadas`, 'warn', nav({ go: 'tareas', filtro: 'Bloqueada' }), 'Ver las tareas bloqueadas') : ''}</div>` +
+      (d.handoff.length ? `<div class="sub" style="margin-top:8px"><button class="lnk" type="button" ${nav({ go: 'tareas', filtro: 'Sin enviar' })}>${d.handoff.length} tarea(s) del TEC aún sin enviar</button></div>` : ''),
       btn('new:tarea', '+ Nueva tarea') + `<button class="btn sm" type="button" data-act="handoff" ${d.handoff.length ? '' : 'disabled'}>Enviar a Desarrollo${d.handoff.length ? ` (${d.handoff.length})` : ''}</button>`),
   ];
-  return `${banner}<div class="grid dgrid fill rows2">${cards.join('')}</div>`;
+  const selector = d.fases?.length ? `<div class="actions"><label for="design-phase">Diseño de la fase</label><select id="design-phase"><option value="todas"${d.fase === 'todas' ? ' selected' : ''}>Resumen global</option>${d.fases.map(f => `<option value="${E(f.codigo)}"${d.fase === f.codigo ? ' selected' : ''}>${E(f.nombre)}</option>`).join('')}</select><span class="muted small">Propuesta, material y wiki son contexto compartido. Requisitos, specs y backlog se calculan por fase; «listo» no aprueba el resultado de negocio.</span></div>` : '';
+  return `${selector}${banner}<div class="grid dgrid fill rows2">${cards.join('')}</div>`;
 }
 
 // ---------- diálogos de carga ----------
 const field = (id, label, input) => `<label for="${id}">${label}</label>${input}`;
+const phaseField = (ctx, required = false) => field('f-phase', 'Fase del incremento (F0, F1…)', `<input id="f-phase" name="fase" value="${E(/^F\d+[a-z]?$/.test(ctx.d.fase) ? ctx.d.fase : '')}" pattern="F[0-9]+[a-z]?" maxlength="12"${required ? ' required' : ''} placeholder="F1">`);
 const FORMS = {
   upload: () => ({ titulo: 'Subir material', ayuda: 'Se guarda en inputs_cliente/ con la fecha de hoy. Nunca se sobrescribe nada.',
     html: field('f-file', 'Ficheros (md, txt, csv, json, pdf, docx, xlsx, pptx, png, jpg · máx. 10 MB cada uno)', '<input id="f-file" name="files" type="file" multiple required>') }),
   'new:propuesta': () => ({ titulo: 'Nueva propuesta', ayuda: 'Crea PROP-NN desde la plantilla comercial de la bóveda.',
     html: field('f-t', 'Cliente o título', '<input id="f-t" name="titulo" required maxlength="120" autocomplete="off">') }),
-  'new:req': () => ({ titulo: 'Nuevo documento de requisitos', ayuda: 'Crea REQ-NN desde la plantilla de requisitos.',
-    html: field('f-t', 'Título', '<input id="f-t" name="titulo" required maxlength="120" autocomplete="off">') }),
-  'new:spec': () => ({ titulo: 'Nueva spec', ayuda: 'Crea SPEC-NNN en Borrador con el siguiente número libre. Se aprueba después con spec_revision.',
+  'new:req': ctx => ({ titulo: 'Nuevo documento de requisitos', ayuda: 'Crea REQ-Fn-NN para esta fase sin sobrescribir requisitos previos. Define qué mejora de negocio se espera, no solo funcionalidades.',
+    html: field('f-t', 'Título', '<input id="f-t" name="titulo" required maxlength="120" autocomplete="off">') + phaseField(ctx, true) +
+      field('f-result', 'Resultado de negocio esperado de la fase', '<textarea id="f-result" name="resultado" required rows="3" maxlength="1000" placeholder="Qué mejora observable obtiene el usuario; si falta una métrica, indícala como pendiente"></textarea>') }),
+  'new:spec': ctx => ({ titulo: 'Nueva spec', ayuda: 'Crea SPEC-NNN en Borrador con el siguiente número libre. Se aprueba después con spec_revision.',
     html: field('f-t', 'Nombre de la función', '<input id="f-t" name="titulo" required maxlength="120" autocomplete="off">') +
+      phaseField(ctx) +
       field('f-rf', 'Requisito (opcional, p. ej. RF-03)', '<input id="f-rf" name="rf" maxlength="10" placeholder="RF-03" autocomplete="off">') +
       field('f-o', 'Origen (opcional)', '<input id="f-o" name="origen" maxlength="120" placeholder="reunión del 12/10, nota de inputs…" autocomplete="off">') }),
   'new:tarea': ctx => ({ titulo: 'Nueva tarea', ayuda: 'Se crea en la cola de Desarrollo. Si citas una spec, la factory espera a que esté Aprobada y la usa sin volver a especificar.',
@@ -90,7 +96,7 @@ const FORMS = {
     return { titulo: 'Enviar a Desarrollo', ayuda: 'Crea en la cola las tareas del TEC que aún no están, en el orden sugerido (por fase y dependencias). Las que citan una spec sin aprobar esperarán; vienen sin marcar.',
       html: `<div class="hbar"><label class="chk"><input type="checkbox" id="h-all"> <b>Seleccionar todas</b></label><span class="hcount muted small" id="h-count"></span>
         <label class="chk small"><input type="checkbox" id="h-ok"> solo con spec aprobada o sin spec</label></div>
-        <div class="hbar hdesc"><input id="h-motivo" type="text" placeholder="Motivo o nota (opcional) para descartar o marcar como hechas" maxlength="200" aria-label="Motivo o nota"><button class="btn sec sm" type="button" id="h-hechas" title="Se hicieron a mano o con otra herramienta: cuentan como hechas y no se envían">Marcar como hechas</button><button class="btn sec sm" type="button" id="h-desc" title="Quita las marcadas de esta lista (no se envían); se pueden restaurar desde Tareas → Descartadas">Descartar las marcadas</button></div>
+        <div class="hbar hdesc"><input id="h-motivo" type="text" placeholder="Motivo obligatorio al descartar; nota opcional al cerrar" maxlength="200" aria-label="Motivo del descarte o nota de cierre"><button class="btn sec sm" type="button" id="h-hechas" title="Se hicieron a mano o con otra herramienta: cuentan como hechas y no se envían">Marcar como hechas</button><button class="btn sec sm" type="button" id="h-desc" title="Quita las marcadas de esta lista (no se envían); se pueden restaurar desde Tareas → Descartadas">Descartar las marcadas</button></div>
         <div class="hand">${grupos.map(g => `<div class="hgrp"><label class="chk hgh"><input type="checkbox" data-hfase> <b>${E(g.fase)}</b> <span class="muted small">· ${g.items.length} tarea(s)</span></label>${g.items.map(fila).join('')}</div>`).join('')}</div>`,
       init(form) {
         const ids = () => [...form.querySelectorAll('input[name="ids"]')];
@@ -120,9 +126,11 @@ const FORMS = {
         });
         form.querySelector('#h-desc').addEventListener('click', async () => {
           const marcadas = ids().filter(i => i.checked).map(i => i.value);
-          if (!marcadas.length || !confirm(`¿Descartar ${marcadas.length} tarea(s)? No se enviarán a la factory y desaparecen de esta lista (se pueden restaurar desde Tareas → Descartadas).`)) return;
+          if (!marcadas.length) return;
           try {
-            const r = await postJson('/api/tareas/descartar', { project: ctx.project, ids: marcadas, motivo: form.querySelector('#h-motivo').value });
+            const motivo = confirmTaskDiscard(marcadas, form.querySelector('#h-motivo').value);
+            if (motivo === null) return;
+            const r = await postJson('/api/tareas/descartar', { project: ctx.project, ids: marcadas, motivo, confirmar: true });
             form.closest('dialog').close('ok');
             toast(`${r.descartadas.length} descartada(s)${r.omitidas.length ? ` · ${r.omitidas.length} omitida(s)` : ''}`);
             ctx.refresh();

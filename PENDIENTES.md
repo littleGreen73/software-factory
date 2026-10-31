@@ -26,6 +26,16 @@
 
 ## En curso: producto local, tutorial y almacenamiento
 
+### Ampliación ODD/SDD/TDD + BDD (checkout del PR #2)
+
+- REQ por fase con resultado/indicador/evidencia; formulario genera REQ-Fn-NN sin sobrescribir documentos previos. Spec/revisión requieren escenarios EA-NNN Dado/Cuando/Entonces trazables a FR/SC.
+- Builder 1.1.0 pide tests antes del código y evidencia escenario → rojo/verde; no fabrica resultados de negocio ni rojos artificiales.
+- Diseño por fase con contexto transversal explícito, resumen global compatible, grupo sin fase y enlaces/acciones masivas filtrados por incremento.
+- Motivo obligatorio y confirmación expresa para todos los descartes (incluidas fases abiertas), con validación API previa al lote y rechazo de estado corrupto.
+- Puertas del motor preservadas; pruebas dirigidas incluyen que urgente/hotfix NO permite ejecutar una spec sin aprobar. No se consume cuota real para validar prompts.
+- Validación local completada: 7 archivos Node dirigidos (server, objetos, methodology, nav, document-index, newproject, offline-package), bridge/shared PowerShell y humo HTTP aislado en 5680 cerrado al finalizar; fixtures/proveedores falsos, sin cuota real. El caso nuevo de validación previa de descarte se repitió tras corregir el fixture de carpeta aún inexistente.
+- Ampliación preparada en `feat/producto-local-beta` para el PR #2; el usuario ha autorizado incorporarla a su publicación. No fusionar automáticamente. La regresión de prompts con IA real y la certificación comercial siguen fuera de esta validación.
+
 - **Tutorial implementado:** bienvenida omitible, preferencias generales, guía por fases y 16 lecciones simuladas, con nota y aceptación/rechazo de diff. Progreso local al navegador, reanudación, desactivación y reinicio; no registra proyectos ni consume IA.
 - **Almacenamiento implementado:** Node 24 + SQLite integrado, base derivada `.factory\documents.sqlite`, FTS5, cambios externos y paginación de documentos/búsqueda/backlinks/chat. Ingestión incremental JSONL con checkpoints, BOM y líneas parciales; errores de datos terminados inválidos explícitos. Markdown/JSONL/estado siguen siendo autoritativos. Workers liberados tras inactividad.
 - **Límites implementados:** reservas persistentes antes de cada llamada/reintento/fallback/chat; límites por tarea/proyecto, coste desconocido conservador y pausa por presupuesto. Configuración por `factory.psd1`; no hay todavía formulario de límites. El gasto monetario no es un tope duro para una llamada en curso.

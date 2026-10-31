@@ -1,7 +1,7 @@
 # Prompt: Generación de Requisitos Funcionales (req_analisis.md)
 
 Actúa como Analista de Negocio y Consultora Senior. Coge el material bruto disponible en `02_Requisitos_y_Consultoria/inputs_cliente/` y genera el documento oficial de especificación de requisitos funcionales:
-1. Contexto, dolor principal y objetivos de negocio (ODD).
-2. Requisitos Funcionales detallados (RF-01, RF-02...).
-3. Criterios de aceptación claros para el cliente.
-Guarda el resultado como `REQ-01-[NombreCliente]-Requisitos.md` en `02_Requisitos_y_Consultoria/`.
+1. Contexto, dolor principal y resultado de negocio esperado de la fase (ODD): identifica el incremento F0/F1… del STATUS, su destinatario, situación actual, indicador/objetivo verificable, fuente de evidencia, responsable y momento de validación. Si faltan datos, déjalos como pendientes: no inventes métricas ni declares cumplido el resultado por pasar tests técnicos.
+2. Requisitos Funcionales detallados (RF-01, RF-02...). Comprueba los identificadores existentes en todos los REQ antes de asignar nuevos: no reutilices un RF para un requisito distinto de otra fase; conserva referencias y trazabilidad.
+3. Criterios de aceptación claros para el cliente en escenarios Dado/Cuando/Entonces, vinculados a RF y al resultado esperado. Delimita lo que no entra en este incremento.
+Guarda cada REQ de fase como `REQ-Fn-NN-[tema]-Requisitos.md` en `02_Requisitos_y_Consultoria/`, con el siguiente número libre de su fase y usando la plantilla de requisitos. Conserva documentos previos y sus enlaces: no renombres ni sobrescribas REQ existentes. Si no se conoce la fase, pide aclaración antes de asignarla. La elaboración no aprueba el REQ ni sus specs.

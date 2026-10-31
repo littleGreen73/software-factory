@@ -4,6 +4,13 @@ export const E = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', 
 export const formatCostUSD = (amount, unknown = 0) => unknown
   ? `${amount > 0 ? `$${amount.toFixed(2)} medidos + ` : ''}coste desconocido (${unknown})`
   : `$${Number(amount || 0).toFixed(2)}`;
+export function confirmTaskDiscard(ids, reason, dialogs = globalThis) {
+  const input = reason === undefined ? dialogs.prompt('Motivo obligatorio del descarte (máximo 200 caracteres)', '') : reason;
+  if (input === null) return null;
+  const motivo = String(input).replace(/[\r\n]+/g, ' ').trim();
+  if (!motivo || motivo.length > 200) throw new Error('El descarte necesita un motivo (1–200 caracteres)');
+  return dialogs.confirm(`¿Confirmas descartar ${ids.join(', ')}?\nMotivo: ${motivo}\nSalen de la cola y de «Enviar a Desarrollo». Esto puede cambiar el avance de una fase abierta, pero no demuestra su resultado de negocio ni aprueba specs. Se pueden restaurar desde Tareas → Descartadas.`) ? motivo : null;
+}
 export function executionReviewText(p) {
   const c = p.config;
   const providers = Object.entries(p.providers).map(([role, v]) => `${role}: ${v.provider}${v.adapter ? ` / ${v.adapter}` : ''} (${v.model})`).join('\n') || 'No usa IA';

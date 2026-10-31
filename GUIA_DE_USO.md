@@ -20,6 +20,20 @@ tarea → spec_writer → builder → reviewer → tests → cierre
 
 ## 2. Tu rutina diaria (5 pasos)
 
+### ODD → SDD → TDD, con escenarios BDD por incremento
+
+**F0, F1… son incrementos**, no estados del pipeline. Cada fase empieza con su `REQ-Fn-NN`: resultado de negocio esperado, destinatario/situación actual, indicador y objetivo verificable, fuente de evidencia y cuándo evaluarlo. Si faltan métricas se dejan pendientes, no se inventan. «Nuevo REQ» pide fase y resultado; conserva los REQ previos.
+
+La spec concreta ese REQ en FR/SC y escenarios identificados `EA-NNN`: **Dado** un contexto, **Cuando** una acción, **Entonces** un resultado observable, incluidos errores/casos límite. La revisión no equivale a aprobación: una tarea con `spec: SPEC-NNN` espera hasta que esa spec esté **Aprobada o Implementada**, incluso si es urgente/hotfix. Builder 1.1.0 convierte cada escenario en tests antes del código y deja trazabilidad escenario → test, con evidencia rojo/verde; no necesita un framework BDD nuevo. Un comportamiento ya cubierto se demuestra verde, sin romperlo para fabricar un rojo.
+
+Las specs/REQ existentes se conservan, igual que las plantillas personalizadas de bóvedas adoptadas. Antes de implementar una spec antigua, completa sus escenarios y trazabilidad con `spec_revision`; no hay migración o reaprobación automática. Los nuevos RF usan identificadores libres del proyecto, no reinician su numeración en cada fase.
+
+En **Diseño**, el selector abre la primera fase no cerrada del STATUS y permite cambiar de incremento o consultar el resumen global. Requisitos, specs, TEC/backlog y contadores de cola se separan por fase; propuesta/material/wiki son contexto transversal. Documentos sin fase quedan en **Sin fase asignada**: no completan otra fase. Los chips llevan el filtro de fase a Tareas/Specs; las acciones masivas respetan ese filtro. La API conserva el resumen global si no se envía `fase`; admite `auto`, `F0`, `F1…` y `SIN-FASE`. Las fases desconocidas devuelven error.
+
+El motor mantiene la puerta de fase y «Depende»: no toma trabajo de una fase posterior mientras falte diseño/desarrollo previo. Urgente/hotfix conserva la excepción de fase/dependencias, **no** la de aprobación de spec. Tener todo el backlog enviado o descartado no aprueba specs ni acredita el resultado de negocio: su evidencia se revisa aparte.
+
+**Descartar exige motivo y confirmación expresa**, tanto en la ficha como en «Enviar a Desarrollo». Se aplica a todos los descartes, también en fases abiertas, para no depender de un STATUS atrasado. Cancelar o dejar el motivo vacío no envía la petición. La API exige `confirmar: true` y `motivo` de 1–200 caracteres antes de mutar el lote; una tarea en curso/hecha sigue protegida y un `state.json` corrupto bloquea el descarte. La tarea se conserva en `discarded` y puede restaurarse; el motivo queda registrado. El descarte puede cambiar el avance técnico, pero no certifica el resultado de negocio.
+
 ### Aprender sin tocar un proyecto
 
 En el primer inicio se ofrece **Aprender con la demo** o **Continuar sin tutorial**. La demo recorre las fases de Diseño y Desarrollo, edición de una nota, revisión de un diff y recuperación de una pausa: sus datos son ficticios, no registra proyectos, no ejecuta Git ni envía prompts. Es independiente del proyecto `demo` que ya tengas.
