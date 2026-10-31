@@ -91,6 +91,22 @@ test('portable worktrees resume at restored paths without changing any source Gi
   assert.equal(fs.readFileSync(path.join(target, '.git', 'config'), 'utf8'), sourceConfig);
 });
 
+test('backup canonicalizes Windows short-name aliases through the native realpath API', t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-native-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const home = path.join(root, 'project'), backup = path.join(root, 'backup');
+  fs.mkdirSync(path.join(home, 'vault'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'factory.psd1'), '@{}');
+  fs.writeFileSync(path.join(home, 'vault', 'note.md'), '# Synthetic');
+  const native = fs.realpathSync.native;
+  const mock = t.mock.method(fs, 'realpathSync', () => { throw new Error('Legacy realpath can preserve 8.3 aliases'); });
+  fs.realpathSync.native = native;
+  try {
+    backupProject(home, backup, { offline: true });
+    assert.equal(JSON.parse(fs.readFileSync(path.join(backup, 'backup-manifest.json'))).sourceHome, native(home));
+  } finally { mock.mock.restore(); }
+});
+
 test('adopted vaults become independent copies and cannot contain the backup destination through a junction', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-backup-junction-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));

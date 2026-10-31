@@ -49,7 +49,7 @@ function projectSources(home) {
     const source = path.join(home, name);
     if (!fs.existsSync(source)) continue;
     if (fs.lstatSync(source).isSymbolicLink() && name !== 'vault') throw new Error(`Raíz enlazada no soportada: ${name}`);
-    const real = fs.realpathSync(source), directory = fs.statSync(real).isDirectory();
+    const real = fs.realpathSync.native(source), directory = fs.statSync(real).isDirectory();
     roots.push({ name, real, directory });
     if (directory) directories.push(name);
     for (const member of directory ? files(real) : [{ rel: '', abs: real }]) {
@@ -61,8 +61,8 @@ function projectSources(home) {
   return { members, directories, roots };
 }
 function newDestination(source, destination) {
-  const src = fs.realpathSync(source), requested = path.resolve(destination);
-  const dest = path.join(fs.realpathSync(path.dirname(requested)), path.basename(requested));
+  const src = fs.realpathSync.native(source), requested = path.resolve(destination);
+  const dest = path.join(fs.realpathSync.native(path.dirname(requested)), path.basename(requested));
   if (inside(src, dest)) throw new Error('El destino no puede estar dentro del origen');
   if (fs.existsSync(dest)) throw new Error('El destino ya existe; nunca se sobrescribe');
   return dest;
@@ -79,12 +79,12 @@ function gitLinks(home, entries) {
     if (!/^work\/[^/]+\/\.git$/.test(entry.ruta)) continue;
     const pointer = fs.readFileSync(path.join(home, ...entry.ruta.split('/')), 'utf8').trim().match(/^gitdir:\s*(.+)$/);
     if (!pointer) throw new Error('Puntero de worktree Git no válido');
-    const metadata = fs.realpathSync(path.resolve(home, path.dirname(entry.ruta), pointer[1]));
+    const metadata = fs.realpathSync.native(path.resolve(home, path.dirname(entry.ruta), pointer[1]));
     const id = path.basename(metadata), expected = path.join(git, 'worktrees', id);
-    if (!fs.existsSync(expected) || path.relative(fs.realpathSync(expected), metadata) !== '' || !paths.has(`target/.git/worktrees/${id}/gitdir`) || !paths.has(`target/.git/worktrees/${id}/commondir`)) throw new Error(`El worktree apunta fuera del repositorio copiado; requiere recuperación específica (${metadata}; esperado ${expected})`);
+    if (!fs.existsSync(expected) || path.relative(fs.realpathSync.native(expected), metadata) !== '' || !paths.has(`target/.git/worktrees/${id}/gitdir`) || !paths.has(`target/.git/worktrees/${id}/commondir`)) throw new Error('El worktree apunta fuera del repositorio copiado; requiere recuperación específica');
     const back = fs.readFileSync(path.join(metadata, 'gitdir'), 'utf8').trim();
     const common = fs.readFileSync(path.join(metadata, 'commondir'), 'utf8').trim();
-    if (path.relative(fs.realpathSync(path.resolve(metadata, back)), path.join(home, ...entry.ruta.split('/'))) !== '' || path.relative(fs.realpathSync(path.resolve(metadata, common)), git) !== '' || ids.has(id)) throw new Error('Los enlaces Git no son coherentes; no se crea una copia incompleta');
+    if (path.relative(fs.realpathSync.native(path.resolve(metadata, back)), path.join(home, ...entry.ruta.split('/'))) !== '' || path.relative(fs.realpathSync.native(path.resolve(metadata, common)), git) !== '' || ids.has(id)) throw new Error('Los enlaces Git no son coherentes; no se crea una copia incompleta');
     ids.add(id);
     const relative = `target/.git/worktrees/${id}`;
     links.push({ file: entry.ruta, target: relative, prefix: 'gitdir: ' }, { file: `${relative}/gitdir`, target: entry.ruta, prefix: '' }, { file: `${relative}/commondir`, target: 'target/.git', prefix: '' });
@@ -97,7 +97,7 @@ function gitLinks(home, entries) {
   return links;
 }
 export function backupProject(home, destination, { offline = false } = {}) {
-  home = fs.realpathSync(home); assertOffline(home, offline);
+  home = fs.realpathSync.native(home); assertOffline(home, offline);
   const dest = newDestination(home, destination);
   const staging = `${dest}.partial-${crypto.randomUUID()}`;
   fs.mkdirSync(staging);
@@ -116,7 +116,7 @@ export function backupProject(home, destination, { offline = false } = {}) {
     }
     if (!entries.some(e => e.ruta === 'factory.psd1')) throw new Error('No se ha encontrado factory.psd1');
     const links = gitLinks(home, entries);
-    fs.writeFileSync(path.join(staging, 'backup-manifest.json'), JSON.stringify({ version: 1, createdAt: new Date().toISOString(), sourceHome: home, sourceVault: fs.existsSync(path.join(home, 'vault')) ? fs.realpathSync(path.join(home, 'vault')) : null, derivedIndexIncluded: false, directories, gitLinks: links, entries }, null, 2));
+    fs.writeFileSync(path.join(staging, 'backup-manifest.json'), JSON.stringify({ version: 1, createdAt: new Date().toISOString(), sourceHome: home, sourceVault: fs.existsSync(path.join(home, 'vault')) ? fs.realpathSync.native(path.join(home, 'vault')) : null, derivedIndexIncluded: false, directories, gitLinks: links, entries }, null, 2));
     assertOffline(home, offline);
     const finalSources = projectSources(home);
     if (JSON.stringify(finalSources) !== JSON.stringify(sources)) throw new Error('El proyecto cambió durante la copia; detén todos sus escritores y repite');
@@ -130,7 +130,7 @@ export function backupProject(home, destination, { offline = false } = {}) {
 }
 export function restoreProject(backup, destination, { offline = false } = {}) {
   if (offline !== true) throw new Error('Confirma que los escritores están detenidos con --offline');
-  backup = fs.realpathSync(backup);
+  backup = fs.realpathSync.native(backup);
   const dest = newDestination(backup, destination);
   const manifestFile = path.join(backup, 'backup-manifest.json');
   if (!fs.lstatSync(manifestFile).isFile() || fs.lstatSync(manifestFile).isSymbolicLink()) throw new Error('El manifiesto debe ser un archivo normal, no un enlace');
