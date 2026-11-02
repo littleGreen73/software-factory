@@ -73,6 +73,15 @@ Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/eric
 - **Chat con la IA** (pestaña en la consola): conversación con historial sobre el proyecto y su bóveda (agente de solo lectura, cwd = bóveda). Propone cambios a documentos que se muestran como diff y solo se aplican al confirmar (máx. 5 por respuesta, sin borrados, con copia en `.factory/md-backups`). Cuesta cuota: exige confirmar. Tests `chat.test.js` y `console.test.js`.
 - Diagnóstico de CLI disponible en Configuración general. Chat y presupuestos probados con CLI falso. Los fallos de PR/publicación se reprodujeron: los fixtures bare no eran compatibles con `safe.bareRepository=explicit`; se corrigió el acceso de los tests, sin debilitar Git ni cambiar los remotos reales. Publicación evita además reutilizar un script falso aún bloqueado. El filtro de dudas (`revisar`) en Documentos quedó hecho en la ampliación siguiente.
 
+## Agentes opcionales (2026-11-02)
+
+- Implementados en PowerShell, sin migracion: `triaje`, `documentation`, `release_manager` y `knowledge_curator`, prompts 1.0.0 con frontmatter, contratos JSON y etapa `assist`. `OptionalAgents = @()` por defecto; no alteran automaticamente tareas, releases ni promocion de conocimiento.
+- Guia para nuevas bovedas en `03_Arquitectura_y_Codigo/AGENTES_OPCIONALES.md`; prompts centrales reutilizados, ajustes aditivos locales. Las bovedas existentes no se modifican.
+- Decision conservadora: Tiers son recomendaciones (0 texto, 1 local, 2 funcional/contratos, 3 critico/incertidumbre); no sustituyen las puertas actuales. La persona decide si adopta la clasificacion.
+- Pendiente consentido: evaluar calidad con agentes reales y revisar propuestas/anonimato; los contratos locales no certifican decisiones de negocio. No se ha gastado cuota.
+- Validado con stubs: `optional-agents`, `contract`, `core`, `providers`, `budget-integration` y `reviewer-independence` PowerShell; paquete offline 13/13, incluidos prompts, helper y guia nuevos. Un pase tuvo un bloqueo transitorio Windows EPERM al renombrar un fixture; la repeticion completa paso sin cambios.
+- Publicacion de los bloques anteriores: commits `3a46283` y `18baf4e` enviados a la rama actual usando la identidad ya configurada del propietario tras el rechazo de la cuenta activa; sin cambiar `origin` ni la cuenta global.
+
 ## En curso: producto local, tutorial y almacenamiento
 
 ### Ampliación ODD/SDD/TDD + BDD (checkout del PR #2)

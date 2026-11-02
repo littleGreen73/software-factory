@@ -38,7 +38,28 @@ El motor mantiene la puerta de fase y «Depende»: no toma trabajo de una fase p
 
 **Descartar exige motivo y confirmación expresa**, tanto en la ficha como en «Enviar a Desarrollo». Se aplica a todos los descartes, también en fases abiertas, para no depender de un STATUS atrasado. Cancelar o dejar el motivo vacío no envía la petición. La API exige `confirmar: true` y `motivo` de 1–200 caracteres antes de mutar el lote; una tarea en curso/hecha sigue protegida y un `state.json` corrupto bloquea el descarte. La tarea se conserva en `discarded` y puede restaurarse; el motivo queda registrado. El descarte puede cambiar el avance técnico, pero no certifica el resultado de negocio.
 
-### Aprender sin tocar un proyecto
+### Cuatro asesores opcionales
+
+El motor PowerShell incorpora `triaje` (recomienda Tier 0–3), `documentation`
+(documentación interna/externa), `release_manager` (SemVer, RC y notas, sin publicar)
+y `knowledge_curator` (fase F: lecciones y propuestas anonimizadas; la persona
+promueve). Están desactivados de serie: `OptionalAgents = @()` en `factory.psd1`.
+No intervienen automáticamente en las etapas existentes.
+
+Para habilitar uno, incluye su nombre en `OptionalAgents` y llama explícitamente:
+`powershell -NoProfile -File engine\scripts\factory.ps1 -Project <proyecto> -Stage assist -Agent triaje -Note "Solicitud, criterios y evidencias"`.
+**Esta ejecución sí puede consumir cuota**: usa los proveedores, modelos y límites
+del proyecto. No se ha ejecutado con IA real durante esta integración.
+
+La respuesta JSON incluye `applied: false`, `proposal` y versión/huella del prompt.
+Los contratos inválidos se rechazan tras el reintento habitual; no se aplican
+propuestas ni se altera el estado del pipeline. Solo tienen herramientas de lectura
+en la bóveda. Revisa fuentes y anonimato: el JSON valida estructura, no certifica
+la exactitud del texto. No incluyas secretos en `-Note`. Los prompts están en
+`engine\prompts`; admiten ajustes aditivos en `vault\prompts\<agente>.override.md`.
+No se copian a las bóvedas existentes ni se cambia su configuración sin permiso.
+
+### Aprender sin tocar un proyecto: recorrido del tutorial
 
 En el primer inicio se ofrece **Aprender con la demo** o **Continuar sin tutorial**. El tutorial es **interactivo**: genera un proyecto real llamado siempre `demo` (con su bóveda, propuesta, una duda, requisitos, SPEC, TEC con tareas y dependencias, y una conversación de chat preparada). Un panel lateral te guía en 14 pasos sobre los elementos reales del panel (Diseño → resolver la duda → aprobar la SPEC-002 → enviar F1 a Desarrollo → abrir la ficha de T-002 → simular el motor → editar un documento → aplicar un cambio del chat → pausa y reanudación). Cada paso se comprueba solo y resalta dónde mirar; puedes ir atrás, saltar un paso o minimizar el panel.
 
