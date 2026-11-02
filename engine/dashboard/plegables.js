@@ -5,7 +5,7 @@ import { store } from './ui.js';
 let guardado = {};
 try { guardado = JSON.parse(store.get('cl') || '{}'); } catch { guardado = {}; }
 const OMITIR = '.alert,.next-card,.strip,.skel,.asm,.acc,.kpis .card';
-const clave = (ctx, head) => `${ctx}:${(head.querySelector('.h3') || head).textContent.replace(/\s+/g, ' ').trim().slice(0, 70)}`;
+const clave = (ctx, head) => `${ctx}:${(head.querySelector('.h3') || head).textContent.replace(/\s+/g, ' ').trim().split(' · ')[0].slice(0, 70)}`;
 
 export function aplicarPlegables(root, ctx) {
   root.querySelectorAll('.card').forEach(card => {
@@ -39,6 +39,9 @@ export function bindPlegables(root, getCtx) {
     if (head && !e.target.closest('a,button,input,select,textarea,label')) alternar(head);
   });
   root.addEventListener('keydown', e => {
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('cl-h')) { e.preventDefault(); alternar(e.target); }
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('cl-h')) {
+      e.preventDefault();
+      if (!e.repeat) alternar(e.target);
+    }
   });
 }
