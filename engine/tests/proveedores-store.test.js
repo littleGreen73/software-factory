@@ -67,6 +67,21 @@ test('rechaza nombres integrados, adaptadores y variables no válidos', async ()
   await assert.rejects(alta(f, { nombre: 'ok1', adaptador: 'claude', env: [{ nombre: 'KEY_A', valor: '' }] }), /Falta/);
 });
 
+test('proveedores API directa exigen su clave y aceptan base URL solo HTTPS salvo localhost', async () => {
+  const f = path.join(tmp(), 'providers.json');
+  await assert.rejects(alta(f, { nombre: 'openai1', adaptador: 'openai-api', env: [] }), /OPENAI_API_KEY/);
+  await assert.rejects(alta(f, { nombre: 'openai1', adaptador: 'openai-api', env: [
+    { nombre: 'OPENAI_API_KEY', valor: 'dummy-api-value' }, { nombre: 'OPENAI_BASE_URL', valor: 'http://api.example.invalid/v1' },
+  ] }), /debe usar HTTPS/);
+  await alta(f, { nombre: 'openai1', adaptador: 'openai-api', modelo: 'fixture-model', env: [
+    { nombre: 'OPENAI_API_KEY', valor: 'dummy-api-value' }, { nombre: 'OPENAI_BASE_URL', valor: 'http://127.0.0.1:3210/v1' },
+  ] });
+  const [p] = listar(f);
+  assert.equal(p.adaptador, 'openai-api');
+  assert.ok(p.env.every(v => v.protegida));
+  assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /dummy-api-value|127\.0\.0\.1/);
+});
+
 test('dos altas simultáneas se guardan en serie sin perder ninguna', async () => {
   const f = path.join(tmp(), 'providers.json');
   await Promise.all([

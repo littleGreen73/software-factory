@@ -1,7 +1,7 @@
 // Vista «Proveedores»: reparto de llamadas por proveedor de IA en un gráfico de rosca, con coste, tiempo y peticiones premium, y la cuota que informa el CLI.
 import { E, chip, getJson, formatCostUSD } from './ui.js';
 
-const COLOR = { claude: 'var(--accent)', copilot: 'var(--ok)', codex: 'var(--warn)' };
+const COLOR = { claude: 'var(--accent)', copilot: 'var(--ok)', codex: 'var(--warn)', 'openai-api': 'var(--accent)', 'anthropic-api': 'var(--accent)', 'gemini-api': 'var(--ok)', 'deepseek-api': 'var(--warn)' };
 const color = p => COLOR[p] || 'var(--idle)';
 const mins = ms => { const s = Math.round((ms || 0) / 1000); return s >= 3600 ? `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min` : s >= 60 ? `${Math.round(s / 60)} min` : `${s} s`; };
 
@@ -35,5 +35,5 @@ export function proveedoresHTML(consumo, project) {
 
     export const provCfg = {};
     export async function loadConfig(project) {
-      try { provCfg[project] = await getJson(`/api/proveedores/config?project=${encodeURIComponent(project)}`); } catch (e) { provCfg[project] = { error: e.message, proveedor: 'claude', porRol: {}, respaldo: [], modelosRespaldo: {}, modelos: {}, propios: [], adaptadores: ['claude', 'copilot', 'codex'] }; }
+      try { provCfg[project] = await getJson(`/api/proveedores/config?project=${encodeURIComponent(project)}`); } catch (e) { provCfg[project] = { error: e.message, proveedor: 'claude', porRol: {}, respaldo: [], modelosRespaldo: {}, modelos: {}, propios: [], adaptadores: ['claude', 'copilot', 'codex', 'openai-api', 'anthropic-api', 'gemini-api', 'deepseek-api'], integrados: ['claude', 'copilot', 'codex'] }; }
     }

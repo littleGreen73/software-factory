@@ -752,7 +752,7 @@ export function createServer(opts = {}) {
           const propios = provStore.listar(provFile);
           const mapa = k => { const m = cfg.match(new RegExp(`^\\s*${k}\\s*=\\s*@\\{([^}]*)\\}`, 'm')); const o = {}; if (m) for (const x of m[1].matchAll(/(\w+)\s*=\s*'([^']*)'/g)) o[x[1]] = x[2]; return o; };
           const lista = (cfg.match(/^\s*ProviderFallback\s*=\s*@\(([^)]*)\)/m) || [])[1] || '';
-          return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES, limites: provStore.leerLimites(cfg) });
+          return json(res, 200, { proveedor: (cfg.match(/^\s*Provider\s*=\s*'([^']*)'/m) || [])[1] || 'claude', porRol: mapa('Providers'), respaldo: [...lista.matchAll(/'([^']*)'/g)].map(x => x[1]), modelosRespaldo: mapa('ProviderModels'), modelos: mapa('Models'), propios, adaptadores: provStore.ADAPTADORES, integrados: provStore.INTEGRADOS, limites: provStore.leerLimites(cfg) });
         }
         if (u.pathname === '/api/live') { const h = homeOf(u.searchParams.get('project')); return json(res, 200, liveSummary(h, await documentIndex.call(h, 'live'))); }
         if (u.pathname === '/api/design') {
@@ -800,7 +800,7 @@ export function createServer(opts = {}) {
         if (u.pathname.endsWith('/proteger')) return json(res, 200, await provStore.protegerExistentes(provFile));
         if (u.pathname.endsWith('/guardar')) return json(res, 200, { nombre: await provStore.alta(provFile, body) });
         if (u.pathname.endsWith('/borrar')) { await provStore.baja(provFile, String(body.nombre || '')); return json(res, 200, { ok: true }); }
-        provStore.asignar(path.join(homeOf(body.project), 'factory.psd1'), body, [...provStore.ADAPTADORES, ...Object.keys(provStore.leer(provFile))]);
+        provStore.asignar(path.join(homeOf(body.project), 'factory.psd1'), body, [...provStore.INTEGRADOS, ...Object.keys(provStore.leer(provFile))]);
         return json(res, 200, { ok: true });
       }
       if (req.method === 'POST' && (u.pathname === '/api/projects/check' || u.pathname === '/api/projects/new')) {

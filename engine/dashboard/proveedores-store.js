@@ -1,11 +1,24 @@
-// Alta de proveedores de IA propios y de sus claves. Un proveedor propio es un alias de un adaptador conocido (claude, copilot, codex)
-// con modelo y variables de entorno (claves, URL base) que el motor aplica solo al lanzar ese agente.
+// Alta de proveedores de IA propios y de sus claves. Un proveedor propio es un alias de un adaptador conocido
+// (CLI o API directa) con modelo y variables de entorno que el motor aplica solo al lanzar ese agente.
 // Las claves viven en engine/providers.json (fuera de Git) y nunca se devuelven al navegador: solo si están puestas y sus 4 últimas cifras.
 import fs from 'node:fs';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-export const ADAPTADORES = ['claude', 'copilot', 'codex'];
+export const INTEGRADOS = ['claude', 'copilot', 'codex'];
+export const ADAPTADORES = [...INTEGRADOS, 'openai-api', 'anthropic-api', 'gemini-api', 'deepseek-api'];
+const API_KEYS = {
+  'openai-api': 'OPENAI_API_KEY',
+  'anthropic-api': 'ANTHROPIC_API_KEY',
+  'gemini-api': 'GEMINI_API_KEY',
+  'deepseek-api': 'DEEPSEEK_API_KEY',
+};
+const API_BASE_URLS = {
+  'openai-api': 'OPENAI_BASE_URL',
+  'anthropic-api': 'ANTHROPIC_BASE_URL',
+  'gemini-api': 'GEMINI_BASE_URL',
+  'deepseek-api': 'DEEPSEEK_BASE_URL',
+};
 const NOMBRE = /^[a-z][a-z0-9_-]{1,23}$/, VAR = /^[A-Z_][A-Z0-9_]{1,63}$/;
 export class StoreError extends Error { constructor(m, status = 400) { super(m); this.status = status; } }
 
@@ -84,6 +97,14 @@ export const alta = (file, b) => enCola(async () => {
     if (/[\r\n\0]/.test(val) || val.length > 4000) throw new StoreError(`Valor no válido en ${k}`);
     env[k] = val || previo[k] || '';          // valor vacío = conservar el que ya había
     if (!env[k]) throw new StoreError(`Falta el valor de ${k}`);
+  }
+  const requiredKey = API_KEYS[b.adaptador];
+  if (requiredKey && !env[requiredKey]) throw new StoreError(`El adaptador ${b.adaptador} requiere la variable ${requiredKey}`);
+  const baseUrl = API_BASE_URLS[b.adaptador];
+  if (baseUrl && env[baseUrl]) {
+    let url;
+    try { url = new URL(env[baseUrl]); } catch { throw new StoreError(`${baseUrl} debe ser una URL válida`); }
+    if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '::1'].includes(url.hostname)) throw new StoreError(`${baseUrl} debe usar HTTPS (HTTP solo se admite para pruebas locales)`);
   }
   todo[nombre] = { adaptador: b.adaptador, modelo: String(b.modelo || '').trim().slice(0, 120), env };
   await guardar(file, todo);

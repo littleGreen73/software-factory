@@ -61,9 +61,9 @@ function Get-Model($Name) {
     }
     return $DefaultModel
 }
-# Proveedores de IA (adaptadores en agent-runner.ps1): 'claude' (por defecto), 'copilot' (GitHub Copilot CLI) o 'codex'. Providers = rol -> proveedor; Provider = el de todos los roles.
+# Proveedores de IA: CLI (claude, copilot, codex) y API directa (openai-api, anthropic-api, gemini-api, deepseek-api). Providers = rol -> proveedor; Provider = el de todos los roles.
 # ProviderFallback: proveedores a probar, en orden, cuando el agente se queda sin cuota. ProviderModels: modelo de cada proveedor cuando entra como respaldo.
-$KnownProviders = @('claude', 'copilot', 'codex')
+$KnownProviders = @('claude', 'copilot', 'codex', 'openai-api', 'anthropic-api', 'gemini-api', 'deepseek-api')
 # Proveedores propios dados de alta en el panel (engine\providers.json, fuera de Git): alias de un adaptador con modelo y variables de entorno (claves, URL base)
 $CustomProviders = @{}
 $provFile = if ($env:FACTORY_PROVIDERS) { $env:FACTORY_PROVIDERS } else { Join-Path $EngineDir 'providers.json' }
@@ -324,7 +324,7 @@ function Add-Usage($UsageFile, $LogName, $Model, $T0, $TimedOut, $Provider = 'cl
             ts = (Get-Date -Format 's'); engineVersion = $EngineVersion; task = $tid; agent = $agent; retry = ($LogName -like '*-reintento'); provider = $Provider; model = $Model
             wallMs = [int]((Get-Date) - $T0).TotalMilliseconds; timedOut = [bool]$TimedOut
             measured = [bool]$u
-            usdKnown = [bool]($u -and (Get-Adapter $Provider) -eq 'claude' -and $u.PSObject.Properties['costUSD'] -and $null -ne $u.costUSD)
+            usdKnown = [bool]($u -and $(if ($u.PSObject.Properties['usdKnown']) { $u.usdKnown } else { (Get-Adapter $Provider) -eq 'claude' -and $u.PSObject.Properties['costUSD'] -and $null -ne $u.costUSD }))
         }
         if ($u) {
             $in = 0; $out = 0; $cr = 0; $cw = 0
@@ -355,6 +355,7 @@ function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName, $Provider = 
         foreach ($ev in $CustomProviders[$Provider].env.PSObject.Properties) { $providerEnv[$ev.Name] = Unprotect-ProviderValue $ev.Value }
     }
     $budgetTask = if ($Stage -in @('spec', 'build', 'review') -and $s -and $s.PSObject.Properties['id']) { [string]$s.id } else { '' }
+    $directApi = (Get-Adapter $Provider) -in @('openai-api', 'anthropic-api', 'gemini-api', 'deepseek-api')
     try { $reservation = Reserve-AgentBudget $P.FDir $Cfg $budgetTask }
     catch {
         $script:AgentIssue = 'presupuesto'
@@ -369,7 +370,7 @@ function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName, $Provider = 
     $liveFile = Join-Path $P.FDir 'live.jsonl'
     try { [IO.File]::WriteAllText($liveFile, '', $utf8) } catch { }
     $tid = if ($s -and $s.PSObject.Properties['id']) { [string]$s.id } else { '' }
-    [pscustomobject]@{ PromptFile = $pf; OutFile = $of; UsageFile = $uf; LiveFile = $liveFile;     Agent = ($LogName -replace '-reintento$', ''); Task = $tid; Workdir = $Workdir; Provider = (Get-Adapter $Provider); Label = $Provider; Model = $Model; Tools = $Tools; Deny = $DenyTools } |
+    [pscustomobject]@{ PromptFile = $pf; OutFile = $of; UsageFile = $uf; LiveFile = $liveFile; Agent = ($LogName -replace '-reintento$', ''); Task = $budgetTask; Workdir = $Workdir; Provider = (Get-Adapter $Provider); Label = $Provider; Model = $Model; Tools = $Tools; Deny = $DenyTools; TestCmd = [string](Get-Cfg 'TestCmd' ''); TestTimeoutMs = [int](Get-Cfg 'TestTimeoutSec' 300) * 1000 } |
         ConvertTo-Json | Set-Content $jf -Encoding utf8
     $t0 = Get-Date
     $timeout = [int](Get-Cfg 'AgentTimeoutSec' 900)
@@ -392,6 +393,14 @@ function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName, $Provider = 
             $out = if (Test-Path $of) { [IO.File]::ReadAllText($of, $utf8) } else { '' }
         }
         Add-Usage $uf $LogName $Model $t0 ($script:AgentIssue -eq 'timeout') $Provider
+        if ($directApi -and $out -match '^\[API_ERROR:\s*(.+)\]$') {
+            $detail = $Matches[1]
+            if ($detail -match '(?i)presupuesto') { $script:AgentIssue = 'presupuesto'; $script:BudgetReason = $detail }
+            elseif ($detail -match '(?i)HTTP\s+(401|403)|credencial requerida|unauthorized') { $script:AgentIssue = 'auth'; $script:BudgetReason = $detail }
+            elseif ($detail -match '(?i)HTTP\s+(429|529)|rate.?limit|quota|too many requests|overloaded') { $script:BudgetReason = $detail }
+            elseif ($detail -match '(?i)timeout|timed out|TimeoutError') { $script:AgentIssue = 'timeout'; $script:BudgetReason = $detail }
+            else { $script:AgentIssue = 'provider'; $script:BudgetReason = $detail }
+        }
     } finally {
         try {
             $knownCost = $null
@@ -399,7 +408,7 @@ function Invoke-Claude($Prompt, $Workdir, $Tools, $Model, $LogName, $Provider = 
                 $usageForBudget = Get-Content $uf -Raw -Encoding UTF8 | ConvertFrom-Json
                 if ($usageForBudget.PSObject.Properties['costUSD'] -and $null -ne $usageForBudget.costUSD) { $knownCost = $usageForBudget.costUSD }
             }
-            Complete-AgentBudget $P.FDir $reservation $knownCost
+            if ($reservation) { Complete-AgentBudget $P.FDir $reservation $knownCost }
         } finally {
             foreach ($k in $envSet.Keys) { [Environment]::SetEnvironmentVariable($k, $envSet[$k], 'Process') }
             $providerEnv.Clear()
@@ -460,6 +469,9 @@ function Invoke-Agent($Name, $Workdir, $Extra, $Tools) {
         while ($true) {
             $prov = $chain[$i]; $model = Get-ProviderModel $prov $Name
             Add-AgentMeta $Name $model $ap
+            if ((Get-Adapter $prov) -in @('openai-api', 'anthropic-api', 'gemini-api', 'deepseek-api')) {
+                $prompt = "=== Restricciones de herramientas API ===`nNo tienes acceso a un shell general ni a herramientas fuera de las que declara esta llamada. Usa solo las funciones disponibles. Las rutas se limitan al workspace asignado; no accedas a credenciales, claves privadas ni directorios de secretos. La herramienta run_tests ejecuta exactamente el comando de tests configurado por la persona; no puedes elegir otro comando. No declares completada una tarea hasta verificar su contrato.`n`n" + $prompt
+            }
             $out = Invoke-Claude $prompt $Workdir $Tools $model $Name $prov
             $script:LastProvider = $prov; $script:LastModel = $model
             if ($script:AgentIssue) { return $out }

@@ -12,7 +12,7 @@ Plan de fases detallado: F0–F5 cierran v1.0; F6–F9 son backlog posterior y n
 | Recuperación, timeout, reanudación | `-Resume`, pausa, recuperación Git | `core`, `recovery` | Evidencia operativa ampliada (F5) |
 | Consumo y topes de gasto | Reservas persistentes + Configuración → Límites de gasto | `budget-integration`, `proveedores-store.test.js` | — |
 | Proveedores CLI (Claude, Copilot, Codex) | `agent-runner.ps1` | `providers.tests.ps1` | — |
-| **Proveedores por API directa** | No existe | — | **F2: implementar** (decidir herramientas por allowlist) |
+| **Proveedores por API directa** | `agent-runner.ps1` → `api-runner.mjs`: OpenAI, Anthropic, Gemini y DeepSeek; herramientas locales con allowlist por rol, sin shell ni acceso a `.git` | `api-runner.test.js`, `proveedores-store.test.js`, `console.test.js`; `providers.tests.ps1` | — (cuenta real solo con consentimiento; revisar términos en F4) |
 | Chat, Documentos, editor único, paginación, dudas | `chat.js`, `documentos.js`, `/api/objetos` | `chat`, `editor-unico`, `server`, `objetos` | — |
 | Tutorial interactivo (14 pasos, demo desechable) | `tutorial*.js`; simulación asíncrona con cerrojo (409 «El demo está ocupado») | `tutorial`, `tutorial-demo` (9) | Recorrido visual completo por una persona 🧑 |
 | Protección DPAPI de claves | `proveedores-store.js`: asíncrona, en cola, timeout 60 s (504 propio) | `providers.tests.ps1`, `proveedores-store.test.js` (9) | — (medido: 14 s en frío, 4–5 s en caliente) |
@@ -33,6 +33,12 @@ verificador, independencia del revisor, cola global, agentes opcionales.
 injection y LangWatch; multiusuario/backend central. n8n queda solo como backlog opcional (F9.2).
 
 **Fuera de este backlog:** tareas y PR del proyecto Hodie; las referencias antiguas a PR #2/#5 no son estado remoto vigente.
+
+### Notas F2 (API directa, 2026-11-02)
+- **Adaptadores:** OpenAI Chat Completions, Anthropic Messages, Gemini `generateContent` y DeepSeek Chat Completions. Los CLI existentes no cambian. Las claves y URLs base de cuentas personalizadas siguen cifradas con DPAPI.
+- **Herramientas:** los adaptadores API reciben solo funciones locales declaradas según el rol: lectura/escritura limitada al workspace, tests con el comando exacto del proyecto y operaciones Git permitidas. No reciben un shell general ni acceso a archivos de credenciales; symlinks que salgan del workspace se rechazan.
+- **Presupuesto:** se conserva una reserva persistente por invocación del agente, como los CLI; reintentos y respaldos reservan de nuevo. Las rondas de herramientas API se contabilizan en `turns` y tokens. El coste USD de API directa se marca desconocido: si hay límite monetario configurado, la política existente impide nuevas invocaciones después de una llamada con coste desconocido.
+- **Sin uso real:** los contratos HTTP se verifican con servidores locales ficticios; no se han usado claves reales ni consumido cuota. La compatibilidad final y términos de cada proveedor requieren validación consentida/humana.
 
 ### Notas F1 (estabilidad y rendimiento, 2026-11-02)
 - **Tutorial:** crear/simular/borrar el demo usan procesos asíncronos; el servidor sigue respondiendo durante la simulación y una segunda acción simultánea recibe 409.
@@ -56,7 +62,7 @@ injection y LangWatch; multiusuario/backend central. n8n queda solo como backlog
 | ✅ **E · Guía de uso** (hecha 2026-10-29) | README + guía de usuario | Con el flujo ya estable |
 | ✅ **F · Memoria controlada** (hecha 2026-10-31) | `prompts/lecciones_conocimiento.md` propone lecciones en `wiki/lecciones/` y material anonimizado en `_para_conocimiento/`; la persona revisa y promueve | Aprender sin que los agentes se desvíen |
 | ✅ **G · Coste y cuota** (medición hecha 2026-10-29; topes por tarea/proyecto y formulario hechos en v1.0 (e)) | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
-| **H · LLM por API** (adaptadores `copilot` y `codex` hechos 2026-10-30; falta API directa) | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
+| ✅ **H · LLM por API** (API directa completada en F2, 2026-11-02) | OpenAI, Anthropic, Gemini y DeepSeek configurables por proyecto/agente; convive con CLI | La validación con cuentas reales requiere consentimiento |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; n8n; tareas en paralelo | Después de lo anterior |
 
 ## v1.0 vendible (PR #5, rama `feat/v1-vendible`; sustituye a #2 ya fusionado, issue #4)
@@ -67,7 +73,7 @@ injection y LangWatch; multiusuario/backend central. n8n queda solo como backlog
 3. ✅ **(h) Documentos y paginación**: filtro `revisar` («Solo dudas») y paginación real de `/api/objetos` y Diseño, de 50 en 50. Specs/Tareas envían página, filtro, búsqueda y fase al servidor; sus contadores usan totales, y las operaciones masivas cargan la colección completa explícitamente. Diseño pagina cada colección visible y carga todos los registros solo al abrir formularios que dependen de ellos. El endpoint legacy `/api/objetos?project=…` conserva la respuesta completa para clientes anteriores. Tests: `server.test.js`, `objetos.test.js`, `methodology.test.js`.
 4. ✅ **(i) Recuperación de disposiciones Git externas/no convencionales**: comando `inspect` de solo lectura y preflight de backup reportan disposiciones y acciones seguras; los layouts no portables se bloquean antes de escribir. No reescribe Git.
 5. ✅ **(k) Multiproyecto, cola global y versionado**: se conserva un motor compartido y proyectos separados; `run.ps1` mantiene una cola de una tarea a la vez entre procesos/proyectos y las etapas directas se serializan. `engine/VERSION` debe coincidir con `engine/package.json`, se registra en estado/uso/bitácora y queda verificada dentro del paquete portable. No se habilita paralelismo.
-6. ⬜ **(f) Proveedor por API directa** (DeepSeek, Gemini, OpenAI, Claude) sin CLI, claves en DPAPI (las plantillas por pasarela ya existen). Probar solo con stubs; la prueba real 🧑 necesita cuota autorizada. **Decisión pendiente:** el runner actual delega `Read`/`Write`/`Edit`/`Bash` a los CLI; decidir si la API ejecutará tool-calls mediante wrappers locales con allowlist (recomendado para conservar el builder) o si se limitará a roles de solo texto. No sustituir el builder por una API sin herramientas.
+6. ✅ **(f) Proveedor por API directa**: adaptadores HTTP locales con herramientas allowlist, claves/URLs protegidas con DPAPI, coste desconocido tratado por los topes actuales y pruebas con endpoints ficticios. No se ha usado cuota real; revisar términos y probar cuentas solo con consentimiento (F4).
 7. ✅ **(g) Fase F, memoria controlada**: `lecciones_conocimiento.md` escribe conocimiento reutilizable solo en la bóveda del proyecto y propuestas anonimizadas en `_para_conocimiento/`; no promueve ni copia nada automáticamente a la bóveda general.
 8. 🧑 **(a) Instalación/retirada portable en un Windows limpio** (la CI Windows/Node 24 remota ya está en verde).
 9. 🧑 **(b) Distribución autenticada**: identidad de firma real, canal de entrega, rotación/revocación y actualización con rollback (la firma Ed25519 y la verificación están preparadas).
@@ -178,7 +184,7 @@ Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/eric
 
 ## Hecho: Proveedores de IA intercambiables, parte B (2026-10-30)
 - Adaptadores `copilot` (GitHub Copilot CLI, el primero), `codex` y `claude` en `agent-runner.ps1`; `Provider`/`Providers` por rol, `ProviderFallback` (respaldo por cuota) y `ProviderModels` en `factory.psd1`. El proveedor se anota en `usage.jsonl` (con `premiumRequests` en Copilot), logs y actividad en vivo. Tests con CLI falsos en `engine\tests\providers.tests.ps1`. Ver `GUIA_CONFIGURACION.md` §3.
-- Pendiente: mostrar proveedor/modelo por llamada en el panel; tarea corta real por proveedor (con autorización); API directa con clave (DeepSeek, Gemini); tope de peticiones premium.
+- Estado histórico: el proveedor/modelo por llamada ya se muestra en el panel; API directa se implementa en F2; siguen pendientes solo pruebas reales consentidas y revisión legal en F4.
 
 ## Hecho: Auto-merge en riesgo bajo (2026-10-30)
 - `publish.ps1` lee el riesgo de la bitácora (corregida la regex: cabecera y «Riesgo:» están en líneas distintas) y, con `AutoMergeBajo = $true` en `factory.psd1` (apagado por defecto), abre el PR listo y activa `gh pr merge --auto --squash`. Riesgo alto o desconocido: borrador. Tests en `publish.tests.ps1` (4 nuevos). Plan completo en `PLAN_MVP_HODIE_Y_PROVEEDORES.md`.

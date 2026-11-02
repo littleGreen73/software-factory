@@ -7,13 +7,17 @@ const PLANTILLAS = {
   pasarela: { etiqueta: 'Modelo vía pasarela compatible con Claude (LiteLLM, OpenRouter, DeepSeek…)', adaptador: 'claude', env: ['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN'] },
   anthropic: { etiqueta: 'Claude con clave de API', adaptador: 'claude', env: ['ANTHROPIC_API_KEY'] },
   openai: { etiqueta: 'OpenAI con clave de API (Codex)', adaptador: 'codex', env: ['OPENAI_API_KEY'] },
+  openaiDirect: { etiqueta: 'OpenAI · API directa (consumo API)', adaptador: 'openai-api', env: ['OPENAI_API_KEY'] },
+  anthropicDirect: { etiqueta: 'Anthropic · API directa (consumo API)', adaptador: 'anthropic-api', env: ['ANTHROPIC_API_KEY'] },
+  geminiDirect: { etiqueta: 'Gemini · API directa (consumo API)', adaptador: 'gemini-api', env: ['GEMINI_API_KEY'] },
+  deepseekDirect: { etiqueta: 'DeepSeek · API directa (consumo API)', adaptador: 'deepseek-api', env: ['DEEPSEEK_API_KEY'] },
   copilot: { etiqueta: 'Copilot con token', adaptador: 'copilot', env: ['COPILOT_GITHUB_TOKEN'] },
 };
 const ROLES = [['spec_writer', 'Spec writer'], ['builder', 'Builder'], ['reviewer', 'Reviewer']];
 const vacio = () => ({ nombre: '', adaptador: 'claude', modelo: '', env: [{ nombre: '', valor: '', puesta: false }], editando: false });
 let borrador = vacio();
 
-const opciones = (c, sel, vacioTxt) => `${vacioTxt != null ? `<option value=""${sel ? '' : ' selected'}>${E(vacioTxt)}</option>` : ''}${[...c.adaptadores, ...c.propios.map(p => p.nombre)].map(n => `<option value="${E(n)}"${n === sel ? ' selected' : ''}>${E(n)}</option>`).join('')}`;
+const opciones = (c, sel, vacioTxt) => `${vacioTxt != null ? `<option value=""${sel ? '' : ' selected'}>${E(vacioTxt)}</option>` : ''}${[...(c.integrados || ['claude', 'copilot', 'codex']), ...c.propios.map(p => p.nombre)].map(n => `<option value="${E(n)}"${n === sel ? ' selected' : ''}>${E(n)}</option>`).join('')}`;
 
 export function configHTML(c) {
   if (c.error) return `<div class="card" role="alert"><div class="label">No se pudo cargar la configuración</div><p>${E(c.error)}</p><p class="muted small">Corrige el archivo local o la conexión y pulsa Actualizar. No se han sustituido tus proveedores.</p></div>`;
@@ -36,7 +40,7 @@ export function configHTML(c) {
       </div>
       <div class="label pc-sub">Claves y variables de entorno</div>${filas}
       <div class="actions"><button class="btn sec sm" type="button" data-pc="mas-var">+ Añadir variable</button> <button class="btn sm" type="button" data-pc="guardar">Guardar proveedor</button>${b.editando ? ' <button class="btn sec sm" type="button" data-pc="cancelar">Cancelar</button>' : ''}</div>
-      <div class="sub">Las variables se guardan cifradas con Windows DPAPI para este usuario (<code>engine/providers.json</code>, fuera de Git). No son portables a otro usuario/equipo: allí tendrás que introducirlas de nuevo. Solo se descifran al lanzar el agente; no se devuelven al navegador.</div></div>
+      <div class="sub">Las variables se guardan cifradas con Windows DPAPI para este usuario (<code>engine/providers.json</code>, fuera de Git). No son portables a otro usuario/equipo: allí tendrás que introducirlas de nuevo. Solo se descifran al lanzar el agente; no se devuelven al navegador. Los proveedores «API directa» consumen y facturan cuota de API; no usan la suscripción del CLI. El coste en USD se marcará desconocido si el proveedor no lo entrega.</div></div>
     <div class="card"><div class="label">Uso en este proyecto</div>
       <div class="pc-grid">${ROLES.map(([r, n]) => `<label>${n}<select class="pc-in" data-pc-rol="${r}">${opciones(c, prov(r), `Por defecto (${c.proveedor})`)}</select></label>`).join('')}</div>
       <div class="label pc-sub">Respaldo si se agota la cuota (en orden)</div>

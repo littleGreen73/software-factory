@@ -28,6 +28,10 @@ function Get-Target($in) {
     return ''
 }
 $provider = if ($j.PSObject.Properties['Provider'] -and $j.Provider) { [string]$j.Provider } else { 'claude' }
+if ($provider -in @('openai-api', 'anthropic-api', 'gemini-api', 'deepseek-api')) {
+    & node (Join-Path $PSScriptRoot 'api-runner.mjs') $Job
+    exit $LASTEXITCODE
+}
 Add-Live @{ kind = 'start'; provider = $(if ($j.PSObject.Properties['Label'] -and $j.Label) { [string]$j.Label } else { $provider }); model = [string]$j.Model }
 
 # Adaptador codex (OpenAI): `codex exec --json`. Mismas salidas que el de claude: texto final en OutFile, consumo en UsageFile y líneas en LiveFile.
