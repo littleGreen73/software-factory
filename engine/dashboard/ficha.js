@@ -2,6 +2,7 @@
 // Cada registro enlaza con su padre y sus hijos (spec → tareas → ejecuciones y commits) y las migas permiten volver atrás.
 import { $, E, chip, getJson, postJson, store, toast, formatCostUSD, confirmTaskDiscard, mdLink, hallazgosHTML } from './ui.js';
 import { miniVia } from './objetos.js';
+import { tipoDeFicha } from './nav.js';
 
 const PATH_SPEC = ['Borrador', 'Aprobada', 'En cola', 'En desarrollo', 'Implementada'];
 const PATH_TAREA = ['En cola', 'Spec', 'Build', 'Review', 'Tests', 'Cierre', 'Hecha'];
@@ -101,6 +102,7 @@ async function pintar(kind, id) {
 }
 
 export async function openFicha(kind, id, push = true) {
+  kind = tipoDeFicha(id) || kind;
   if (push) trail = trail.filter(x => !(x.kind === kind && x.id === id)).concat({ kind, id });
   if (!$('fdrawer').classList.contains('on')) returnFocus = document.activeElement;
   $('fdrawer').classList.add('on'); $('fscrim').classList.add('on'); $('fdrawer').setAttribute('aria-hidden', 'false');

@@ -1,7 +1,7 @@
 // Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
 import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme, toast, postJson, postConPlan } from './ui.js';
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
-import { destino, goAttrs, idDeTarea, FILTROS } from './nav.js';
+import { destino, goAttrs, idDeTarea, tipoDeFicha, FILTROS } from './nav.js';
 import { getAssembly, hideTip } from './assembly.js';
 import { designHTML, designStates, designDetails, designNextIndex, bindDesign, stageLabel, enfocarEtapa, salirFoco, focoActivo, STAGE_OPEN, openDialog } from './design.js';
 import { openGuide, openDocs, openWiki, closePanel } from './guide.js';
@@ -19,6 +19,7 @@ import { documentosHTML, documentosMontado, bindDocumentos, abrirDocumento } fro
 import { bindTutorial } from './tutorial.js';
 
 let names = [], data = {}, designData = {}, estadoData = {}, objetosData = {}, timer = null;
+let watchBusy = false, watchProject = '', watchSignature = '';
 const designPhase = {};
 const designPages = {};
 const [h0, h1, h2] = location.hash.slice(1).split('/');
@@ -224,9 +225,9 @@ function renderInner() {
   }
 }
 
-async function loadEstado() {
-  if (!sel) return;
-  try { estadoData[sel] = await getJson(`/api/estado?project=${encodeURIComponent(sel)}`); } catch { delete estadoData[sel]; }
+async function loadEstado(project = sel) {
+  if (!project) return;
+  try { estadoData[project] = await getJson(`/api/estado?project=${encodeURIComponent(project)}`); } catch { delete estadoData[project]; }
 }
 async function loadObjetos({ all = false } = {}) {
   if (!sel) return;
@@ -287,15 +288,22 @@ async function load() {
     names = await getJson('/api/projects');
     if (!names.includes(sel)) sel = names.includes(store.get('proj')) ? store.get('proj') : names[0] || '';
     render();                                               // esqueletos enseguida; lo lento (git) llega después
-    if (sel) data[sel] = await getJson(`/api/status?project=${encodeURIComponent(sel)}`);
-    $('stamp').textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES');
-    $('live').classList.remove('off');
-    render();
-    if (sel && (tab === 'specs' || tab === 'tareas')) {
-      await loadObjetos(); render();
-      abrirPendiente();
+    const project = sel;
+    const includeGit = tab === 'desarrollo' ? '' : '&git=0';
+    const statusLoad = project ? getJson(`/api/status?project=${encodeURIComponent(project)}${includeGit}`).then(result => {
+      if (sel !== project) return;
+      data[project] = result;
+      $('stamp').textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES');
+      $('live').classList.remove('off');
+      render();
+    }) : Promise.resolve();
+    const objectsLoad = project && (tab === 'specs' || tab === 'tareas') ? loadObjetos() : Promise.resolve();
+    await Promise.all([statusLoad, objectsLoad]);
+    if (sel === project && (tab === 'specs' || tab === 'tareas')) { render(); abrirPendiente(); }
+    if (sel && ['desarrollo', 'diseno', 'estado', 'proveedores'].includes(tab)) {
+      const project = sel;
+      void loadEstado(project).then(() => { if (sel === project) render(); });
     }
-    if (sel) { await loadEstado(); render(); }
     if (sel && tab === 'diseno') { await loadDesign(); render(); }
   } catch (err) {
     console.error(err);
@@ -357,7 +365,7 @@ function renderNav() {
 function abrirPendiente() {
   if (!fichaPendiente) return;
   const id = fichaPendiente; fichaPendiente = '';
-  openFicha(id.startsWith('SPEC') ? 'spec' : 'task', id);
+  openFicha(tipoDeFicha(id), id);
 }
 function irA(k) {
   if (!TABS.includes(k) || k === tab) return;
@@ -442,11 +450,19 @@ bindConfig($('detail'), () => sel, () => { document.activeElement?.blur?.(); ren
 // se detecta aquí con una consulta ligera, para que las ruedas y la barra de actividad empiecen a moverse sin recargar la página.
 const hayEnMarcha = () => Object.values(data).some(x => x && x.state && !['pausada', 'interrumpida'].includes(x.state.status));
 async function vigilar() {
-  if (document.hidden || !sel || hayEnMarcha()) return;
+  if (watchBusy || document.hidden || !sel || hayEnMarcha()) return;
+  watchBusy = true;
   try {
-    const s = await getJson(`/api/status?project=${encodeURIComponent(sel)}`), antes = data[sel];
-    if (!antes || !!s.state !== !!antes.state || s.pendientes.length !== antes.pendientes.length || s.hechas.length !== antes.hechas.length) load();
+    const project = sel;
+    const s = await getJson(`/api/watch?project=${encodeURIComponent(project)}`);
+    if (project !== sel) return;
+    if (watchProject !== project) { watchProject = project; watchSignature = s.signature; return; }
+    if (watchSignature && s.signature !== watchSignature) {
+      watchSignature = s.signature;
+      await load();
+    } else watchSignature = s.signature;
   } catch { /* sin conexión: el indicador de arriba ya lo dice en el siguiente refresco */ }
+  finally { watchBusy = false; }
 }
 setInterval(vigilar, 8000);
 bindConsola($('codock'), () => sel, () => load(), () => renderNav(), () => load());
