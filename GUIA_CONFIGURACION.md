@@ -13,7 +13,7 @@
 Registro de proyectos: `engine\projects.json` (nombre → carpeta). No se versiona.
 
 ## 2. Requisitos
-- Windows con PowerShell 5.1, Git y **Node.js 24 o posterior** (SQLite integrado). Base de pruebas local: Node 24; otras plataformas y una instalación Windows limpia aún no están certificadas.
+- Windows con PowerShell 5.1, Git y **Node.js 24 o posterior** (SQLite integrado). La base local verificada es Node 24.21.0, Windows PowerShell 5.1 y Git para Windows 2.56.0; la matriz y los límites de compatibilidad están en `GUIA_DISTRIBUCION.md`. Otras plataformas y una instalación Windows limpia aún no están certificadas.
 - `gh` (GitHub CLI) con sesión iniciada, solo si importas issues.
 - Claude Code CLI (`claude`) con sesión iniciada (ver 3).
 
