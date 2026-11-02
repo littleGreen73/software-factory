@@ -175,6 +175,22 @@ Fuentes oficiales consultadas para delimitar la revisión pendiente; no constitu
 
 El producto mantiene un enfoque de proveedor contratado por cada usuario: no incluye cuota, no comparte cuentas, no ofrece un login del proveedor propio ni empaqueta los binarios externos. Esto reduce alcance, pero **no demuestra autorización de todos los modelos comerciales**. Antes de enviar contexto a cualquier proveedor, revisa qué modalidad de cuenta usas y qué documentos del proyecto entrarán en el prompt. La elección MIT para el código propio no acepta contratos de proveedores ni aprueba textos legales. Derechos sobre código/documentos de clientes, privacidad y obligaciones de distribución requieren comprobación del titular y revisión profesional.
 
+### Soporte y retención: comportamiento actual
+
+| Categoría | Comportamiento conocido | Control disponible |
+|---|---|---|
+| Markdown, tareas, specs y repositorio | Permanecen en las rutas locales o adoptadas por el usuario; la factory no define un plazo de conservación | El propietario gestiona copias y borrados; no borres antes de conservar una copia verificable |
+| Chat, consumo, actividad, estado y presupuesto | Archivos locales bajo `.factory`; no hay purga automática ni plazo de retención configurado | Revisar su crecimiento y hacer limpieza manual solo después de comprobar dependencias y conservar copia |
+| Índice SQLite | Proyección derivada local, reconstruible; tampoco tiene limpieza automática | Si hay corrupción, apartar solo la base según la guía, manteniendo las fuentes |
+| Credenciales de proveedores | `engine/providers.json`, protegidas con DPAPI para el usuario actual; excluidas del backup de proyecto y del paquete portable | Editar/quitar desde Configuración; no copiar a otro perfil suponiendo que será descifrable |
+| Copias offline | Pueden contener código, conocimiento e historiales; se mantienen en el destino que el usuario elige | Cifrar/proteger el destino y no adjuntar a soporte |
+| Diagnóstico local | Se genera y descarga solo bajo petición; no ejecuta proveedores, no comprueba login/cuota ni se envía automáticamente | Revisar la vista previa completa antes de decidir si compartirlo |
+| Datos enviados a un proveedor | Solo salen al confirmar una llamada real; prompts y herramientas transmiten el contexto que necesita esa operación | Depende de proveedor, cuenta, modalidad y configuración; la factory no controla su retención ni puede revocar una transmisión |
+
+No se han definido periodos de conservación por categoría ni un mecanismo de eliminación por edad. **No se implementa purga automática** de historiales, presupuestos, logs o copias hasta que el titular apruebe los periodos y el comportamiento de archivado/recuperación.
+
+Para pedir soporte: reproduce primero con una fixture sintética; anota versión de la factory, Windows, Node, Git, la vista/acción y el error sin incluir rutas personales; revisa el Diagnóstico local; y comparte solo los campos que apruebes. No adjuntes proyectos, bóvedas, prompts, diffs, logs completos, archivos `providers.json`, backups, credenciales ni datos de clientes. El diagnóstico no prueba login ni cuota y no es una exportación saneada del proyecto.
+
 ## 4. Conectar un proyecto nuevo (sin código todavía)
 ```bash
 powershell -File engine\scripts\new-project.ps1 -Name mi-proyecto
