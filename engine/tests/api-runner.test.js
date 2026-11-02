@@ -62,10 +62,12 @@ test('direct API adapters use local HTTP fixtures and report tokens without clai
     ['openai-api', '/v1/chat/completions', req => {
       assert.equal(req.headers.authorization, 'Bearer dummy-api-value');
       assert.equal(req.body.model, 'fixture-model');
+      assert.equal(req.body.store, false);
       return { choices: [{ message: { role: 'assistant', content: 'RESULTADO: LISTO' } }], usage: { prompt_tokens: 11, completion_tokens: 7 } };
     }],
     ['deepseek-api', '/chat/completions', req => {
       assert.equal(req.headers.authorization, 'Bearer dummy-api-value');
+      assert.equal('store' in req.body, false);
       return { choices: [{ message: { role: 'assistant', content: 'VEREDICTO: OK' } }], usage: { prompt_tokens: 5, completion_tokens: 3 } };
     }],
     ['anthropic-api', '/v1/messages', req => {

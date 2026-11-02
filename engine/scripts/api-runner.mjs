@@ -229,7 +229,7 @@ async function runOpenAI(job, adapter, prompt, tools, usage) {
   let final = '';
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
     const data = await request(job, cfg.url, { authorization: `Bearer ${cfg.key}` }, {
-      model: job.Model, messages, ...(toolSpecs.length ? { tools: toolSpecs, tool_choice: 'auto' } : {}),
+      model: job.Model, messages, ...(adapter === 'openai-api' ? { store: false } : {}), ...(toolSpecs.length ? { tools: toolSpecs, tool_choice: 'auto' } : {}),
     }, cfg.key, usage);
     usage.input += Number(data.usage?.prompt_tokens || 0);
     usage.output += Number(data.usage?.completion_tokens || 0);

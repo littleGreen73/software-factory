@@ -22,7 +22,7 @@ Plan de fases detallado: F0–F5 cierran v1.0; F6–F9 son backlog posterior y n
 | Agentes opcionales (triaje, documentation, release_manager, knowledge_curator) | Etapa `assist`, desactivados de serie (`fe7a247`) | `optional-agents.tests.ps1` | Evaluación de calidad con IA real (consentida); UI opcional (F7.9) |
 | Paquete portable, firma Ed25519, actualización lado a lado | `offline-package.mjs` | `offline-package.test.js`; `GUIA_DISTRIBUCION.md` | F3 parcial: matriz y protocolo documentados; falta ensayo en Windows limpio y ejecutar/archivar candidato exacto; identidad, canal y custodia reales 🧑 |
 | CI | Workflows que descubren tests nuevos | `.github\workflows` | F3: evidencia del commit candidato |
-| Legal, privacidad, soporte | `GUIA_CONFIGURACION.md` (mapa de datos, términos, soporte y retención actual); `GUIA_DE_USO.md` (diagnóstico local) | `diagnostics.js`, `provconfig.test.js` | F4 parcial: revisión profesional, validar condiciones/uso comercial por proveedor (OpenAI sin acceso y términos DeepSeek no verificados), procedencia completa y aprobación de plazos de retención 🧑 |
+| Legal, privacidad, soporte | `GUIA_CONFIGURACION.md` (mapa de datos, términos, soporte y retención actual); `GUIA_DE_USO.md` (diagnóstico local) | `diagnostics.js`, `provconfig.test.js` | F4 parcial: revisión profesional, contrato OpenAI (403; datos API y términos DeepSeek ya verificados), titularidad del trabajo con cuenta corporativa y aprobación de plazos de retención 🧑 |
 | Piloto y liberación | — | — | F5 🧑 |
 
 **No volver a implementar** (resueltos aunque figuren abajo como pendientes): formulario de límites, adaptadores
@@ -43,9 +43,10 @@ injection y LangWatch; multiusuario/backend central. n8n queda solo como backlog
 
 ### F4 parcial: privacidad, licencias y soporte (2026-11-02)
 - Actualizada la comprobación documental oficial de Anthropic, GitHub Copilot y Gemini API. Google distingue nivel sin cargo (uso de prompts/respuestas y revisión humana; no enviar datos sensibles/confidenciales/personales) de nivel de pago; la UI de Proveedores muestra la advertencia y el enlace oficial.
-- OpenAI sigue sin verificarse porque las páginas de términos responden HTTP 403; la URL probada de términos de DeepSeek respondió 404. La documentación no trata estos fallos como aprobación ni inferencia de términos.
+- OpenAI: el Services Agreement y los Terms of Use siguen respondiendo HTTP 403, pero se verificó la guía oficial de datos de la API (sin entrenamiento salvo opt-in; registros de abuso hasta 30 días; ZDR requiere aprobación). El adaptador `openai-api` envía ahora `store: false` explícito (test en `api-runner.test.js`). DeepSeek: verificados sus términos de plataforma abierta en la URL oficial `cdn.deepseek.com` (Inputs/Outputs del integrador, obligaciones de datos personales, prohibición de sugerir asociación oficial). Ninguna de estas comprobaciones sustituye la revisión contractual.
+- Inventario de procedencia por autoría Git documentado en `GUIA_CONFIGURACION.md`: titular (cuentas personal y corporativa), agentes de IA supervisados y commits automáticos del motor; sin contribuciones de terceros externos.
 - Documentados el comportamiento de retención existente y un procedimiento de soporte que requiere fixture, revisión previa y consentimiento antes de compartir el diagnóstico. No se asignan plazos ni se activa limpieza automática.
-- Pendiente humano: revisión profesional de avisos/condiciones, validar modalidad/contrato por proveedor, inventario completo de procedencia y aprobar plazos de retención antes de uso comercial.
+- Pendiente humano: revisión profesional de avisos/condiciones, contrato OpenAI (403), confirmar titularidad del trabajo hecho con la cuenta corporativa y aprobar plazos de retención antes de uso comercial.
 
 ### Notas F2 (API directa, 2026-11-02)
 - **Adaptadores:** OpenAI Chat Completions, Anthropic Messages, Gemini `generateContent` y DeepSeek Chat Completions. Los CLI existentes no cambian. Las claves y URLs base de cuentas personalizadas siguen cifradas con DPAPI.
