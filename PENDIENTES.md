@@ -50,6 +50,7 @@ Decisión del usuario (2026-11-02): todo lo de F4 que es responsabilidad suya y 
 - Duración: 7–21 min según la carga del equipo; la CI la descubre sola (`local-regression.yml`, límite 30 min).
 - No sustituye al piloto real (F5.1) ni a las pruebas con proveedores reales (F5.3/F5.4).
 - Decisión del usuario (2026-11-02): no autorizar todavía cuota para F5.3. F5.4 (publicación real o pausa real de proveedor) y F5.1 (piloto en un proyecto consentido) también la necesitan, y F5.5 depende de la Fase final; quedan en espera de autorización. La pausa por cuota y la restauración ya están cubiertas en simulación.
+- Continuación sin cuota: `providers.tests.ps1` y `pr.tests.ps1` pasan con CLIs/`gh` falsos y un remoto Git local temporal; verifican fallback/pausa por cuota, límites de publicación, rama conservada y PR en borrador. No contactan proveedores ni GitHub, ni prueban una publicación real; F5.4 y F5.3 siguen pendientes de autorización expresa.
 
 ### F3 parcial: instalacion, recuperacion y distribucion verificables (2026-11-02)
 - Publicada la matriz de compatibilidad conocida y el protocolo para ensayar en Windows limpio en `GUIA_DISTRIBUCION.md`; `GUIA_CONFIGURACION.md` enlaza la base local observada.
