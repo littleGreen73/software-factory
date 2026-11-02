@@ -2,7 +2,7 @@
 // con modelo y variables de entorno (claves, URL base) que el motor aplica solo al lanzar ese agente.
 // Las claves viven en engine/providers.json (fuera de Git) y nunca se devuelven al navegador: solo si están puestas y sus 4 últimas cifras.
 import fs from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 export const ADAPTADORES = ['claude', 'copilot', 'codex'];
@@ -20,7 +20,16 @@ export function leer(file) {
   }
 }
 const isProtected = v => v && typeof v === 'object' && v.protection === 'dpapi-current-user-v1' && typeof v.data === 'string' && !!v.data;
-function proteger(o) {
+// El arranque en frío de PowerShell + System.Security llegó a 14,3 s en este equipo (4–5 s en caliente):
+// con 15 s fallaba de forma intermitente. 60 s deja margen sin colgar indefinidamente.
+export const PROTECT_TIMEOUT_MS = 60000;
+const runProtect = input => new Promise((resolve, reject) => {
+  const child = execFile('powershell', ['-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('../scripts/protect-provider-values.ps1', import.meta.url))],
+    { encoding: 'utf8', windowsHide: true, timeout: PROTECT_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
+    (err, stdout) => { if (err) reject(err); else resolve(String(stdout)); });
+  child.stdin.end(input);
+});
+async function proteger(o) {
   const pending = [];
   for (const p of Object.values(o)) for (const [name, value] of Object.entries(p.env || {})) {
     if (isProtected(value)) continue;
@@ -30,21 +39,25 @@ function proteger(o) {
   if (!pending.length) return o;
   let protectedValues;
   try {
-    const output = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-File', fileURLToPath(new URL('../scripts/protect-provider-values.ps1', import.meta.url))], {
-      input: JSON.stringify(pending.map(p => p.value)), encoding: 'utf8', windowsHide: true, timeout: 15000, maxBuffer: 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'],
-    });
+    const output = await runProtect(JSON.stringify(pending.map(p => p.value)));
     protectedValues = JSON.parse(output.replace(/^\uFEFF/, ''));
     if (!Array.isArray(protectedValues) || protectedValues.length !== pending.length || protectedValues.some(v => typeof v !== 'string' || !v)) throw new Error('Respuesta inválida');
-  } catch { throw new StoreError('Windows no pudo proteger las credenciales para tu usuario. No se han guardado cambios.'); }
+  } catch (e) {
+    if (e.killed || e.signal) throw new StoreError(`Windows tardó más de ${PROTECT_TIMEOUT_MS / 1000} s en proteger las credenciales. No se han guardado cambios; vuelve a intentarlo.`, 504);
+    throw new StoreError('Windows no pudo proteger las credenciales para tu usuario. No se han guardado cambios.');
+  }
   pending.forEach((p, i) => { p.env[p.name] = { protection: 'dpapi-current-user-v1', data: protectedValues[i], hint: /URL|HOST|ENDPOINT/.test(p.name) ? '' : p.value.slice(-4) }; });
   return o;
 }
-function guardar(file, o) {
-  proteger(o);
+async function guardar(file, o) {
+  await proteger(o);
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(o, null, 2), { encoding: 'utf8', mode: 0o600 });
   fs.renameSync(tmp, file);
 }
+// Escrituras en serie: cada una lee providers.json dentro de su turno, así no se pisan mientras esperan a DPAPI
+let cola = Promise.resolve();
+const enCola = fn => { const p = cola.then(fn, fn); cola = p.catch(() => {}); return p; };
 
 export function listar(file) {
   const o = leer(file);
@@ -54,7 +67,7 @@ export function listar(file) {
   }));
 }
 
-export function alta(file, b) {
+export const alta = (file, b) => enCola(async () => {
   const nombre = String(b.nombre || '').trim().toLowerCase();
   if (!NOMBRE.test(nombre)) throw new StoreError('Nombre no válido: minúsculas, cifras, - o _ (2 a 24, empieza por letra)');
   if (ADAPTADORES.includes(nombre)) throw new StoreError(`«${nombre}» es un proveedor integrado; elige otro nombre`);
@@ -73,21 +86,21 @@ export function alta(file, b) {
     if (!env[k]) throw new StoreError(`Falta el valor de ${k}`);
   }
   todo[nombre] = { adaptador: b.adaptador, modelo: String(b.modelo || '').trim().slice(0, 120), env };
-  guardar(file, todo);
+  await guardar(file, todo);
   return nombre;
-}
+});
 
-export function baja(file, nombre) {
+export const baja = (file, nombre) => enCola(async () => {
   const todo = leer(file);
   if (!todo[nombre]) throw new StoreError('No existe ese proveedor');
   delete todo[nombre];
-  guardar(file, todo);
-}
-export function protegerExistentes(file) {
+  await guardar(file, todo);
+});
+export const protegerExistentes = file => enCola(async () => {
   const o = leer(file);
-  guardar(file, o);
+  await guardar(file, o);
   return { ok: true, proveedores: Object.keys(o).length };
-}
+});
 
 // Asignación por proyecto: escribe Providers (rol -> proveedor) y ProviderFallback en el factory.psd1 sustituyendo la línea o insertándola tras Models
 export function asignar(psd1, b, validos) {

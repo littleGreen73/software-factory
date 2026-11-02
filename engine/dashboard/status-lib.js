@@ -14,6 +14,41 @@ const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLow
 const git = (cwd, ...a) => { try { return execFileSync('git', ['-C', cwd, ...a], { encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return ''; } };
 const num = s => { const n = parseFloat(String(s).replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
+// Las consultas git de la auditoría cuestan ~1 s (4 procesos). Se reutilizan mientras no cambien los metadatos de .git
+// (HEAD, index, refs, reflog); el tope de antigüedad cubre ediciones del árbol de trabajo sin indexar.
+export const GIT_SNAPSHOT_MAX_AGE_MS = 30000;
+const gitSnapshots = new Map();
+function gitDirOf(cwd) {
+  const p = path.join(cwd, '.git');
+  try {
+    if (fs.statSync(p).isDirectory()) return p;
+    const m = fs.readFileSync(p, 'utf8').match(/^gitdir:\s*(.+)$/m);
+    return m ? path.resolve(cwd, m[1].trim()) : null;
+  } catch { return null; }
+}
+function gitSignature(cwd) {
+  const dir = gitDirOf(cwd);
+  if (!dir) return null;
+  const st = p => { try { const s = fs.statSync(p); return `${s.mtimeMs}:${s.size}`; } catch { return '-'; } };
+  const refs = [];
+  const walk = d => { for (const e of (() => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch { return []; } })()) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else refs.push(`${p}=${st(p)}`); } };
+  walk(path.join(dir, 'refs', 'heads'));
+  return [dir, ...['HEAD', 'index', 'packed-refs', path.join('logs', 'HEAD'), 'ORIG_HEAD', 'MERGE_HEAD'].map(f => st(path.join(dir, f))), ...refs].join('|');
+}
+function gitSnapshot(target) {
+  const sig = gitSignature(target);
+  const prev = gitSnapshots.get(target);
+  if (sig && prev && prev.sig === sig && Date.now() - prev.at < GIT_SNAPSHOT_MAX_AGE_MS) return prev.v;
+  const log = git(target, 'log', '--all', '--format=%h|%cI|%s', '-n', '1000');
+  const base = git(target, 'rev-parse', '--verify', 'main') ? 'main' : 'master';
+  const ramas = git(target, 'branch', '--list', 'factory/*', '--no-merged', base);
+  const status = git(target, 'status', '--porcelain');
+  const v = { log, ramas, status };
+  if (sig) gitSnapshots.set(target, { sig: gitSignature(target), at: Date.now(), v });
+  return v;
+}
+export function invalidateGitSnapshot(target) { if (target) gitSnapshots.delete(target); else gitSnapshots.clear(); }
+
 export const normPhase = s => { const m = String(s || '').match(/\bF(?:ase)?\s*(\d+)\s*([a-z])?\b/i); return m ? `F${m[1]}${(m[2] || '').toLowerCase()}` : null; };
 export function parseDate(s) {
   const t = String(s || '');
@@ -164,16 +199,16 @@ export function technicalAudit(home, source = null) {
 
   // commits que citan T-xxx
   const ids = {}; let ultimo = null, totalCommits = 0;
-  const log = git(target, 'log', '--all', '--format=%h|%cI|%s', '-n', '1000');
+  const snap = gitSnapshot(target);
+  const log = snap.log;
   for (const line of log ? log.split('\n') : []) {
     const [hash, fecha, ...rest] = line.split('|'); const asunto = rest.join('|');
     totalCommits++;
     if (!ultimo) ultimo = { hash, fecha, asunto };
     for (const m of asunto.matchAll(/\bT-\d+\b/g)) if (!ids[m[0]]) ids[m[0]] = { hash, fecha, asunto };
   }
-  const base = git(target, 'rev-parse', '--verify', 'main') ? 'main' : 'master';
-  const sinFusionar = git(target, 'branch', '--list', 'factory/*', '--no-merged', base).split('\n').map(s => s.replace(/^[*+\s]+/, '')).filter(Boolean);
-  const limpio = git(target, 'status', '--porcelain') === '';
+  const sinFusionar = snap.ramas.split('\n').map(s => s.replace(/^[*+\s]+/, '')).filter(Boolean);
+  const limpio = snap.status === '';
 
   // fases del TEC (o la cola, si no hay TEC)
   const porFase = new Map();

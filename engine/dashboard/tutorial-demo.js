@@ -3,7 +3,7 @@
 // estado y los mismos logs que run.ps1, sin llamar a ninguna IA ni gastar cuota.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 
 export const DEMO = 'demo';
 export const MOTOR = ['tomar', 'build', 'review', 'build2', 'review2', 'gate', 'cierre'];
@@ -14,7 +14,21 @@ const TASKS = ['vault', '03_Arquitectura_y_Codigo', 'tasks'];
 const SPEC1 = '02_Requisitos_y_Consultoria/specs/SPEC-001-anadir-productos.md';
 const SPEC2 = '02_Requisitos_y_Consultoria/specs/SPEC-002-quitar-productos.md';
 
-const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=factory', '-c', 'user.email=factory@local', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000 }).trim();
+// Procesos asíncronos: Git y los tests del demo no deben bloquear el servidor mientras corren
+const run = (file, args, opts) => new Promise((resolve, reject) => {
+  execFile(file, args, { encoding: 'utf8', windowsHide: true, maxBuffer: 8 * 1024 * 1024, ...opts }, (err, stdout, stderr) => {
+    if (err) { err.stdout = stdout; err.stderr = stderr; reject(err); } else resolve(String(stdout));
+  });
+});
+const git = async (cwd, ...args) => (await run('git', ['-c', 'user.name=factory', '-c', 'user.email=factory@local', '-c', 'commit.gpgsign=false', '-c', 'core.autocrlf=false', ...args], { cwd, timeout: 30000 })).trim();
+// Una sola operación del demo a la vez (doble clic, reintentos o varias ventanas): las demás reciben 409
+let ocupado = '';
+async function exclusivo(que, fn) {
+  if (ocupado) throw new DemoError(409, `El demo está ocupado (${ocupado}); espera a que termine`);
+  ocupado = que;
+  try { return await fn(); } finally { ocupado = ''; }
+}
+export const ocupacion = () => ocupado;
 const write = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file, text, 'utf8'); };
 const readJson = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '')); } catch { return null; } };
 const same = (a, b) => path.resolve(a).toLowerCase() === path.resolve(b).toLowerCase();
@@ -206,7 +220,8 @@ function chatSembrado(home) {
 }
 
 // Crea (o regenera) el demo. Si hay una carpeta «demo» que no creó el tutorial, no se borra: se aparta como respaldo.
-export async function crear({ root, projectsRoot, registryFile, forget = async () => {} }) {
+export const crear = ctx => exclusivo('generando', () => crearDemo(ctx));
+async function crearDemo({ root, projectsRoot, registryFile, forget = async () => {} }) {
   const dir = demoDir(projectsRoot);
   let respaldo = '';
   if (fs.existsSync(dir)) {
@@ -225,11 +240,11 @@ export async function crear({ root, projectsRoot, registryFile, forget = async (
     for (const [rel, text] of Object.entries(FIXTURE)) write(path.join(vault, ...rel.split('/')), text);
     const cfg = fs.readFileSync(path.join(root, 'template', 'factory.psd1'), 'utf8').replace("ProjectName     = ''", `ProjectName     = '${DEMO}'`);
     write(path.join(dir, 'factory.psd1'), cfg);
-    git(vault, 'init', '-q', '-b', 'main'); git(vault, 'add', '-A'); git(vault, 'commit', '-qm', 'Bóveda del demo del tutorial');
+    await git(vault, 'init', '-q', '-b', 'main'); await git(vault, 'add', '-A'); await git(vault, 'commit', '-qm', 'Bóveda del demo del tutorial');
     write(path.join(target, 'package.json'), JSON.stringify({ name: 'lista-de-compras-demo', private: true, type: 'module', scripts: { test: 'node --test' } }, null, 2) + '\n');
     write(path.join(target, 'src', 'lista.js'), LISTA0);
     write(path.join(target, 'test', 'lista.test.js'), TEST0);
-    git(target, 'init', '-q', '-b', 'main'); git(target, 'add', '-A'); git(target, 'commit', '-qm', 'Repo inicial del demo');
+    await git(target, 'init', '-q', '-b', 'main'); await git(target, 'add', '-A'); await git(target, 'commit', '-qm', 'Repo inicial del demo');
     chatSembrado(dir);
     write(path.join(dir, ...MARCA), JSON.stringify({ version: 1, creado: new Date().toISOString(), motor: 0 }, null, 2));
   } catch (e) {
@@ -247,7 +262,8 @@ async function borrarCarpeta(dir, forget) {
   fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 }
 
-export async function borrar({ projectsRoot, registryFile, forget = async () => {} }) {
+export const borrar = ctx => exclusivo('borrando', () => borrarDemo(ctx));
+async function borrarDemo({ projectsRoot, registryFile, forget = async () => {} }) {
   const dir = demoDir(projectsRoot);
   const existia = fs.existsSync(dir);
   if (existia) await borrarCarpeta(dir, forget);
@@ -280,11 +296,11 @@ const PASOS = {
     escribirEstado(home, { task: t, id: 'T-001', declaredRisk: 'bajo', round: 0, nextStage: 'build', status: 'en curso', spec: SPEC1, specSource: 'diseño' });
     return 'El motor toma T-001. Su spec (SPEC-001) ya está aprobada en Diseño, así que se salta el spec_writer.';
   },
-  build(home, s) {
+  async build(home, s) {
     const target = path.join(home, 'target');
-    git(target, 'checkout', '-q', '-b', 'factory/T-001');
+    await git(target, 'checkout', '-q', '-b', 'factory/T-001');
     write(path.join(target, 'src', 'lista.js'), LISTA1); write(path.join(target, 'test', 'lista.test.js'), TEST1);
-    git(target, 'add', '-A'); git(target, 'commit', '-qm', 'T-001: añadir productos a la lista');
+    await git(target, 'add', '-A'); await git(target, 'commit', '-qm', 'T-001: añadir productos a la lista');
     log(home, 'builder', `## T-001 · Añadir productos\nAñado \`anadirProducto(lista, nombre, cantidad)\` en src/lista.js y tres tests.\n\nFICHEROS: src/lista.js, test/lista.test.js\nRESULTADO: LISTO`);
     escribirEstado(home, { ...s, nextStage: 'review' });
     return 'El builder escribe el código y los tests en la rama factory/T-001.';
@@ -294,10 +310,10 @@ const PASOS = {
     escribirEstado(home, { ...s, nextStage: 'build', round: 1 });
     return 'El reviewer encuentra un fallo (FR-003) y la tarea vuelve al builder: vuelta 1.';
   },
-  build2(home, s) {
+  async build2(home, s) {
     const target = path.join(home, 'target');
     write(path.join(target, 'src', 'lista.js'), LISTA2); write(path.join(target, 'test', 'lista.test.js'), TEST2);
-    git(target, 'add', '-A'); git(target, 'commit', '-qm', 'T-001: validar las cantidades');
+    await git(target, 'add', '-A'); await git(target, 'commit', '-qm', 'T-001: validar las cantidades');
     log(home, 'builder', `## T-001 · Corrección (vuelta 1)\nValido que la cantidad sea un entero positivo y añado su test.\n\nFICHEROS: src/lista.js, test/lista.test.js\nRESULTADO: LISTO`);
     escribirEstado(home, { ...s, nextStage: 'review' });
     return 'El builder corrige el fallo con su test.';
@@ -307,21 +323,21 @@ const PASOS = {
     escribirEstado(home, { ...s, nextStage: 'gate' });
     return 'El reviewer da el visto bueno: riesgo bajo.';
   },
-  gate(home, s) {
+  async gate(home, s) {
     let out = '', ok = true;
     const env = { ...process.env }; delete env.NODE_TEST_CONTEXT; delete env.NODE_OPTIONS;
-    try { out = execFileSync(process.execPath, ['--test', '--test-reporter=spec'], { cwd: path.join(home, 'target'), env, encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] }); }
+    try { out = await run(process.execPath, ['--test', '--test-reporter=spec'], { cwd: path.join(home, 'target'), env, timeout: 60000 }); }
     catch (e) { ok = false; out = String(e.stdout || '') + String(e.stderr || ''); }
     write(path.join(home, '.factory', 'logs', 'T-001-tests.log'), `$ npm test\n${out}`);
     if (!ok) throw new DemoError(500, 'Los tests del demo fallan; regenera el demo');
     escribirEstado(home, { ...s, nextStage: 'finish' });
     return 'Los tests pasan de verdad (node --test en el repo del demo).';
   },
-  cierre(home) {
+  async cierre(home) {
     const target = path.join(home, 'target');
-    git(target, 'checkout', '-q', 'main');
-    git(target, 'merge', '-q', '--no-ff', 'factory/T-001', '-m', 'Fusión local de T-001 (riesgo bajo)');
-    git(target, 'branch', '-q', '-d', 'factory/T-001');
+    await git(target, 'checkout', '-q', 'main');
+    await git(target, 'merge', '-q', '--no-ff', 'factory/T-001', '-m', 'Fusión local de T-001 (riesgo bajo)');
+    await git(target, 'branch', '-q', '-d', 'factory/T-001');
     const t = tarea(home, 'pending', 'T-001');
     if (t) {
       const done = path.join(home, ...TASKS, 'done', path.basename(t));
@@ -335,7 +351,8 @@ const PASOS = {
   },
 };
 
-export function simular(home, etapa) {
+export const simular = (home, etapa) => exclusivo('simulando el motor', () => simularEtapa(home, etapa));
+async function simularEtapa(home, etapa) {
   if (!esDemo(home)) throw new DemoError(403, 'La simulación solo funciona en el demo del tutorial');
   const marcaFile = path.join(home, ...MARCA), marca = readJson(marcaFile) || { version: 1, motor: 0 };
   const s = leerEstado(home);
@@ -355,7 +372,9 @@ export function simular(home, etapa) {
   const i = Number.isInteger(marca.motor) ? marca.motor : 0;
   if (i >= MOTOR.length) throw new DemoError(409, 'T-001 ya está cerrada');
   if (i > 0 && s?.id !== 'T-001') throw new DemoError(409, 'El estado del motor del demo no coincide; regenera el demo');
-  const mensaje = PASOS[MOTOR[i]](home, s);
+  let mensaje;
+  try { mensaje = await PASOS[MOTOR[i]](home, s); }
+  catch (e) { if (e instanceof DemoError) throw e; throw new DemoError(500, `La etapa «${MOTOR[i]}» falló: ${String(e.stderr || e.message).trim().split('\n')[0]}. Regenera el demo`); }
   write(marcaFile, JSON.stringify({ ...marca, motor: i + 1 }, null, 2));
   return { etapa: MOTOR[i], mensaje, fin: i + 1 >= MOTOR.length };
 }

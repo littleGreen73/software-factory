@@ -643,7 +643,7 @@ export function createServer(opts = {}) {
         if (u.pathname === '/api/tutorial/demo') {
           const h = registry()[tutorialDemo.DEMO], ok = !!h && tutorialDemo.esDemo(h);
           let marca = null; if (ok) { try { marca = JSON.parse(readAll(path.join(h, '.factory', 'tutorial-demo.json'))); } catch { /* sin marca legible */ } }
-          return json(res, 200, { existe: ok, motor: marca?.motor ?? 0, etapas: tutorialDemo.MOTOR });
+          return json(res, 200, { existe: ok, motor: marca?.motor ?? 0, etapas: tutorialDemo.MOTOR, ocupado: tutorialDemo.ocupacion() });
         }
         if (u.pathname === '/api/health') return json(res, 200, { application: 'software-factory-local', version: appVersion, node: process.version });
         if (u.pathname === '/api/diagnostics') {
@@ -797,9 +797,9 @@ export function createServer(opts = {}) {
         checkWrite(req, res);
         const body = await readBody(req, 16 * 1024);
         if (u.pathname.endsWith('/limites')) return json(res, 200, { limites: provStore.guardarLimites(path.join(homeOf(body.project), 'factory.psd1'), body.limites || {}) });
-        if (u.pathname.endsWith('/proteger')) return json(res, 200, provStore.protegerExistentes(provFile));
-        if (u.pathname.endsWith('/guardar')) return json(res, 200, { nombre: provStore.alta(provFile, body) });
-        if (u.pathname.endsWith('/borrar')) { provStore.baja(provFile, String(body.nombre || '')); return json(res, 200, { ok: true }); }
+        if (u.pathname.endsWith('/proteger')) return json(res, 200, await provStore.protegerExistentes(provFile));
+        if (u.pathname.endsWith('/guardar')) return json(res, 200, { nombre: await provStore.alta(provFile, body) });
+        if (u.pathname.endsWith('/borrar')) { await provStore.baja(provFile, String(body.nombre || '')); return json(res, 200, { ok: true }); }
         provStore.asignar(path.join(homeOf(body.project), 'factory.psd1'), body, [...provStore.ADAPTADORES, ...Object.keys(provStore.leer(provFile))]);
         return json(res, 200, { ok: true });
       }
@@ -902,7 +902,7 @@ export function createServer(opts = {}) {
           if (u.pathname.endsWith('/borrar')) { const r = await tutorialDemo.borrar(ctx); statusCache.clear(); estadoCache.clear(); return json(res, 200, r); }
           const home = homeOf(tutorialDemo.DEMO);
           if (!tutorialDemo.esDemo(home)) throw new HttpError(403, 'La simulación solo funciona en el demo del tutorial');
-          return json(res, 200, tutorialDemo.simular(home, String(body.etapa || '')));
+          return json(res, 200, await tutorialDemo.simular(home, String(body.etapa || '')));
         } catch (e) { if (e instanceof tutorialDemo.DemoError) throw new HttpError(e.status, e.message); throw e; }
       }
       throw new HttpError(405, 'Método no permitido');
@@ -918,10 +918,18 @@ export function createServer(opts = {}) {
     await new Promise((resolve, reject) => server.close(e => e ? reject(e) : resolve()));
     await closeIndex();
   };
-  return { server, token, listen, designStatus, estado, status, close };
+  // Arranque: el primer índice de cada proyecto cuesta 1–1,5 s (worker SQLite + sincronización). Se calcula en segundo plano,
+  // de uno en uno y solo leyendo, para que la primera vista que abra la persona ya lo tenga listo.
+  const precalentar = async () => {
+    for (const [nombre, home] of Object.entries(registry())) {
+      if (nombre === tutorialDemo.DEMO || !home || !fs.existsSync(home)) continue;
+      try { await estado(home); } catch { /* se informará al abrir ese proyecto */ }
+    }
+  };
+  return { server, token, listen, designStatus, estado, status, close, precalentar };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const app = createServer();
-  app.listen(PORT).then(p => console.log(`Dashboard en http://127.0.0.1:${p}`));
+  app.listen(PORT).then(p => { console.log(`Dashboard en http://127.0.0.1:${p}`); void app.precalentar(); });
 }

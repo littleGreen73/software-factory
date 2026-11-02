@@ -88,7 +88,18 @@ test('el motor simulado recorre build, review con fallos, corrección, tests rea
   assert.equal(h.status, 201, JSON.stringify(h.json));
   const etapas = [];
   for (let i = 0; i < 7; i++) {
-    const r = await post('/api/tutorial/simular', { etapa: 'siguiente' });
+    let r;
+    if (i === 5) {
+      // Etapa gate (tests reales): el servidor sigue respondiendo y no admite una segunda simulación a la vez
+      let fin = false;
+      const p = post('/api/tutorial/simular', { etapa: 'siguiente' }).then(x => { fin = true; return x; });
+      let visto = '', segunda = 0;
+      while (!fin && !visto) { visto = (await get('/api/tutorial/demo')).json.ocupado; if (visto) segunda = (await post('/api/tutorial/simular', { etapa: 'siguiente' })).status; }
+      r = await p;
+      assert.ok(visto, 'el GET respondió mientras corrían los tests del demo');
+      assert.equal(segunda, 409);
+      assert.equal((await get('/api/tutorial/demo')).json.ocupado, '');
+    } else r = await post('/api/tutorial/simular', { etapa: 'siguiente' });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     etapas.push(r.json.etapa);
     const st = (await get('/api/status?project=demo')).json;

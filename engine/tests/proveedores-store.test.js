@@ -16,9 +16,9 @@ function decrypt(file) {
   return execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `. '${helper}'; $v=Get-Content -LiteralPath '${file.replace(/'/g, "''")}' -Raw | ConvertFrom-Json; Unprotect-ProviderValue $v.x1.env.OPENAI_API_KEY`], { encoding: 'utf8', windowsHide: true }).trim();
 }
 
-test('alta guarda la clave pero listar solo devuelve las 4 últimas cifras', () => {
+test('alta guarda la clave pero listar solo devuelve las 4 últimas cifras', async () => {
   const f = path.join(tmp(), 'providers.json');
-  alta(f, { nombre: 'DeepSeek', adaptador: 'claude', modelo: 'deepseek-chat', env: [{ nombre: 'ANTHROPIC_AUTH_TOKEN', valor: 'sk-secreto-1234' }, { nombre: 'ANTHROPIC_BASE_URL', valor: 'https://api.example.com' }] });
+  await alta(f, { nombre: 'DeepSeek', adaptador: 'claude', modelo: 'deepseek-chat', env: [{ nombre: 'ANTHROPIC_AUTH_TOKEN', valor: 'sk-secreto-1234' }, { nombre: 'ANTHROPIC_BASE_URL', valor: 'https://api.example.com' }] });
   const [p] = listar(f);
   assert.equal(p.nombre, 'deepseek');
   assert.ok(!JSON.stringify(p).includes('sk-secreto'));
@@ -34,37 +34,47 @@ test('provider view labels unmeasured USD instead of presenting it as free', () 
   assert.doesNotMatch(html, /\$0[,.]00/);
 });
 
-test('editar con valor vacío conserva la clave anterior', () => {
+test('editar con valor vacío conserva la clave anterior', async () => {
   const f = path.join(tmp(), 'providers.json');
-  alta(f, { nombre: 'x1', adaptador: 'codex', env: [{ nombre: 'OPENAI_API_KEY', valor: 'abc-9999' }] });
-  alta(f, { nombre: 'x1', adaptador: 'codex', modelo: 'gpt-x', env: [{ nombre: 'OPENAI_API_KEY', valor: '' }] });
+  await alta(f, { nombre: 'x1', adaptador: 'codex', env: [{ nombre: 'OPENAI_API_KEY', valor: 'abc-9999' }] });
+  await alta(f, { nombre: 'x1', adaptador: 'codex', modelo: 'gpt-x', env: [{ nombre: 'OPENAI_API_KEY', valor: '' }] });
   assert.equal(JSON.parse(fs.readFileSync(f, 'utf8')).x1.env.OPENAI_API_KEY.protection, 'dpapi-current-user-v1');
   assert.equal(decrypt(f), 'abc-9999');
-  baja(f, 'x1');
+  await baja(f, 'x1');
   assert.deepEqual(listar(f), []);
 });
 
-test('legacy migration is explicit, encrypted and idempotent; malformed files are not overwritten', () => {
+test('legacy migration is explicit, encrypted and idempotent; malformed files are not overwritten', async () => {
   const f = path.join(tmp(), 'providers.json');
   fs.writeFileSync(f, JSON.stringify({ x1: { adaptador: 'codex', env: { OPENAI_API_KEY: 'legacy-1234' } } }));
   assert.equal(listar(f)[0].env[0].protegida, false);
-  assert.equal(protegerExistentes(f).proveedores, 1);
+  assert.equal((await protegerExistentes(f)).proveedores, 1);
   const encrypted = fs.readFileSync(f, 'utf8');
   assert.doesNotMatch(encrypted, /legacy-1234/);
   assert.equal(decrypt(f), 'legacy-1234');
-  protegerExistentes(f);
+  await protegerExistentes(f);
   assert.equal(fs.readFileSync(f, 'utf8'), encrypted);
   fs.writeFileSync(f, '{bad');
-  assert.throws(() => alta(f, { nombre: 'x1', adaptador: 'codex', env: [] }), /No se pudo leer/);
+  await assert.rejects(alta(f, { nombre: 'x1', adaptador: 'codex', env: [] }), /No se pudo leer/);
   assert.equal(fs.readFileSync(f, 'utf8'), '{bad');
 });
 
-test('rechaza nombres integrados, adaptadores y variables no válidos', () => {
+test('rechaza nombres integrados, adaptadores y variables no válidos', async () => {
   const f = path.join(tmp(), 'providers.json');
-  assert.throws(() => alta(f, { nombre: 'claude', adaptador: 'claude' }), /integrado/);
-  assert.throws(() => alta(f, { nombre: 'ok1', adaptador: 'otro' }), /Adaptador/);
-  assert.throws(() => alta(f, { nombre: 'ok1', adaptador: 'claude', env: [{ nombre: 'path;x', valor: 'a' }] }), /variable/);
-  assert.throws(() => alta(f, { nombre: 'ok1', adaptador: 'claude', env: [{ nombre: 'KEY_A', valor: '' }] }), /Falta/);
+  await assert.rejects(alta(f, { nombre: 'claude', adaptador: 'claude' }), /integrado/);
+  await assert.rejects(alta(f, { nombre: 'ok1', adaptador: 'otro' }), /Adaptador/);
+  await assert.rejects(alta(f, { nombre: 'ok1', adaptador: 'claude', env: [{ nombre: 'path;x', valor: 'a' }] }), /variable/);
+  await assert.rejects(alta(f, { nombre: 'ok1', adaptador: 'claude', env: [{ nombre: 'KEY_A', valor: '' }] }), /Falta/);
+});
+
+test('dos altas simultáneas se guardan en serie sin perder ninguna', async () => {
+  const f = path.join(tmp(), 'providers.json');
+  await Promise.all([
+    alta(f, { nombre: 'a1', adaptador: 'codex', env: [{ nombre: 'OPENAI_API_KEY', valor: 'k-1111' }] }),
+    alta(f, { nombre: 'b1', adaptador: 'claude', env: [{ nombre: 'ANTHROPIC_AUTH_TOKEN', valor: 'k-2222' }] }),
+  ]);
+  assert.deepEqual(listar(f).map(p => p.nombre).sort(), ['a1', 'b1']);
+  assert.ok(listar(f).every(p => p.env.every(v => v.protegida)));
 });
 
 test('asignar escribe Providers y ProviderFallback en el psd1 sin tocar el resto', () => {

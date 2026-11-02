@@ -1,5 +1,49 @@
 # Pendientes de la Software Factory (MVP)
 
+## Estado vigente (2026-11-02) — fuente única de pendientes
+
+Esta sección prevalece sobre todo lo que sigue. El resto del documento es **histórico**:
+conserva decisiones y evidencias, pero sus «pendiente», «falta» o «hoy no» pueden estar ya resueltos.
+Plan de fases detallado: F0–F5 cierran v1.0; F6–F9 son backlog posterior y no se ejecutan sin decisión expresa.
+
+| Requisito | Implementación | Evidencia | Pendiente real |
+|---|---|---|---|
+| Puerta de fase y «Depende» (urgente/hotfix como excepción) | `factory.ps1 next`, `run.ps1`, panel | `shared.tests.ps1`, `objetos.test.js` | — |
+| Recuperación, timeout, reanudación | `-Resume`, pausa, recuperación Git | `core`, `recovery` | Evidencia operativa ampliada (F5) |
+| Consumo y topes de gasto | Reservas persistentes + Configuración → Límites de gasto | `budget-integration`, `proveedores-store.test.js` | — |
+| Proveedores CLI (Claude, Copilot, Codex) | `agent-runner.ps1` | `providers.tests.ps1` | — |
+| **Proveedores por API directa** | No existe | — | **F2: implementar** (decidir herramientas por allowlist) |
+| Chat, Documentos, editor único, paginación, dudas | `chat.js`, `documentos.js`, `/api/objetos` | `chat`, `editor-unico`, `server`, `objetos` | — |
+| Tutorial interactivo (14 pasos, demo desechable) | `tutorial*.js`; simulación asíncrona con cerrojo (409 «El demo está ocupado») | `tutorial`, `tutorial-demo` (9) | Recorrido visual completo por una persona 🧑 |
+| Protección DPAPI de claves | `proveedores-store.js`: asíncrona, en cola, timeout 60 s (504 propio) | `providers.tests.ps1`, `proveedores-store.test.js` (9) | — (medido: 14 s en frío, 4–5 s en caliente) |
+| Rendimiento de arranque/carga | Precalentado al arrancar; consultas Git de la auditoría cacheadas por firma de `.git` (tope 30 s) | `estado.test.js`, medición `medir-arranque` | — (ver notas F1) |
+| Revisor independiente, verificador, `diff_matches_claims` | `factory.ps1` | `review-integrity`, `reviewer-independence`, `findings` | Regresión con agentes reales (cuota autorizada) |
+| Multiproyecto, cola global, versionado | `run.ps1`, `engine/VERSION` | `offline-package.test.js` | — |
+| Agentes opcionales (triaje, documentation, release_manager, knowledge_curator) | Etapa `assist`, desactivados de serie (`fe7a247`) | `optional-agents.tests.ps1` | Evaluación de calidad con IA real (consentida); UI opcional (F7.9) |
+| Paquete portable, firma Ed25519, actualización lado a lado | `offline-package.mjs` | `offline-package.test.js` | F3: Windows limpio, identidad/canal/custodia reales 🧑 |
+| CI | Workflows que descubren tests nuevos | `.github\workflows` | F3: evidencia del commit candidato |
+| Legal, privacidad, soporte | — | — | F4 🧑 |
+| Piloto y liberación | — | — | F5 🧑 |
+
+**No volver a implementar** (resueltos aunque figuren abajo como pendientes): formulario de límites, adaptadores
+Copilot/Codex, `Models.vault_prompt`, paginación, filtro de dudas, chat/editor, tutorial, firma/actualización,
+verificador, independencia del revisor, cola global, agentes opcionales.
+
+**Anulado o retirado:** migración a Python/FastAPI/PydanticAI (M0–M6); OpenSentry, filtro nuevo de prompt
+injection y LangWatch; multiusuario/backend central. n8n queda solo como backlog opcional (F9.2).
+
+**Fuera de este backlog:** tareas y PR del proyecto Hodie; las referencias antiguas a PR #2/#5 no son estado remoto vigente.
+
+### Notas F1 (estabilidad y rendimiento, 2026-11-02)
+- **Tutorial:** crear/simular/borrar el demo usan procesos asíncronos; el servidor sigue respondiendo durante la simulación y una segunda acción simultánea recibe 409.
+- **DPAPI:** el ayudante PowerShell tarda ~14 s en frío y 4–5 s en caliente; el fallo intermitente venía del límite de 15 s. Ahora 60 s, asíncrono y serializado (altas/bajas concurrentes no se pisan); un timeout devuelve 504 con mensaje propio.
+- **Arranque:** el servidor responde en 0,4–1,5 s; no era el cuello. La lentitud percibida era el recálculo del estado tras la caché de 2 s: 1,5–2,7 s por las 4 consultas `git` síncronas de la auditoría técnica. Con la caché por firma de `.git` (HEAD, index, refs, reflog; tope 30 s para ediciones sin indexar) las peticiones espaciadas bajan a 30–450 ms. Además, el estado de cada proyecto se precalienta al arrancar.
+- **Límite conocido:** un cambio en el árbol de trabajo de `target/` sin `git add` puede tardar hasta 30 s en reflejarse en «repo limpio».
+
+---
+
+# Histórico
+
 > Estado a 2026-10-29. Hecho: pipeline spec → build (TDD) → review (máx. 3 vueltas) → tests → cierre; filtro de riesgo (bajo = merge, alto = rama para revisión); brain en bóveda; motor compartido + plantilla + `new-project.ps1`; dashboard estilo Apple (`Abrir dashboard.bat`). `T-001` completada de punta a punta en el proyecto `demo`.
 
 ## Hoja de ruta: fases de implementación (orden propuesto, 2026-10-29)
@@ -11,7 +55,7 @@
 | ✅ **D · Prompts versionados y regresión** (hecha 2026-10-29) | Prompts base en el motor con versión; registrar versión y modelo en logs/bitácora; `T-001`/`T-002` como tareas de referencia; más tests del motor | Cambiar prompts o modelo sin miedo |
 | ✅ **E · Guía de uso** (hecha 2026-10-29) | README + guía de usuario | Con el flujo ya estable |
 | ✅ **F · Memoria controlada** (hecha 2026-10-31) | `prompts/lecciones_conocimiento.md` propone lecciones en `wiki/lecciones/` y material anonimizado en `_para_conocimiento/`; la persona revisa y promueve | Aprender sin que los agentes se desvíen |
-| ✅ **G · Coste y cuota** (medición hecha 2026-10-29; falta el tope de cuota por tarea) | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
+| ✅ **G · Coste y cuota** (medición hecha 2026-10-29; topes por tarea/proyecto y formulario hechos en v1.0 (e)) | Medir gasto por tarea; mostrarlo en el dashboard | Necesario antes de multiplicar proyectos |
 | **H · LLM por API** (adaptadores `copilot` y `codex` hechos 2026-10-30; falta API directa) | DeepSeek, Gemini, ChatGPT, Claude (API) configurables por proyecto/agente | Lo más grande; toca la arquitectura de agentes |
 | **I · Escala** | Revisores de seguridad y UX; filtro de riesgo fino; n8n; tareas en paralelo | Después de lo anterior |
 
@@ -97,7 +141,7 @@ Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/eric
 - **Tutorial interactivo implementado:** genera el proyecto `demo` (solo existe durante el tutorial), guía en 14 pasos sobre la UI real con comprobación automática, simula el motor sin cuota y borra la demo al terminar (una `demo` previa sin marcador se mueve a `demo.respaldo-*`). **Decisión tomada en autonomía (revisar):** la demo se elimina al terminar y se regenera limpia en cada inicio del tutorial. Tests: `tutorial.test.js` y `tutorial-demo.test.js`. Pendiente: recorrido visual completo en navegador por el usuario; la simulación bloquea el servidor ~30 s mientras corre.
 - **Entorno:** en este equipo la protección DPAPI (`protect-provider-values.ps1`) tarda ~13 s, cerca del límite de 15 s de `proveedores-store.js`; un test de server falla de forma intermitente por ello.
 - **Almacenamiento implementado:** Node 24 + SQLite integrado, base derivada `.factory\documents.sqlite`, FTS5, cambios externos y paginación de documentos/búsqueda/backlinks/chat. Ingestión incremental JSONL con checkpoints, BOM y líneas parciales; errores de datos terminados inválidos explícitos. Markdown/JSONL/estado siguen siendo autoritativos. Workers liberados tras inactividad.
-- **Límites implementados:** reservas persistentes antes de cada llamada/reintento/fallback/chat; límites por tarea/proyecto, coste desconocido conservador y pausa por presupuesto. Configuración por `factory.psd1`; no hay todavía formulario de límites. El gasto monetario no es un tope duro para una llamada en curso.
+- **Límites implementados:** reservas persistentes antes de cada llamada/reintento/fallback/chat; límites por tarea/proyecto, coste desconocido conservador y pausa por presupuesto. Configuración por `factory.psd1` y, desde v1.0 (e), formulario Configuración → Límites de gasto. El gasto monetario no es un tope duro para una llamada en curso.
 - **Control y recuperación:** aplicar un diff exige la versión revisada; no sobrescribe cambios externos. Guardar mientras sigues escribiendo conserva el borrador posterior como pendiente. Copia offline SHA-256 y restauración en destino nuevo, incluidos worktrees normales de la factory y bóvedas adoptadas, sin alterar los punteros originales. Almacenes Git externos y enlaces no soportados se rechazan explícitamente. El índice se reconstruye desde las fuentes. No hay retención/borrado automático.
 - **Revisión previa de ejecución:** consola/chat muestran configuración efectiva, proveedor/modelo, rutas, argumentos, efectos y límites sin ejecutar agentes; una configuración modificada invalida la revisión. Publicación distingue auto-merge de borrador, y tests avisa de los permisos del comando. Los asistentes respetan el proveedor configurado, sin cambiar `AutoPR`, `PrRemote` ni remotos.
 - **Chat y escala reforzados:** aplicación de propuestas mediante un único registro indexado y control de historial obsoleto; no se concatenan colas JSONL incompletas. El motor obtiene el contexto leyendo hacia atrás hasta 13 mensajes. Benchmark sintético reproducible hasta 10.000 documentos y 100.000 registros, con memoria/disco/payload; se evita el borrado FTS de entradas aún inexistentes y se adapta la reconciliación a 2–60 s.
@@ -310,7 +354,7 @@ Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/eric
 - Verificado con un agente real (T-002 en demo): builder y reviewer trabajan con los permisos acotados; tests en verde y merge.
 - Corregida la codificación: lectura de ficheros como UTF-8 y entrada a claude en UTF-8 (antes `¡` llegaba como `??` al builder). Comprobado con puntos de código Unicode.
 
-## Resto de huecos del MVP
+## Resto de huecos del MVP (histórico: 3–6 y 8 resueltos por las fases B, C, D, E y G; 7 sigue abierto solo para API directa, ver F2)
 3. **PR automático en riesgo alto**: hoy solo deja la rama `factory/<id>`. Hace falta remoto de GitHub y `gh pr create` (el remoto se gestiona en la sesión «Conexión con GitHub»).
 4. **Recuperación de fallos**: comando `resume` y tiempo máximo por agente; hoy `state.json` queda a medias si un agente se cuelga o se agota la cuota.
 5. **Coste y cuota**: medir el gasto de suscripción por tarea y mostrarlo en el dashboard.
@@ -332,7 +376,7 @@ Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/eric
 5. Memoria con control: lecciones propuestas en `wiki/lecciones/`, promovidas por la persona. Sin memoria libre ni conversaciones largas para los agentes.
 6. Regresión: reejecutar `T-001` y `T-002` al cambiar prompts o modelo.
 
-## Fases siguientes (previstas en el traspaso)
+## Fases siguientes (previstas en el traspaso; histórico, hoy backlog F9)
 - Revisores de seguridad y UX en paralelo al de código.
 - Filtro de riesgo más fino que «core, BBDD o infra».
 - n8n: pospuesto; `npm install n8n` falla con npm 12 (`EALLOWREMOTE`, dependencia `xlsx` desde cdn.sheetjs.com). Opciones: `--allow-remote` o Docker. `engine/workflows/factory.json` ya está listo.

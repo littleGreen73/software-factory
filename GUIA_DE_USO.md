@@ -286,6 +286,9 @@ La versión activa se lee de `engine/VERSION`, debe coincidir con `engine/packag
 - **Una tarea a la vez por proyecto.** No hay ejecución en paralelo todavía.
 - **Sin remoto no hay PR:** el PR automático necesita que el repo tenga remoto de GitHub y que actives `AutoPR` en `factory.psd1`.
 - **La máquina importa:** en equipos con antivirus/EDR agresivo lanzar procesos tarda segundos; es normal que una tarea tarde más.
+- **Panel y Git:** al arrancar, el panel precalienta el estado de cada proyecto. Las consultas Git del estado técnico se reutilizan mientras no cambie el repositorio (commit, rama, `git add`); un cambio sin indexar en `target\` puede tardar hasta 30 s en verse como «repo no limpio».
+- **Guardar claves de proveedores** cifra con DPAPI mediante PowerShell: la primera vez puede tardar ~15 s (hasta 60 s en equipos cargados). Si se supera, el panel lo indica sin dar la clave por guardada.
+- **Tutorial:** mientras se crea, simula o borra el proyecto demo, otra acción sobre él responde «El demo está ocupado»; espera a que termine.
 
 ## 8. Preguntas rápidas
 
