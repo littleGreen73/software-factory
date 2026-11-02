@@ -9,6 +9,8 @@ import http from 'node:http';
 import { execFileSync } from 'node:child_process';
 import { createServer } from '../dashboard/server.js';
 
+process.env.FACTORY_INDEX_REFRESH_MAX_MS = '2000';               // los tests esperan 2,2 s a que el índice vea los cambios
+
 let tmp, home, app, port;
 const V = (...p) => path.join(home, 'vault', ...p);
 const w = (p, txt) => { fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, txt, 'utf8'); };
