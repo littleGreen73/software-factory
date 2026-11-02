@@ -287,7 +287,7 @@ async function load() {
     names = await getJson('/api/projects');
     if (!names.includes(sel)) sel = names.includes(store.get('proj')) ? store.get('proj') : names[0] || '';
     render();                                               // esqueletos enseguida; lo lento (git) llega después
-    await Promise.all(names.map(async n => { data[n] = await getJson(`/api/status?project=${encodeURIComponent(n)}`); }));
+    if (sel) data[sel] = await getJson(`/api/status?project=${encodeURIComponent(sel)}`);
     $('stamp').textContent = 'Actualizado a las ' + new Date().toLocaleTimeString('es-ES');
     $('live').classList.remove('off');
     render();
@@ -311,8 +311,7 @@ function setHash() { history.replaceState(null, '', sel ? `#${encodeURIComponent
 
 $('proj').addEventListener('change', e => {
   sel = e.target.value; store.set('proj', sel); setHash(); hideTip(); render();
-  loadEstado().then(render);
-  if (tab === 'specs' || tab === 'tareas') loadObjetos().then(render);
+  load();
   if (tab === 'diseno') loadDesign().then(render);
 });
 $('detail').addEventListener('keydown', e => {
@@ -513,5 +512,16 @@ applyTheme(); watchTheme();
   window.addEventListener('hashchange', () => {}, { passive: true });
   window.setObsidianVault = v => { a.hidden = !v; if (v) a.href = `obsidian://open?path=${encodeURIComponent(v)}`; };
 }
-bindTutorial(() => tab);
+bindTutorial({
+  vista: () => tab,
+  proyecto: () => sel,
+  recargar: () => load(),
+  async seleccionar(nombre, { sinDemo = false } = {}) {
+    names = await getJson('/api/projects');
+    const ok = n => n && names.includes(n) && !(sinDemo && n === 'demo');
+    sel = ok(nombre) ? nombre : names.find(n => ok(n)) || '';
+    store.set('proj', sel); fichaId = ''; setHash(); hideTip();
+    await load();
+  },
+});
 load();

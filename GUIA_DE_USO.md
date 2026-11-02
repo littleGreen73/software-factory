@@ -38,9 +38,33 @@ El motor mantiene la puerta de fase y «Depende»: no toma trabajo de una fase p
 
 **Descartar exige motivo y confirmación expresa**, tanto en la ficha como en «Enviar a Desarrollo». Se aplica a todos los descartes, también en fases abiertas, para no depender de un STATUS atrasado. Cancelar o dejar el motivo vacío no envía la petición. La API exige `confirmar: true` y `motivo` de 1–200 caracteres antes de mutar el lote; una tarea en curso/hecha sigue protegida y un `state.json` corrupto bloquea el descarte. La tarea se conserva en `discarded` y puede restaurarse; el motivo queda registrado. El descarte puede cambiar el avance técnico, pero no certifica el resultado de negocio.
 
-### Aprender sin tocar un proyecto
+### Cuatro asesores opcionales
 
-En el primer inicio se ofrece **Aprender con la demo** o **Continuar sin tutorial**. La demo recorre las fases de Diseño y Desarrollo, edición de una nota, revisión de un diff y recuperación de una pausa: sus datos son ficticios, no registra proyectos, no ejecuta Git ni envía prompts. Es independiente del proyecto `demo` que ya tengas.
+El motor PowerShell incorpora `triaje` (recomienda Tier 0–3), `documentation`
+(documentación interna/externa), `release_manager` (SemVer, RC y notas, sin publicar)
+y `knowledge_curator` (fase F: lecciones y propuestas anonimizadas; la persona
+promueve). Están desactivados de serie: `OptionalAgents = @()` en `factory.psd1`.
+No intervienen automáticamente en las etapas existentes.
+
+Para habilitar uno, incluye su nombre en `OptionalAgents` y llama explícitamente:
+`powershell -NoProfile -File engine\scripts\factory.ps1 -Project <proyecto> -Stage assist -Agent triaje -Note "Solicitud, criterios y evidencias"`.
+**Esta ejecución sí puede consumir cuota**: usa los proveedores, modelos y límites
+del proyecto. No se ha ejecutado con IA real durante esta integración.
+
+La respuesta JSON incluye `applied: false`, `proposal` y versión/huella del prompt.
+Los contratos inválidos se rechazan tras el reintento habitual; no se aplican
+propuestas ni se altera el estado del pipeline. Solo tienen herramientas de lectura
+en la bóveda. Revisa fuentes y anonimato: el JSON valida estructura, no certifica
+la exactitud del texto. No incluyas secretos en `-Note`. Los prompts están en
+`engine\prompts`; admiten ajustes aditivos en `vault\prompts\<agente>.override.md`.
+No se copian a las bóvedas existentes ni se cambia su configuración sin permiso.
+
+### Aprender sin tocar un proyecto: recorrido del tutorial
+
+En el primer inicio se ofrece **Aprender con la demo** o **Continuar sin tutorial**. El tutorial es **interactivo**: genera un proyecto real llamado siempre `demo` (con su bóveda, propuesta, una duda, requisitos, SPEC, TEC con tareas y dependencias, y una conversación de chat preparada). Un panel lateral te guía en 14 pasos sobre los elementos reales del panel (Diseño → resolver la duda → aprobar la SPEC-002 → enviar F1 a Desarrollo → abrir la ficha de T-002 → simular el motor → editar un documento → aplicar un cambio del chat → pausa y reanudación). Cada paso se comprueba solo y resalta dónde mirar; puedes ir atrás, saltar un paso o minimizar el panel.
+
+- El proyecto `demo` **solo existe durante el tutorial**: no aparece en la aplicación hasta que lo generas y, al terminar (o con **Borrar el proyecto demo** en Configuración general), se elimina y vuelves al proyecto que tenías.
+- El motor se **simula** (sin IA ni cuota; Git y tests reales solo dentro de la carpeta demo). Si ya existía una carpeta `demo` creada por ti, no se borra: se mueve a `demo.respaldo-<fecha>`.
 
 Desde **Más → Configuración general** puedes activar/desactivar las ayudas, continuar o reiniciar el recorrido (con confirmación). El progreso y la nota didáctica se guardan en este navegador; no se sincronizan entre equipos. Desactivar las ayudas no cambia permisos ni confirmaciones. **Ayuda de esta fase** explica las entradas, resultados y condiciones de avance de las fases reales, pero no ejecuta acciones.
 
@@ -246,6 +270,8 @@ La tarjeta **Trazabilidad por fase** muestra el árbol (fase → requisito → s
 
 **Tarjetas plegables** (Diseño, Desarrollo y Estado). Pulsa el título de una tarjeta y se contrae a una sola línea (título y chip de estado); vuelve a pulsarlo y se expande. «Contraer todo» y «Expandir todo» están en la barra de cada vista. Lo que dejas contraído se recuerda por proyecto, vista y título. En las vistas Specs y Tareas lo plegable son las tarjetas de la ficha lateral.
 
+Las vistas principales permiten scroll vertical: las tarjetas abiertas crecen con su contenido y no se comprimen para caber en una pantalla. Consola, editor y fichas conservan su scroll interno. El contador del título no cambia el estado de plegado; Enter/Espacio alternan una vez por pulsación.
+
 **Barra de actividad y consola** (pestaña Desarrollo). Bajo la línea de montaje, la **barra de actividad** dice qué hace el agente *ahora*: «builder · Editando `test/humo.test.js`», con cronómetro, tarea y vuelta, etapa, herramientas usadas, modelo y **uso de tu cuota** (semanal o de 5 h, en ámbar al 75 % y en rojo al 90 %). Un desplegable guarda las últimas acciones. Si una tarea en curso lleva más de 3 minutos sin novedades, se pone en ámbar («puede estar pensando o atascado»). La **Consola** (panel acoplado abajo, ver más arriba) ofrece una lista cerrada de acciones (ejecutar la factory, estado, contexto, prompt de un agente, tests del proyecto, importar issues), con salida en directo y botón Parar. No es una shell: no se puede escribir un comando libre. La acción **«Ejecutar un prompt de la bóveda»** lanza cualquier `vault/prompts/*.md` (actualizar el STATUS, compilar el wiki, revisar una spec…) con un agente, como el «ejecuta prompts/x.md» de Claude Code, con una indicación opcional («sobre SPEC-004»). Donde el panel decía «ejecuta prompts/…», ahora hay un botón **Ejecutar en la consola** que deja la consola preparada (tú pulsas Ejecutar). Escribe en la bóveda y no corre si hay una tarea en curso; el agente puede leer y escribir ficheros de la bóveda pero no ejecutar comandos, así que lo que necesite de Git (p. ej. verificar commits) tiene que venir en el parte de avance. «Ejecutar la factory» y los prompts piden confirmación porque gastan cuota. Las ejecuciones del motor se serializan en una **cola global de una tarea a la vez**, también entre llamadas separadas al motor; si otra ya corre, la nueva espera y avisa «En cola global». El panel sigue permitiendo consultar `status` mientras espera. Cada orden queda en `.factory/console.log`.
 
 La versión activa se lee de `engine/VERSION`, debe coincidir con `engine/package.json` y se registra en el estado de cada tarea, las llamadas de uso y la bitácora. El paquete offline incorpora esa misma versión como parte verificada de su manifiesto.
@@ -260,6 +286,9 @@ La versión activa se lee de `engine/VERSION`, debe coincidir con `engine/packag
 - **Una tarea a la vez por proyecto.** No hay ejecución en paralelo todavía.
 - **Sin remoto no hay PR:** el PR automático necesita que el repo tenga remoto de GitHub y que actives `AutoPR` en `factory.psd1`.
 - **La máquina importa:** en equipos con antivirus/EDR agresivo lanzar procesos tarda segundos; es normal que una tarea tarde más.
+- **Panel y Git:** al arrancar, el panel precalienta el estado de cada proyecto. Las consultas Git del estado técnico se reutilizan mientras no cambie el repositorio (commit, rama, `git add`); un cambio sin indexar en `target\` puede tardar hasta 30 s en verse como «repo no limpio».
+- **Guardar claves de proveedores** cifra con DPAPI mediante PowerShell: la primera vez puede tardar ~15 s (hasta 60 s en equipos cargados). Si se supera, el panel lo indica sin dar la clave por guardada.
+- **Tutorial:** mientras se crea, simula o borra el proyecto demo, otra acción sobre él responde «El demo está ocupado»; espera a que termine.
 
 ## 8. Preguntas rápidas
 

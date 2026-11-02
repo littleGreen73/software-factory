@@ -111,12 +111,14 @@ async function abrir(ruta, linea = 0) {
   if (linea && S.modo === 'read') S.modo = 'split';
   S.active = i; await backs(); pinta();
   if (linea) irALinea(linea);
+  avisarTutorial('abrir', S.tabs[i]?.ruta);
 }
+const avisarTutorial = (tipo, ruta) => { if (typeof CustomEvent === 'function') globalThis.dispatchEvent?.(new CustomEvent('factory:tutorial', { detail: { tipo, ruta, proyecto: S.project } })); };
 async function guardar() {
   const t = cur(); if (!t || !sucio(t) || t.saving) return;
   const text = t.text;
   t.saving = true; refrescarLigero();
-  try { const r = await post('guardar', { ruta: t.ruta, markdown: text, version: t.version }); Object.assign(t, { orig: text, version: r.version }); toast('Guardado'); }
+  try { const r = await post('guardar', { ruta: t.ruta, markdown: text, version: t.version }); Object.assign(t, { orig: text, version: r.version }); toast('Guardado'); avisarTutorial('guardar', t.ruta); }
   catch (e) { toast(e.message, 'bad'); }
   finally { t.saving = false; if (t === cur()) refrescarLigero(); }
 }

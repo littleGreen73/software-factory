@@ -198,7 +198,9 @@ test('real portable update starts the installed dashboard with copied fixture re
     const manifest = verifyPackage(bundle, built.manifestSha256);
     const requiredVault = JSON.parse(fs.readFileSync(path.join(repo, 'engine', 'vault-required.json'), 'utf8'));
     for (const name of requiredVault.files) assert.ok(manifest.files.some(file => file.path === `template/vault/${name}`), `Missing installed vault file: ${name}`);
-    for (const name of ['builder', 'reviewer', 'spec_writer']) assert.ok(manifest.files.some(file => file.path === `engine/prompts/${name}.md`));
+    for (const name of ['builder', 'reviewer', 'spec_writer', 'triaje', 'documentation', 'release_manager', 'knowledge_curator']) assert.ok(manifest.files.some(file => file.path === `engine/prompts/${name}.md`));
+    assert.ok(manifest.files.some(file => file.path === 'engine/scripts/optional-agents.ps1'));
+    assert.ok(manifest.files.some(file => file.path === 'template/vault/03_Arquitectura_y_Codigo/AGENTES_OPCIONALES.md'));
     assert.ok(manifest.files.some(file => file.path === '.github/skills/sube-conocimiento/SKILL.md'));
     installPackage(bundle, current, built.manifestSha256);
     const releaseSource = path.join(root, 'release-source'), releaseBundle = path.join(root, 'release-bundle');

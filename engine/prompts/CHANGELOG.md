@@ -1,8 +1,14 @@
 # Versiones de los prompts de los agentes
 
-Cada prompt base lleva su versión en la primera línea (`<!-- prompt-version: X.Y.Z -->`). Sube la versión **siempre** que cambies un prompt y anótalo aquí; después reejecuta la regresión (`engine\regression\regress.ps1`).
+Cada prompt base lleva su versión en la primera línea (`<!-- prompt-version: X.Y.Z -->`) o en el frontmatter `model`/`version` de los asesores opcionales. Sube la versión **siempre** que cambies un prompt y anótalo aquí; después reejecuta los contratos locales. La regresión IA (`engine\regression\regress.ps1`) requiere autorización de cuota.
 
 Un proyecto puede **añadir** ajustes (nunca quitar reglas) con `vault\prompts\<agente>.override.md`; se anexan al final del prompt base.
+
+## Triaje / Documentation / Release manager / Knowledge curator 1.0.0 · 2026-11-02
+- Cuatro asesores opt-in con frontmatter `model`/`version`, rol, entradas, JSON de salida y limites. Para estos prompts la version viene del frontmatter; `model` documenta el modelo base, mientras `Models`, `Model` y los proveedores del proyecto conservan precedencia en ejecucion.
+- `triaje` recomienda Tier 0-3 sin modificar riesgo, prioridades ni puertas. `documentation` propone texto interno/externo con fuentes. `release_manager` recomienda SemVer/RC y bloqueos, nunca publica. `knowledge_curator` complementa fase F con lecciones y propuestas anonimizadas locales; la promocion sigue siendo humana.
+- `OptionalAgents = @()` y etapa explicita `assist`: solo lectura, validacion estricta y reintento de contrato; salida no aplicada. Reutiliza cuota, proveedores y contexto actuales; no modifica el pipeline.
+- Contratos y cableado con stubs: `engine\tests\optional-agents.tests.ps1`. Sin llamadas reales; regresion IA no ejecutada.
 
 ## Builder 1.2.0 · Reviewer 1.1.2 · 2026-10-31
 - Builder: declara `FICHEROS: <rutas>` (la lista de `git diff --no-renames --name-only <base>...HEAD`, origen y destino en renombrados) antes de `RESULTADO`. Puerta del motor **diff_matches_claims** (idea adaptada de [disler/super-simple-software-factory](https://github.com/disler/super-simple-software-factory), texto propio): si lo declarado no coincide con el diff real (fichero sin commit, cambio sin declarar, sin línea `FICHEROS`), la tarea vuelve al builder con un hallazgo del motor; agotadas las vueltas, se bloquea. Desactivable con `DiffMatchesClaims = $false`.

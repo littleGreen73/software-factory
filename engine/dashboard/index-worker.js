@@ -3,11 +3,13 @@ import { DocumentIndex } from './document-index.js';
 import { HistoryIndex } from './history-index.js';
 
 let index, history, last = 0, refreshAfterMs = 2000;
+// Tope del intervalo adaptativo; los tests lo bajan para no depender de la velocidad de la máquina.
+const maxRefreshMs = Math.max(0, Number(process.env.FACTORY_INDEX_REFRESH_MAX_MS) || 60000);
 function reconcile() {
   const start = Date.now(), value = index.sync();
   last = Date.now();
   const durationMs = last - start;
-  refreshAfterMs = Math.min(60000, Math.max(2000, durationMs * 9));
+  refreshAfterMs = Math.min(maxRefreshMs, Math.max(2000, durationMs * 9));
   return { ...value, durationMs, refreshAfterMs };
 }
 parentPort.on('message', ({ id, method, args }) => {

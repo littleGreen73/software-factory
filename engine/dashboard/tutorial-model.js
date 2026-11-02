@@ -1,62 +1,102 @@
-import { DESIGN_STAGES, DEV_STAGES } from './stages.js';
+// Tutorial interactivo: pasos sobre el proyecto «demo» que genera el propio tutorial (y borra al terminar).
+// Lógica pura y comprobable: qué pide cada paso y cuándo se considera hecho a partir de una foto del panel.
+export const TUTORIAL_KEY = 'factory.tutorial.v2';
+export const DEMO = 'demo';
+export const ETAPAS_MOTOR = 7;
 
-export const TUTORIAL_KEY = 'factory.tutorial.v1';
-export const LESSONS = [
-  { key: 'inicio', nombre: 'Tu espacio de trabajo', que: 'El proyecto reúne una bóveda de conocimiento y un repositorio de código. Este recorrido usa copias ficticias, nunca tu proyecto abierto.', entra: 'Un proyecto ficticio: Lista de compras', sale: 'Entender dónde viven documentos y código', listo: 'Distinguir la demo de una ejecución real', quien: 'Tú', action: 'Explorar el proyecto ficticio', result: 'Bóveda: requisitos y decisiones. Repositorio: código y tests. No se ha registrado ni creado ningún proyecto real.' },
-  ...DESIGN_STAGES.map(s => ({ ...s, key: `design-${s.key}`, action: {
-    propuesta: 'Revisar propuesta de ejemplo', wiki: 'Compilar notas simuladas',
-    requisitos: 'Revisar requisito de ejemplo', specs: 'Aprobar spec de ejemplo',
-    arquitectura: 'Examinar tareas y dependencias', backlog: 'Enviar tarea simulada',
-  }[s.key], result: {
-    propuesta: 'PROP-01: crear una lista de compras. F1: añadir productos; F2: compartir la lista. Revisa alcance y exclusiones antes de continuar.',
-    wiki: 'Nota compilada: los productos repetidos se suman. Una contradicción sobre cantidades queda en revisar/ para que decidas tú.',
-    requisitos: 'RF-01: añadir un producto. Criterio: un nombre vacío se rechaza y un producto válido aparece en la lista.',
-    specs: 'SPEC-001 aprobada solo en la demo. Criterios: validar nombre y cantidad, conservar los productos y cubrirlo con tests.',
-    arquitectura: 'T-001 (F1): añadir productos. T-002 (F2): compartir; depende de T-001. Una dependencia pendiente impide avanzar; urgente/hotfix son excepciones explícitas.',
-    backlog: 'T-001 está en una cola simulada. Enviar una tarea no arranca el motor. Ejecutarlo en un proyecto real requiere una acción aparte y puede gastar cuota.',
-  }[s.key] })),
-  ...DEV_STAGES.map(s => ({ ...s, key: `dev-${s.key}`, action: {
-    spec: 'Examinar spec de la tarea', build: 'Ver cambio y tests simulados',
-    review: 'Leer revisión simulada', tests: 'Corregir y repetir tests simulados', cierre: 'Revisar cierre simulado',
-  }[s.key], result: {
-    spec: 'La tarea usa SPEC-001, ya aprobada en Diseño: no hace falta volver a generarla. Revisa también los criterios específicos de la tarea.',
-    build: 'Cambio propuesto: añadirProducto(nombre, cantidad). Tests preparados: acepta un producto; rechaza nombre vacío. El builder real trabaja en una rama y puede crear commits; aquí no se ejecuta Git.',
-    review: 'FALLOS: falta rechazar cantidades negativas. El reviewer pide una corrección. Revisión de IA y guardias no garantizan ausencia de errores: revisa el diff.',
-    tests: 'Primera pasada: 2 correctos, 1 fallo. Corrección simulada: validar cantidad > 0. Segunda pasada: 3 correctos. En modo real, fallos pueden devolver la tarea a Build.',
-    cierre: 'Review OK, tests correctos. Riesgo bajo puede fusionarse localmente; riesgo alto queda para revisión. Publicar un PR es otra operación y depende de tu configuración. Aquí no se ha fusionado ni publicado nada.',
-  }[s.key] })),
-  { key: 'documentos', nombre: 'Documentos', quien: 'Tú', que: 'Abre, edita y guarda Markdown; la previa y los backlinks ayudan a navegar. Un cambio externo debe revisarse antes de sobrescribir.', entra: 'Una nota ficticia', sale: 'Una copia didáctica editada', listo: 'Guardar la copia de ejemplo', action: 'Guardar copia didáctica', result: 'Nota guardada únicamente en el progreso local del tutorial, no en la bóveda.' },
-  { key: 'chat', nombre: 'Chat y cambios propuestos', quien: 'Tú + IA', que: 'El chat real envía contexto al proveedor y puede gastar cuota. Una propuesta no debe aplicarse sin revisar el diff y confirmar.', entra: 'Una propuesta simulada', sale: 'Aceptar o rechazar un cambio ficticio', listo: 'Tomar una decisión sobre el diff', action: 'Aplicar solo a la copia didáctica', result: 'Propuesta aceptada solo en la demo. Los documentos reales no han cambiado.' },
-  { key: 'incidencias', nombre: 'Pausas, coste y recuperación', quien: 'Tú + motor', que: 'Una pausa por cuota, autenticación o timeout no es una tarea terminada. Antes de reanudar, resuelve el motivo y revisa el consumo. Si falta medición, el coste es desconocido, no cero.', entra: 'Una pausa simulada por cuota', sale: 'Comprender cómo reanudar', listo: 'Distinguir pausa de bloqueo', action: 'Resolver pausa simulada', result: 'Pausa resuelta en la demo. En un proyecto real, comprueba cuota/login y relanza el motor para reanudar. Una tarea bloqueada requiere revisar el motivo; no se arregla automáticamente.' },
-  { key: 'fin', nombre: 'Listo para tu proyecto', quien: 'Tú', que: 'Has recorrido el flujo sin llamadas de IA, archivos de proyecto ni operaciones Git. Sal del recorrido para volver a tu proyecto; no se ejecutará nada automáticamente.', entra: 'Lo aprendido', sale: 'Una primera tarea pequeña con criterios verificables', listo: 'Revisar alcance, proveedor, permisos y coste antes de ejecutar', action: 'Completar recorrido', result: 'Recorrido completado. Puedes repetirlo desde Configuración general o consultar la ayuda de cada fase.' },
+const tieneId = (lista, id) => (lista || []).some(f => String(f).startsWith(id));
+const abierto = (snap, re) => (snap.eventos || []).some(e => e.tipo === 'abrir' && re.test(e.ruta || ''));
+
+// Cada paso: qué es (texto), qué tienes que hacer (haz), dónde mirar (foco: selector que se resalta), botón propio del
+// tutorial (accion) y qué datos pide al servidor para comprobarse (necesita: demo | design | status | chat).
+export const PASOS = [
+  { key: 'generar', titulo: 'Crea el proyecto de práctica', fase: 'Inicio', accion: 'generar', necesita: ['demo'],
+    texto: 'El tutorial genera un proyecto «demo» desechable: una bóveda (documentos) y un repositorio de código (una lista de compras en Node). Si ya existía otro «demo», se aparta como copia de respaldo; nunca se borra.',
+    haz: 'Pulsa «Generar el demo». Se seleccionará solo en el selector de proyecto.',
+    hecho: s => s.demo?.existe === true && s.proyecto === DEMO },
+  { key: 'diseno', titulo: 'Abre la vista Diseño', fase: 'Diseño', foco: '#nav [data-tab="diseno"]',
+    texto: 'Diseño recorre las etapas desde la idea hasta las tareas: propuesta, wiki, requisitos, specs, arquitectura y backlog. La tarjeta resaltada en verde es la siguiente acción recomendada.',
+    haz: 'Pulsa «Diseño» en la barra lateral.', hecho: s => s.vista === 'diseno' },
+  { key: 'propuesta', titulo: 'Lee la propuesta', fase: 'Diseño', foco: '.dcard[data-stage="propuesta"]',
+    texto: 'La propuesta (PROP-01) fija el alcance, las fases (F1 añadir productos, F2 quitarlos) y lo que queda fuera.',
+    haz: 'En la tarjeta «Propuesta», abre PROP-01: se abre en el editor de Documentos.', hecho: s => abierto(s, /PROP-01/) },
+  { key: 'duda', titulo: 'Resuelve la duda pendiente', fase: 'Diseño', foco: '.dcard[data-stage="wiki"]', necesita: ['design'],
+    texto: 'Al compilar el wiki, lo que se contradice no se decide solo: queda como duda en revisar/ para que la decidas tú (aquí: ¿se admiten cantidades negativas?).',
+    haz: 'Vuelve a Diseño; en la tarjeta «Wiki» abre las dudas y pulsa «Marcar como resuelta».', hecho: s => s.design?.docs?.dudas === 0 },
+  { key: 'requisitos', titulo: 'Revisa los requisitos', fase: 'Diseño', foco: '.dcard[data-stage="requisitos"]',
+    texto: 'El REQ traduce la propuesta en requisitos funcionales (RF-01, RF-02) con criterios comprobables.',
+    haz: 'En Diseño, tarjeta «Requisitos», abre REQ-F1-01.', hecho: s => abierto(s, /REQ-F1-01/) },
+  { key: 'spec', titulo: 'Aprueba la SPEC-002', fase: 'Diseño', foco: '.dcard[data-stage="specs"]', necesita: ['design'],
+    texto: 'Una tarea que cita una spec en Borrador espera en la cola. Aprobarla es una decisión tuya y se hace en el propio documento.',
+    haz: 'Abre SPEC-002, cambia «**Estado**: Borrador» por «**Estado**: Aprobada» y pulsa Guardar.',
+    hecho: s => (s.design?.docs?.specs || []).some(x => x.id === 'SPEC-002' && x.aprobada) },
+  { key: 'arquitectura', titulo: 'Mira tareas y dependencias', fase: 'Diseño', foco: '.dcard[data-stage="arquitectura"]',
+    texto: 'El TEC reparte el trabajo en tareas por fase. T-002 depende de T-001, y T-003 (fase F2) depende de T-002: el motor respeta ese orden y no pasa a otra fase si la anterior no ha terminado (salvo urgente/hotfix).',
+    haz: 'En Diseño, tarjeta «Arquitectura», abre TEC-01.', hecho: s => abierto(s, /TEC-01/) },
+  { key: 'enviar', titulo: 'Envía las tareas de F1 a Desarrollo', fase: 'Diseño', foco: '[data-act="handoff"]', necesita: ['status'],
+    texto: '«Enviar a Desarrollo» solo deja las tareas en la cola: no arranca el motor ni gasta cuota. Antes ves el plan y lo confirmas.',
+    haz: 'En Diseño, pulsa «Enviar a Desarrollo», deja marcadas T-001 y T-002 y confirma.',
+    hecho: s => ['T-001', 'T-002'].every(id => tieneId(s.status?.pendientes, id) || tieneId(s.status?.hechas, id) || s.status?.state?.id === id) },
+  { key: 'ficha', titulo: 'Abre la ficha de T-002', fase: 'Desarrollo', foco: '#nav [data-tab="tareas"]',
+    texto: 'La ficha de una tarea reúne su spec, su etapa, sus dependencias, sus commits y sus acciones (poner en espera, devolver, descartar).',
+    haz: 'Ve a «Tareas» y pulsa T-002 para abrir su ficha. Fíjate en que depende de T-001.', hecho: s => /\/T-002$/.test(s.hash || '') },
+  { key: 'motor', titulo: 'Simula el motor', fase: 'Desarrollo', foco: '#nav [data-tab="desarrollo"]', accion: 'simular', necesita: ['demo'],
+    texto: 'El motor real toma la tarea; el builder la construye en una rama; el reviewer la revisa viendo solo el diff, la spec y los tests; se pasan los tests y se cierra. Aquí se simula sin IA ni cuota, y la revisión fallará una vez para que veas el ciclo de corrección. Los tests sí se ejecutan de verdad.',
+    haz: 'Ve a «Desarrollo» y pulsa «Simular siguiente etapa» hasta el cierre, mirando cómo cambian las tarjetas.', hecho: s => (s.demo?.motor || 0) >= ETAPAS_MOTOR },
+  { key: 'documentos', titulo: 'Edita un documento', fase: 'Documentos', foco: '#nav [data-tab="documentos"]',
+    texto: 'Documentos es el editor de la bóveda: árbol, pestañas, vista previa, wikilinks y backlinks. Si el fichero cambió por fuera, te avisa antes de sobrescribir.',
+    haz: 'Abre «Documentos», edita cualquier nota del demo (por ejemplo, la BITACORA) y pulsa Guardar.',
+    hecho: s => (s.eventos || []).some(e => e.tipo === 'guardar') },
+  { key: 'chat', titulo: 'Aplica un cambio propuesto en el chat', fase: 'Consola', foco: '#codock, #nav [data-consola]', necesita: ['chat'],
+    texto: 'El chat con IA responde sobre el proyecto y su bóveda. Si propone cambiar un documento, lo ves como diff y solo se aplica si pulsas Aplicar. La conversación de ejemplo ya está escrita: no se llama a la IA.',
+    haz: 'Abre «Consola» → «Chat con la IA», elige la conversación «¿Qué dice la bóveda sobre las cantidades?…» y pulsa «Aplicar».', hecho: s => s.chat?.aplicado === true },
+  { key: 'pausa', titulo: 'Pausa por cuota y reanudación', fase: 'Desarrollo', foco: '#nav [data-tab="desarrollo"]', accion: 'pausa', necesita: ['status'],
+    texto: 'Si el proveedor se queda sin cuota, la tarea queda en pausa, no terminada. Se reanuda cuando resuelves el motivo. El coste sin medir es desconocido, no cero.',
+    haz: 'Pulsa «Simular pausa por cuota», mira el aviso en Desarrollo y luego pulsa «Reanudar».',
+    hecho: s => (s.eventos || []).some(e => e.tipo === 'reanudar') && s.status?.state?.status !== 'pausada' },
+  { key: 'fin', titulo: '¡Hecho!', fase: 'Fin', accion: 'borrar', necesita: ['demo'],
+    texto: 'Has recorrido el ciclo completo sin gastar cuota. En tu proyecto real, el motor y el chat sí usan IA: revisa el proveedor, los permisos y los límites antes de ejecutar.',
+    haz: 'Pulsa «Borrar el demo y salir». El demo desaparece y vuelves a tu proyecto.', hecho: s => s.demo?.existe === false },
 ];
 
 export function initialProgress() {
-  return { version: 1, offered: false, enabled: false, step: 0, completed: [], note: 'Las cantidades deben ser positivas.', decision: '' };
+  return { version: 2, offered: false, enabled: false, activo: false, paso: 0, hechos: [], eventos: [], anterior: '' };
 }
-export function normalizeProgress(value) {
-  if (!value || value.version !== 1) return initialProgress();
+const evento = e => ({ tipo: String(e.tipo || '').slice(0, 20), ruta: String(e.ruta || '').slice(0, 300) });
+export function normalizeProgress(v) {
+  if (!v || v.version !== 2) return { ...initialProgress(), offered: v?.offered === true };
+  const keys = new Set(PASOS.map(p => p.key));
   return {
-    version: 1, offered: value.offered === true, enabled: value.enabled === true,
-    step: Number.isInteger(value.step) ? Math.min(Math.max(value.step, 0), LESSONS.length - 1) : 0,
-    completed: [...new Set((Array.isArray(value.completed) ? value.completed : []).filter(k => LESSONS.some(s => s.key === k)))],
-    note: typeof value.note === 'string' ? value.note.slice(0, 2000) : initialProgress().note,
-    decision: ['accepted', 'rejected'].includes(value.decision) ? value.decision : '',
+    version: 2, offered: v.offered === true, enabled: v.enabled === true, activo: v.activo === true,
+    paso: Number.isInteger(v.paso) ? Math.min(Math.max(v.paso, 0), PASOS.length - 1) : 0,
+    hechos: [...new Set((Array.isArray(v.hechos) ? v.hechos : []).filter(k => keys.has(k)))],
+    eventos: (Array.isArray(v.eventos) ? v.eventos : []).filter(e => e && typeof e.tipo === 'string').slice(-40).map(evento),
+    anterior: typeof v.anterior === 'string' && v.anterior !== DEMO ? v.anterior.slice(0, 100) : '',
   };
 }
-export function transition(progress, action) {
-  const p = normalizeProgress(progress), lesson = LESSONS[p.step];
+// Marca el paso actual como hecho si la foto lo cumple (nunca desmarca: volver atrás no deshace lo aprendido)
+export function evaluar(progress, snap) {
+  const p = normalizeProgress(progress), paso = PASOS[p.paso];
+  if (p.hechos.includes(paso.key) || !paso.hecho({ ...snap, eventos: p.eventos })) return p;
+  return { ...p, hechos: [...p.hechos, paso.key] };
+}
+export function transition(progress, action, extra = {}) {
+  const p = normalizeProgress(progress), paso = PASOS[p.paso];
   if (action === 'enable') return { ...p, offered: true, enabled: true };
-  if (action === 'disable' || action === 'skip') return { ...p, offered: true, enabled: false };
-  if (action === 'reset') return { ...initialProgress(), offered: true, enabled: p.enabled };
-  if (action === 'complete') return { ...p, completed: [...new Set([...p.completed, lesson.key])] };
-  if (action === 'next' && p.completed.includes(lesson.key)) return { ...p, step: Math.min(p.step + 1, LESSONS.length - 1) };
-  if (action === 'back') return { ...p, step: Math.max(0, p.step - 1) };
+  if (action === 'disable' || action === 'skip') return { ...p, offered: true, enabled: false, activo: false };
+  if (action === 'start') return { ...p, offered: true, enabled: true, activo: true, anterior: extra.anterior && extra.anterior !== DEMO ? String(extra.anterior).slice(0, 100) : p.anterior };
+  if (action === 'pause') return { ...p, activo: false };
+  if (action === 'reset') return { ...initialProgress(), offered: true, enabled: p.enabled, anterior: p.anterior };
+  if (action === 'event') return { ...p, eventos: [...p.eventos, evento(extra)].slice(-40) };
+  if (action === 'saltar') return { ...p, hechos: [...new Set([...p.hechos, paso.key])], paso: Math.min(p.paso + 1, PASOS.length - 1) };
+  if (action === 'next' && p.hechos.includes(paso.key)) return { ...p, paso: Math.min(p.paso + 1, PASOS.length - 1) };
+  if (action === 'back') return { ...p, paso: Math.max(0, p.paso - 1) };
+  if (action === 'finish') return { ...initialProgress(), offered: true, enabled: p.enabled };
   return p;
 }
 export function loadProgress(storage) {
   const raw = storage.getItem(TUTORIAL_KEY);
-  if (raw === null) return initialProgress();
+  if (raw === null) return { ...initialProgress(), offered: storage.getItem('factory.tutorial.v1') !== null };
   return normalizeProgress(JSON.parse(raw));
 }
 export function saveProgress(storage, progress) {

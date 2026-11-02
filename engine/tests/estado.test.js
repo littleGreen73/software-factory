@@ -168,6 +168,28 @@ test('comparativa: desvío de 20 puntos = aviso, STATUS desactualizado y deadlin
   assert.equal(compare(grande, technicalAudit(home)).semaforo.nivel, 'bad');
 });
 
+test('auditoría técnica: reutiliza las consultas git y las renueva al cambiar el repo', () => {
+  const h3 = path.join(tmp, 'gitcache');
+  w(path.join(h3, 'vault', '03_Arquitectura_y_Codigo', 'tasks', 'done', 'T-001-a.md'), 'x');
+  const t = path.join(h3, 'target');
+  fs.mkdirSync(t, { recursive: true });
+  git(t, 'init', '-q', '-b', 'main');
+  w(path.join(t, 'a.txt'), 'a'); git(t, 'add', '-A'); git(t, 'commit', '-q', '-m', 'T-001: a');
+  assert.equal(technicalAudit(h3).commits.total, 1);
+  const t0 = performance.now(); technicalAudit(h3); const cacheado = performance.now() - t0;
+  assert.ok(cacheado < 200, `la segunda auditoría debería salir de caché (${Math.round(cacheado)} ms)`);
+  w(path.join(t, 'b.txt'), 'b'); git(t, 'add', '-A'); git(t, 'commit', '-q', '-m', 'T-002: b');
+  const a = technicalAudit(h3);
+  assert.equal(a.commits.total, 2);
+  assert.ok(a.commits.ids['T-002']);
+  git(t, 'checkout', '-q', '-b', 'factory/T-003');
+  w(path.join(t, 'c.txt'), 'c'); git(t, 'add', '-A'); git(t, 'commit', '-q', '-m', 'T-003: c');
+  git(t, 'checkout', '-q', 'main');
+  assert.deepEqual(technicalAudit(h3).ramasSinFusionar, ['factory/T-003']);
+  w(path.join(t, 'd.txt'), 'd'); git(t, 'add', '-A');
+  assert.equal(technicalAudit(h3).limpio, false);
+});
+
 test('sin TEC usa la cola como una fase', () => {
   const h2 = path.join(tmp, 'sintec');
   w(path.join(h2, 'vault', '03_Arquitectura_y_Codigo', 'tasks', 'done', 'T-001-a.md'), 'x');
