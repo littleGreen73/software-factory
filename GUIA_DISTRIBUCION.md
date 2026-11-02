@@ -6,6 +6,19 @@ La beta es local y monousuario para Windows, PowerShell 5.1, Git y Node 24. No s
 
 La configuracion de Actions solo funciona despues de subir sus archivos a GitHub. La verificacion local no acredita una ejecucion remota. La distribucion actual es un candidato ZIP sin Authenticode; no hay publicacion automatica ni identidad de firma comercial provisionada. MIT permite distribuir el codigo propio conservando avisos, no los datos de clientes ni suscripciones externas.
 
+## Matriz de compatibilidad conocida
+
+| Componente | Requisito para el uso documentado | Evidencia actual | Limite |
+|---|---|---|---|
+| Windows | Windows con escritorio y PowerShell 5.1 | Desarrollo local en Windows; CI en `windows-latest` | No se ha certificado una instalacion limpia, Windows Server, Windows 10 ni versiones anteriores |
+| Node.js | 24 o posterior; x64 recomendado para esta beta | Local: Node 24.21.0; CI configura Node 24. El lanzador exige major 24+ por el SQLite integrado | No se ha probado Node anterior a 24 ni otra arquitectura |
+| PowerShell | Windows PowerShell 5.1 | Local: 5.1.26100.9711; scripts de motor y CI usan Windows PowerShell | PowerShell 7 no es una matriz certificada |
+| Git | Git para Windows, disponible en `PATH` | Local: Git 2.56.0.windows.4; CI ejecuta la regresion con Git instalado | Git no se incluye en el ZIP; layouts Git no portables se bloquean en el preflight documentado |
+| CLI de proveedor | Opcional; instalar y autenticar solo si se va a ejecutar IA | La demo no requiere CLI ni credenciales | Versiones, autenticacion y terminos dependen del proveedor; no forman parte de la compatibilidad basica del panel |
+| `gh` | Opcional; solo para importar/publicar trabajo en GitHub | Fuera del primer inicio y del tutorial | Requiere instalacion, sesion y permisos propios |
+
+`windows-latest` es una imagen administrada que cambia con el tiempo: registra la fecha, los comandos y las versiones efectivas al reunir evidencia para cada candidato. El workflow valida fixtures de empaquetado/restauracion y el paquete portable; no equivale a una maquina limpia ni garantiza compatibilidad universal. La matriz no autoriza ejecutar la factory contra proyectos reales.
+
 ## Issues y pull requests
 
 1. Abre una issue de fallo o mejora con alcance, exclusiones y criterios de aceptacion. Usa fixtures, no contenido de clientes.
@@ -46,6 +59,8 @@ La huella del ZIP detecta cambios si la obtienes de un canal confiable; una huel
 4. Crea un proyecto de prueba externo a la instalacion. `template/vault` contiene instrucciones y diez prompts; al adoptar una boveda se agrega solo lo que falta, conservando los prompts existentes.
 5. Configura tu proveedor solo cuando decidas ejecutar IA. No vendas el tutorial como prueba de autenticacion o cuota real.
 
+Para cerrar la prueba de Windows limpio, guarda evidencia de una VM o equipo sin herramientas/configuracion previa: sistema y versiones, instalacion desde cero, primer inicio, recorrido del tutorial, proyecto sintetico, puerto ocupado, falta de requisito, retirada y comprobacion de que siguen intactos registro/datos. Usa solo fixtures, sin proveedor autenticado, datos privados ni repositorios de clientes. Esta prueba manual aun no tiene evidencia y no se debe declarar superada por el workflow de CI.
+
 El manual diario es [GUIA_DE_USO.md](GUIA_DE_USO.md). Requisitos, proveedores, instalacion y comandos estan en [GUIA_CONFIGURACION.md](GUIA_CONFIGURACION.md). El estado de liberacion esta en [PENDIENTES.md](PENDIENTES.md).
 
 ## Actualizar, recuperar y retirar
@@ -53,6 +68,8 @@ El manual diario es [GUIA_DE_USO.md](GUIA_DE_USO.md). Requisitos, proveedores, i
 Deten panel y escritores. Conserva copias offline de todos los proyectos externos y sus historiales/presupuestos antes de actualizar. `prepare-update` verifica versiones/archivos y prepara otra carpeta con configuracion conservada, sin activar ni alterar la anterior; rechaza downgrade.
 
 Prueba primero con fixtures. Volver al lanzador anterior no revierte cambios de proyectos o publicaciones. Ante datos incompatibles restaura una copia previa en un destino nuevo y conecta explicitamente esa ruta al motor compatible; conserva el proyecto alterado. El ensayo local cubre cambios incompatibles simulados, no migraciones futuras.
+
+La suite `offline-package.test.js` ensaya sobre fixtures la instalacion y retirada conservadoras, la firma con claves efimeras, actualizacion lado a lado, fallo durante copia y restauracion del proyecto con el motor anterior. El workflow `Portable distribution candidate` debe ejecutarse manualmente sobre el commit candidato: prueba empaquetado/restauracion y extrae/verifica el ZIP; su artefacto caduca y no es una release firmada ni una publicacion. Guarda el enlace del run y el SHA del commit junto a la decision humana de distribucion.
 
 La retirada offline elimina solo archivos de aplicacion declarados sin modificar; conserva datos, archivos modificados, carpetas y manifiesto. No es una limpieza total de Windows ni borra accesos directos ajenos. Consulta los comandos y limites en la guia de configuracion.
 

@@ -20,7 +20,7 @@ Plan de fases detallado: F0–F5 cierran v1.0; F6–F9 son backlog posterior y n
 | Revisor independiente, verificador, `diff_matches_claims` | `factory.ps1` | `review-integrity`, `reviewer-independence`, `findings` | Regresión con agentes reales (cuota autorizada) |
 | Multiproyecto, cola global, versionado | `run.ps1`, `engine/VERSION` | `offline-package.test.js` | — |
 | Agentes opcionales (triaje, documentation, release_manager, knowledge_curator) | Etapa `assist`, desactivados de serie (`fe7a247`) | `optional-agents.tests.ps1` | Evaluación de calidad con IA real (consentida); UI opcional (F7.9) |
-| Paquete portable, firma Ed25519, actualización lado a lado | `offline-package.mjs` | `offline-package.test.js` | F3: Windows limpio, identidad/canal/custodia reales 🧑 |
+| Paquete portable, firma Ed25519, actualización lado a lado | `offline-package.mjs` | `offline-package.test.js`; `GUIA_DISTRIBUCION.md` | F3 parcial: matriz y protocolo documentados; falta ensayo en Windows limpio y ejecutar/archivar candidato exacto; identidad, canal y custodia reales 🧑 |
 | CI | Workflows que descubren tests nuevos | `.github\workflows` | F3: evidencia del commit candidato |
 | Legal, privacidad, soporte | — | — | F4 🧑 |
 | Piloto y liberación | — | — | F5 🧑 |
@@ -33,6 +33,12 @@ verificador, independencia del revisor, cola global, agentes opcionales.
 injection y LangWatch; multiusuario/backend central. n8n queda solo como backlog opcional (F9.2).
 
 **Fuera de este backlog:** tareas y PR del proyecto Hodie; las referencias antiguas a PR #2/#5 no son estado remoto vigente.
+
+### F3 parcial: instalacion, recuperacion y distribucion verificables (2026-11-02)
+- Publicada la matriz de compatibilidad conocida y el protocolo para ensayar en Windows limpio en `GUIA_DISTRIBUCION.md`; `GUIA_CONFIGURACION.md` enlaza la base local observada.
+- La regresion automatizada ya cubre fixtures de empaquetado, firma con claves efimeras, actualizacion lado a lado, fallo durante copia y restauracion del proyecto con el motor anterior (`offline-package.test.js` y `project-backup.test.js`). No equivale a instalar desde cero ni a usar una identidad de firma confiable.
+- Candidato de CI: `Portable distribution candidate` terminó en verde sobre `ef2d8c3622283e40e318ee8c43ecdac85739f94f` ([run 41484785591](https://github.com/littleGreen73/software-factory/actions/runs/41484785591)); el artifact `portable-candidate` caduca el 2026-11-16. Genera un ZIP temporal sin firma; no es una release ni se ha distribuido.
+- Pendiente humano: ejecutar el ensayo de Windows limpio sin datos ni credenciales reales y decidir/custodiar identidad y canal de firma. La evidencia de CI/fixtures no sustituye esas puertas.
 
 ### Notas F2 (API directa, 2026-11-02)
 - **Adaptadores:** OpenAI Chat Completions, Anthropic Messages, Gemini `generateContent` y DeepSeek Chat Completions. Los CLI existentes no cambian. Las claves y URLs base de cuentas personalizadas siguen cifradas con DPAPI.
