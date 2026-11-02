@@ -5,7 +5,7 @@
 // Todo es de solo lectura; el STATUS lo modifica únicamente prompts/status_update.md.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 
 const readAll = p => { try { return fs.readFileSync(p, 'utf8').replace(/^﻿/, ''); } catch { return ''; } };
 const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
@@ -46,6 +46,36 @@ function gitSnapshot(target) {
   const v = { log, ramas, status };
   if (sig) gitSnapshots.set(target, { sig: gitSignature(target), at: Date.now(), v });
   return v;
+}
+const gitAsync = (cwd, ...args) => new Promise(resolve => {
+  execFile('git', ['-C', cwd, ...args], { encoding: 'utf8', timeout: 8000, windowsHide: true }, (error, stdout) => {
+    resolve(error ? '' : stdout.trim());
+  });
+});
+const gitSnapshotInFlight = new Map();
+async function gitSnapshotAsync(target) {
+  const sig = gitSignature(target);
+  const prev = gitSnapshots.get(target);
+  if (sig && prev && prev.sig === sig && Date.now() - prev.at < GIT_SNAPSHOT_MAX_AGE_MS) return prev.v;
+  const pending = gitSnapshotInFlight.get(target);
+  if (pending?.sig === sig) return pending.promise;
+  const promise = Promise.all([
+    gitAsync(target, 'log', '--all', '--format=%h|%cI|%s', '-n', '1000'),
+    (async () => {
+      const base = await gitAsync(target, 'rev-parse', '--verify', 'main') ? 'main' : 'master';
+      return gitAsync(target, 'branch', '--list', 'factory/*', '--no-merged', base);
+    })(),
+    gitAsync(target, 'status', '--porcelain'),
+  ]).then(([log, ramas, status]) => {
+    const snapshot = { log, ramas, status };
+    const currentSig = gitSignature(target);
+    if (currentSig) gitSnapshots.set(target, { sig: currentSig, at: Date.now(), v: snapshot });
+    return snapshot;
+  }).finally(() => {
+    if (gitSnapshotInFlight.get(target)?.promise === promise) gitSnapshotInFlight.delete(target);
+  });
+  gitSnapshotInFlight.set(target, { sig, promise });
+  return promise;
 }
 export function invalidateGitSnapshot(target) { if (target) gitSnapshots.delete(target); else gitSnapshots.clear(); }
 
@@ -171,7 +201,7 @@ export function parseTec(vault, source = null) {
 }
 
 // ---------- auditoría técnica real ----------
-export function technicalAudit(home, source = null) {
+function technicalAuditFromSnapshot(home, source, snap) {
   const vault = path.join(home, 'vault');
   const target = path.join(home, 'target');
   const tasksDir = path.join(vault, '03_Arquitectura_y_Codigo', 'tasks');
@@ -199,7 +229,6 @@ export function technicalAudit(home, source = null) {
 
   // commits que citan T-xxx
   const ids = {}; let ultimo = null, totalCommits = 0;
-  const snap = gitSnapshot(target);
   const log = snap.log;
   for (const line of log ? log.split('\n') : []) {
     const [hash, fecha, ...rest] = line.split('|'); const asunto = rest.join('|');
@@ -241,6 +270,12 @@ export function technicalAudit(home, source = null) {
     commits: { total: totalCommits, ultimo, ids }, ramasSinFusionar: sinFusionar, limpio, incoherencias, unmatchedTec,
     ultimaActividad: [ultimo?.fecha && new Date(ultimo.fecha), ultimaCierre].filter(Boolean).sort((a, b) => b - a)[0]?.toISOString() || null,
   };
+}
+export function technicalAudit(home, source = null) {
+  return technicalAuditFromSnapshot(home, source, gitSnapshot(path.join(home, 'target')));
+}
+export async function technicalAuditAsync(home, source = null) {
+  return technicalAuditFromSnapshot(home, source, await gitSnapshotAsync(path.join(home, 'target')));
 }
 
 // ---------- declarado vs real ----------

@@ -2,6 +2,13 @@
 
 > Para el día a día: cómo darle trabajo a la factory, cómo seguirla y qué hacer cuando algo no sale solo. La instalación y la conexión de proyectos están en [GUIA_CONFIGURACION.md](GUIA_CONFIGURACION.md).
 
+**Rendimiento local (2026-11-03):** Tareas/Specs no esperan la auditoría Git,
+las cargas de objetos y estado se inician en paralelo y el monitor usa
+`/api/watch` en lugar de recalcular el proyecto periódicamente. La auditoría
+de Estado ejecuta sus lecturas Git en paralelo dentro del worker y conserva
+la caché de 30 s. Un cambio de archivos sin `git add` puede tardar hasta ese
+límite en reflejarse. Las mediciones en `demo` no certifican los demás proyectos.
+
 ## 1. Qué hace y qué no hace
 
 Le das una **tarea** escrita en un fichero; la factory la convierte en código con tres agentes de IA que trabajan uno detrás de otro, y tú solo revisas lo importante:

@@ -8,6 +8,7 @@ export const FILTROS = {
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const idValido = id => /^(T|SPEC)-\d+$/.test(String(id || ''));
+export const tipoDeFicha = id => idValido(id) ? (String(id).startsWith('SPEC-') ? 'spec' : 'task') : '';
 export const faseValida = f => f === 'SIN-FASE' || /^F\d+[a-z]?$/i.test(String(f || ''));
 
 // Normaliza lo que viene de `dataset`: { go, filtro, id, fase } con solo valores permitidos

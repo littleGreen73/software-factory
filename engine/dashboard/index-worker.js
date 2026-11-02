@@ -12,7 +12,7 @@ function reconcile() {
   refreshAfterMs = Math.min(maxRefreshMs, Math.max(2000, durationMs * 9));
   return { ...value, durationMs, refreshAfterMs };
 }
-parentPort.on('message', ({ id, method, args }) => {
+async function handle({ id, method, args }) {
   if (method === 'invalidate') { last = 0; return; }
   try {
     index ||= new DocumentIndex(workerData.home);
@@ -27,7 +27,12 @@ parentPort.on('message', ({ id, method, args }) => {
       parentPort.postMessage({ id, value }); return;
     }
     if (!last || Date.now() - last >= refreshAfterMs) reconcile();
-    const value = { ...index[method](...args), refreshAfterMs };
+    const value = {
+      ...(method === 'projectModel' ? await index.projectModelAsync(...args) : index[method](...args)),
+      refreshAfterMs,
+    };
     parentPort.postMessage({ id, value });
   } catch (e) { parentPort.postMessage({ id, error: e.message, status: e.status || 503 }); }
-});
+}
+let queue = Promise.resolve();
+parentPort.on('message', message => { queue = queue.then(() => handle(message)); });

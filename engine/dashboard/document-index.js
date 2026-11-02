@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { listar, resolver, MAX_MD, MdError } from './mdstore.js';
-import { traceability, objetos, specMetadata, taskMetadata, technicalAudit, parseTec, parseStatus, normPhase, docTitle, frDetalle, rfDefsDeTexto, dudaInfo } from './status-lib.js';
+import { traceability, objetos, specMetadata, taskMetadata, technicalAudit, technicalAuditAsync, parseTec, parseStatus, normPhase, docTitle, frDetalle, rfDefsDeTexto, dudaInfo } from './status-lib.js';
 
 const SCHEMA = 2;
 function recordKind(ruta) {
@@ -228,6 +228,11 @@ export class DocumentIndex {
   projectModel(status, consumption, state, scope = null) {
     const source = this.projectSource(scope), traza = traceability(this.home, status, source);
     return { traza, objetos: objetos(this.home, traza, consumption, state, source), auditoria: technicalAudit(this.home, source), lastSync: this.lastSync };
+  }
+  async projectModelAsync(status, consumption, state, scope = null) {
+    const source = this.projectSource(scope), traza = traceability(this.home, status, source);
+    const auditoria = await technicalAuditAsync(this.home, source);
+    return { traza, objetos: objetos(this.home, traza, consumption, state, source), auditoria, lastSync: this.lastSync };
   }
   close() { this.db.close(); }
 }
