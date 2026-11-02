@@ -97,7 +97,7 @@ La skill `sube-conocimiento` se distribuye en `.github\skills\sube-conocimiento`
 4. Los agentes arrancan aislados: no heredan tu CLAUDE.md global, memoria, hooks ni MCP.
 5. Si se agota la cuota o caduca la sesión, la tarea queda **pausada** (no pierde nada): resuelve el motivo y vuelve a lanzar `run.ps1` (ver 7).
 
-### Otros proveedores de IA: GitHub Copilot CLI y Codex (adaptadores, fase H)
+### Otros proveedores de IA: CLI y API directa
 Cada proveedor es un **adaptador** de `engine\scripts\agent-runner.ps1` que deja las mismas salidas que Claude (texto, consumo y actividad en vivo). Cada CLI usa su propio login (`copilot login` o `/login`; `codex login`), sin claves en el repo.
 
 | Proveedor | CLI | Consumo que se mide |
@@ -105,6 +105,19 @@ Cada proveedor es un **adaptador** de `engine\scripts\agent-runner.ps1` que deja
 | `claude` (por defecto) | `claude -p` | tokens y coste de lista |
 | `copilot` | `copilot -p ... --output-format json` | peticiones premium (sin tokens ni dólares) |
 | `codex` | `codex exec --json` | tokens; USD desconocidos, no gratuitos |
+
+También se pueden usar **API directas** (cuenta y facturación API, distintas de la suscripción del CLI):
+
+| Adaptador | Protocolo | Variable de clave |
+|---|---|---|
+| `openai-api` | Chat Completions | `OPENAI_API_KEY` |
+| `anthropic-api` | Messages | `ANTHROPIC_API_KEY` |
+| `gemini-api` | `generateContent` | `GEMINI_API_KEY` |
+| `deepseek-api` | Chat Completions | `DEEPSEEK_API_KEY` |
+
+En **Configuración → Proveedores propios**, elige una plantilla «API directa», pon un alias (por ejemplo, `openai-equipo`), el modelo que admite tu cuenta y la clave; después asigna ese alias a los roles del proyecto. La URL base es opcional: si la necesitas, añádela como variable (`OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`, `GEMINI_BASE_URL` o `DEEPSEEK_BASE_URL`); debe usar HTTPS, excepto `localhost` para pruebas. Las claves y URLs se protegen con DPAPI y no se devuelven al panel.
+
+La API recibe herramientas locales tipadas según el rol, no un shell general: lectura/escritura limitada al workspace, el comando de tests exacto configurado y Git solo donde lo permita ese rol. Se excluyen rutas habituales de claves/credenciales y metadatos `.git`, y se rechazan enlaces fuera del workspace. No hay herramientas web. Las llamadas directas contabilizan tokens, pero USD se marca **desconocido**; activa un límite monetario para que no se autoricen nuevas invocaciones tras ese coste desconocido. Una ronda de herramientas pertenece a la misma invocación/reserva; reintentos y respaldo reservan de nuevo. Fallback por cuota se conserva.
 
 En `factory.psd1`:
 ```powershell
@@ -115,15 +128,15 @@ ProviderModels   = @{ copilot = 'claude-sonnet-5.5'; codex = 'gpt-5-codex' }   #
 ```
 - `Models` fija el modelo del proveedor principal de cada rol; `ProviderModels`, el del proveedor de respaldo. Los nombres de modelo cambian según el CLI (p. ej. `claude-sonnet-5.5` en Copilot).
 - Chat, preguntas y borradores respetan `Provider` y el rol opcional `Providers.assistant`; los prompts de bóveda usan `Providers.vault_prompt`. Sus modelos se eligen con `Models.assistant`/`Models.vault_prompt`, después `Model` o el valor del motor; un alias personalizado puede fijar su propio modelo. La cadena `ProviderFallback` corresponde al pipeline, no se aplica automáticamente a estos asistentes.
-- Los permisos (`Tools`/`Deny`) se traducen: `Bash(git:*)` → `--allow-tool shell(git)` y Edit/Write → `write` en Copilot; sandbox `workspace-write` o `read-only` en Codex.
+- Los permisos se traducen por adaptador: CLI Copilot/Codex usan sus flags/sandbox; API directa expone solo funciones tipadas permitidas para ese rol y no un shell genérico. Ninguna allowlist sustituye un sandbox del sistema operativo.
 - Solo se cambia de proveedor por **cuota**; un timeout o una sesión caducada pausan la tarea. El proveedor queda en `usage.jsonl`, en los logs y en la actividad en vivo.
-- Pendiente: mostrar el proveedor en el panel, probar una tarea corta real por proveedor y la API directa con clave (DeepSeek, Gemini…).
+- Pendiente: probar una tarea corta real por proveedor (requiere consentimiento y cuota) y revisar los términos vigentes de cada cuenta/proveedor antes de distribución comercial.
 
 Los límites `MaxCallsPerTask`, `MaxCallsPerProject`, `MaxCostUSDPerTask` y `MaxCostUSDPerProject` se configuran en **Configuración → Límites de gasto** (junto con `MaxRounds`) o a mano en `factory.psd1`; el formulario valida (enteros ≥ 0, importes con hasta 2 decimales, vueltas 1–20), conserva los comentarios del fichero y no escribe nada si algún valor no es válido. Ausentes o 0: desactivados. Consulta la guía de uso para el alcance de los contadores, reintentos y costes desconocidos.
 
 ### Variables y claves de proveedores personalizados
 
-Las altas y ediciones del panel protegen las variables con **Windows DPAPI, usuario actual**, en `engine\providers.json` (o la ruta `FACTORY_PROVIDERS` configurada). También se cifran las URL base. La interfaz solo recibe nombre, presencia, estado de protección y las cuatro últimas cifras de una clave; no recibe sus valores ni las URL guardadas. Dejar vacío un valor al editar conserva el anterior.
+Las altas y ediciones del panel protegen las variables con **Windows DPAPI, usuario actual**, en `engine\providers.json` (o la ruta `FACTORY_PROVIDERS` configurada). También se cifran las URL base. La interfaz solo recibe nombre, presencia, estado de protección y las cuatro últimas cifras de una clave; no recibe sus valores ni las URL guardadas. Dejar vacío un valor al editar conserva el anterior. Los adaptadores API validan que se configure la clave propia del proveedor.
 
 Los archivos antiguos no se modifican por consultarlos: Configuración identifica «legado sin cifrar» y ofrece **Proteger credenciales existentes con Windows**, con confirmación. Guardar o quitar un proveedor también protege las variables restantes antes de escribir. Si falla el cifrado, no se guarda una alternativa en texto plano. Un archivo corrupto muestra un error y no se sustituye por una configuración vacía; el motor tampoco continúa con proveedores por defecto.
 

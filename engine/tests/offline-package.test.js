@@ -17,7 +17,7 @@ function fixture(t) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, data);
   };
-  for (const name of ['LICENSE', 'README.md', 'GUIA_DE_USO.md', 'GUIA_CONFIGURACION.md', 'GUIA_DISTRIBUCION.md', 'Abrir dashboard.bat', 'Instalar acceso directo.ps1', 'engine/vault-required.json', 'engine/VERSION', 'engine/dashboard/server.js', 'engine/scripts/open-dashboard.ps1', 'engine/scripts/factory.ps1', 'engine/scripts/engine-queue.ps1', 'engine/prompts/builder.md', 'template/factory.psd1']) put(name, `fixture: ${name}`);
+  for (const name of ['LICENSE', 'README.md', 'GUIA_DE_USO.md', 'GUIA_CONFIGURACION.md', 'GUIA_DISTRIBUCION.md', 'Abrir dashboard.bat', 'Instalar acceso directo.ps1', 'engine/vault-required.json', 'engine/VERSION', 'engine/dashboard/server.js', 'engine/scripts/open-dashboard.ps1', 'engine/scripts/factory.ps1', 'engine/scripts/engine-queue.ps1', 'engine/scripts/api-runner.mjs', 'engine/prompts/builder.md', 'template/factory.psd1']) put(name, `fixture: ${name}`);
   put('engine/VERSION', '0.2.0-beta.1\n');
   put('engine/package.json', '{"version":"0.2.0-beta.1","type":"module"}');
   for (const name of ['engine/projects.json', 'engine/providers.json', 'engine/scripts/.env', 'template/.factory/state.json', 'template/.git/config']) put(name, 'PRIVATE-MUST-NOT-SHIP');
@@ -30,6 +30,7 @@ test('offline package excludes private data, verifies hashes and installs withou
   assert.equal(manifest.files.length, built.files);
   assert.ok(manifest.files.some(r => r.path === 'LICENSE'));
   assert.ok(manifest.files.some(r => r.path === 'engine/VERSION'));
+  assert.ok(manifest.files.some(r => r.path === 'engine/scripts/api-runner.mjs'));
   assert.ok(!manifest.files.some(r => /providers|projects|\.env|\.factory|\.git\//.test(r.path)));
   assert.equal(installPackage(f.bundle, f.installed, built.manifestSha256).version, built.version);
   assert.deepEqual(verifyPackage(f.installed, built.manifestSha256), manifest);
@@ -200,6 +201,7 @@ test('real portable update starts the installed dashboard with copied fixture re
     for (const name of requiredVault.files) assert.ok(manifest.files.some(file => file.path === `template/vault/${name}`), `Missing installed vault file: ${name}`);
     for (const name of ['builder', 'reviewer', 'spec_writer', 'triaje', 'documentation', 'release_manager', 'knowledge_curator']) assert.ok(manifest.files.some(file => file.path === `engine/prompts/${name}.md`));
     assert.ok(manifest.files.some(file => file.path === 'engine/scripts/optional-agents.ps1'));
+    assert.ok(manifest.files.some(file => file.path === 'engine/scripts/api-runner.mjs'));
     assert.ok(manifest.files.some(file => file.path === 'template/vault/03_Arquitectura_y_Codigo/AGENTES_OPCIONALES.md'));
     assert.ok(manifest.files.some(file => file.path === '.github/skills/sube-conocimiento/SKILL.md'));
     installPackage(bundle, current, built.manifestSha256);

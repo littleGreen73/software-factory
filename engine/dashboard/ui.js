@@ -13,9 +13,10 @@ export function confirmTaskDiscard(ids, reason, dialogs = globalThis) {
 }
 export function executionReviewText(p) {
   const c = p.config;
-  const providers = Object.entries(p.providers).map(([role, v]) => `${role}: ${v.provider}${v.adapter ? ` / ${v.adapter}` : ''} (${v.model})`).join('\n') || 'No usa IA';
-  const parameters = Object.entries(p.args).filter(([k]) => k !== 'mensaje').map(([k, v]) => `${k}: ${v}`).join(' · ');
-  return `${p.label} · ${p.project}\nRepositorio: ${p.repository}\nBóveda: ${p.vault}\n${parameters}\n\n${providers}${Object.keys(p.providers).length ? '\nAgentes reales: consume cuota y envía contexto al proveedor.' : ''}\nRespaldo del pipeline: ${c.fallback.join(', ') || 'ninguno'}\n\n${p.effects}\n${p.isolation}\n\nAutoPR: ${c.autoPR ? 'activo' : 'inactivo'} · AutoMergeBajo: ${c.autoMergeBajo ? 'activo' : 'inactivo'} · remoto: ${c.prRemote}\nLímites (0 = sin límite): ${Object.entries(c.limits).map(([k, v]) => `${k}=${v}`).join(', ')}${p.action === 'tests' ? `\nTestCmd: ${c.testCommand}` : ''}\n\nEl coste puede ser desconocido y una llamada puede superar el saldo monetario. ¿Ejecutar esta acción?`;
+  const selectedProviders = p.providers || {};
+  const providers = Object.entries(selectedProviders).map(([role, v]) => `${role}: ${v.provider}${v.adapter ? ` / ${v.adapter}` : ''} (${v.model})${v.billing ? ` · ${v.billing}` : ''}`).join('\n') || 'No usa IA';
+  const parameters = Object.entries(p.args || {}).filter(([k]) => k !== 'mensaje').map(([k, v]) => `${k}: ${v}`).join(' · ');
+  return `${p.label} · ${p.project}\nRepositorio: ${p.repository}\nBóveda: ${p.vault}\n${parameters}\n\n${providers}${Object.keys(selectedProviders).length ? '\nAgentes reales: consume cuota y envía contexto al proveedor.' : ''}\nRespaldo del pipeline: ${c.fallback.join(', ') || 'ninguno'}\n\n${p.effects}\n${p.isolation}\n\nAutoPR: ${c.autoPR ? 'activo' : 'inactivo'} · AutoMergeBajo: ${c.autoMergeBajo ? 'activo' : 'inactivo'} · remoto: ${c.prRemote}\nLímites (0 = sin límite): ${Object.entries(c.limits).map(([k, v]) => `${k}=${v}`).join(', ')}${p.action === 'tests' ? `\nTestCmd: ${c.testCommand}` : ''}\n\nEl coste puede ser desconocido y una llamada puede superar el saldo monetario. ¿Ejecutar esta acción?`;
 }
 
 // El color nunca es la única señal: los estados con significado llevan además un glifo.

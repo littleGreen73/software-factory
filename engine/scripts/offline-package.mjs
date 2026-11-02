@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT_FILES = new Set(['LICENSE', 'README.md', 'GUIA_DE_USO.md', 'GUIA_CONFIGURACION.md', 'GUIA_DISTRIBUCION.md', 'Abrir dashboard.bat', 'Instalar acceso directo.ps1', 'engine/VERSION', 'engine/package.json', 'engine/vault-required.json']);
-const REQUIRED = [...ROOT_FILES].filter(name => name !== 'GUIA_DISTRIBUCION.md').concat('engine/dashboard/server.js', 'engine/scripts/open-dashboard.ps1', 'engine/scripts/factory.ps1', 'engine/scripts/engine-queue.ps1', 'engine/prompts/builder.md', 'template/factory.psd1');
+const REQUIRED = [...ROOT_FILES].filter(name => name !== 'GUIA_DISTRIBUCION.md').concat('engine/dashboard/server.js', 'engine/scripts/open-dashboard.ps1', 'engine/scripts/factory.ps1', 'engine/scripts/engine-queue.ps1', 'engine/scripts/api-runner.mjs', 'engine/prompts/builder.md', 'template/factory.psd1');
 const hash = data => crypto.createHash('sha256').update(data).digest('hex');
 const manifestName = 'factory-package.json';
 function versionParts(version) {

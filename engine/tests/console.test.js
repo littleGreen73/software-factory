@@ -85,6 +85,7 @@ test('preview resolves custom model/adapter without secrets and rejects config c
   const r = await executionPreview(engineDir, home, 'run', {}, async () => ({ stdout: JSON.stringify(configuration) }));
   assert.equal(r.providers.builder.adapter, 'codex');
   assert.equal(r.providers.builder.model, 'custom-model');
+  assert.match(r.providers.builder.billing, /CLI Codex/);
   assert.doesNotMatch(JSON.stringify(r), /private-test-value|API_KEY/);
   const before = configVersion(home, engineDir);
   fs.writeFileSync(path.join(engineDir, 'providers.json'), '{}');
@@ -94,6 +95,18 @@ test('preview resolves custom model/adapter without secrets and rejects config c
     return { stdout: JSON.stringify(configuration) };
   }), e => e.status === 409);
   await assert.rejects(executionPreview(engineDir, home, 'run', {}, async () => { throw new Error('sensitive raw stdout'); }), e => e.status === 503 && !e.message.includes('sensitive'));
+});
+
+test('execution preview distinguishes direct API billing from CLI subscriptions', async () => {
+  const engineDir = path.join(tmp, 'api-preview-engine');
+  fs.mkdirSync(engineDir);
+  fs.writeFileSync(path.join(engineDir, 'providers.json'), JSON.stringify({ account1: { adaptador: 'openai-api', modelo: 'fixture-model', env: { OPENAI_API_KEY: 'private-test-value' } } }));
+  const configuration = { roles: Object.fromEntries(['spec_writer', 'builder', 'reviewer', 'assistant', 'vault_prompt'].map(role => [role, { provider: role === 'builder' ? 'account1' : 'claude', model: 'default' }])), fallback: [], limits: {}, autoPR: false, autoMergeBajo: false, prRemote: 'origin' };
+  const r = await executionPreview(engineDir, home, 'run', {}, async () => ({ stdout: JSON.stringify(configuration) }));
+  assert.equal(r.providers.builder.adapter, 'openai-api');
+  assert.match(r.providers.builder.billing, /API directa.*facturado/);
+  assert.match(executionReviewText(r), /no usa la suscripción del CLI/);
+  assert.doesNotMatch(JSON.stringify(r), /private-test-value|OPENAI_API_KEY/);
 });
 
 test('server uses the same provider file for configuration, review and child environment', async () => {
