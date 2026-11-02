@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { Worker } from 'node:worker_threads';
 
 export function createIndexService() {
@@ -46,8 +47,18 @@ export function createIndexService() {
     await Promise.all([...workers.values()].map(e => { clearTimeout(e.timer); return e.worker.terminate(); }));
     workers.clear();
   }
+  // Cierra el índice de un proyecto (p. ej. antes de borrar su carpeta: SQLite mantiene el fichero abierto)
+  async function forget(home) {
+    for (const [key, entry] of [...workers]) {
+      if (path.resolve(key).toLowerCase() !== path.resolve(home).toLowerCase()) continue;
+      workers.delete(key); clearTimeout(entry.timer);
+      for (const { reject } of entry.pending.values()) reject(Object.assign(new Error('El índice se ha cerrado'), { status: 503 }));
+      entry.pending.clear();
+      await entry.worker.terminate();
+    }
+  }
   function invalidate() {
     for (const entry of workers.values()) entry.worker.postMessage({ method: 'invalidate' });
   }
-  return { call, close, invalidate };
+  return { call, close, invalidate, forget };
 }

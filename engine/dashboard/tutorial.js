@@ -1,62 +1,64 @@
-import { E } from './ui.js';
+import { E, getJson, postJson, toast } from './ui.js';
 import { DESIGN_STAGES, DEV_STAGES } from './stages.js';
-import { LESSONS, initialProgress, loadProgress, saveProgress, transition } from './tutorial-model.js';
+import { DEMO, PASOS, evaluar, initialProgress, loadProgress, saveProgress, transition } from './tutorial-model.js';
 
-export function bindTutorial(getView) {
-  let state = initialProgress(), error = '', mode = 'welcome', returnFocus = null;
-  let diagnosticsResult = null;
+// Tutorial interactivo: un panel guía (no modal) que recorre el panel real sobre el proyecto «demo» que genera él mismo.
+// app = { vista(), proyecto(), seleccionar(nombre), recargar() }
+export function bindTutorial(app) {
+  let state = initialProgress(), error = '', mode = 'welcome', returnFocus = null, diagnosticsResult = null;
+  let snap = {}, ocupado = false, trabajando = '', mensaje = '', min = false, demoInfo = null;
   try { state = loadProgress(localStorage); }
   catch { error = 'No se pudo leer el progreso local. Puedes usar el tutorial, pero no se garantiza conservarlo.'; }
+
   const dialog = document.createElement('dialog');
   dialog.id = 'tutorial-dialog';
   dialog.setAttribute('aria-labelledby', 'tutorial-title');
-  document.body.append(dialog);
+  const panel = document.createElement('aside');
+  panel.id = 'tutorial-panel'; panel.className = 'tut-panel'; panel.hidden = true;
+  panel.setAttribute('aria-label', 'Tutorial interactivo');
   const help = document.createElement('button');
   help.type = 'button'; help.className = 'btn sec sm tutorial-help';
   help.textContent = 'Ayuda de esta fase';
-  document.body.append(help);
+  document.body.append(dialog, panel, help);
+
   const persist = () => {
     try { saveProgress(localStorage, state); error = ''; }
-    catch { error = 'No se pudo guardar la preferencia o el progreso local. Se conservará solo mientras esta página siga abierta.'; }
-    help.hidden = !state.enabled;
+    catch { error = 'No se pudo guardar el progreso local. Se conservará solo mientras esta página siga abierta.'; }
+    help.hidden = !state.enabled || state.activo;
   };
+  const set = (action, extra) => { state = transition(state, action, extra); persist(); };
+
+  // ── Diálogo: bienvenida, configuración, ayuda por fases y diagnóstico ──
   const show = next => {
     mode = next;
     if (!dialog.open) { returnFocus = document.activeElement; dialog.showModal(); }
-    paint();
+    paintDialog();
   };
   function close() {
     dialog.close();
     const target = returnFocus && returnFocus !== document.body && returnFocus.isConnected && returnFocus.getClientRects().length ? returnFocus : document.getElementById('more');
     target?.focus();
   }
-  function paint() {
-    const lesson = { ...LESSONS[state.step] }, done = state.completed.includes(lesson.key);
-    if (lesson.key === 'chat' && state.decision === 'rejected') lesson.result = 'Propuesta rechazada en la demo. La copia didáctica no se ha modificado.';
+  function paintDialog() {
     let title, body;
+    const empezar = state.paso || state.hechos.length ? 'Continuar el tutorial' : 'Empezar el tutorial interactivo';
     if (mode === 'welcome') {
       title = 'Aprende a usar tu Software Factory';
-      body = '<p>Recorre las fases con una demo ficticia. No necesitas credenciales, no se modifica tu repositorio y no se consume IA.</p><div class="actions"><button class="btn" data-tutorial="start">Aprender con la demo</button><button class="btn sec" data-tutorial="skip">Continuar sin tutorial</button></div><p class="muted small">Puedes cambiarlo después en Más → Configuración general.</p>';
+      body = `<p>El tutorial crea un proyecto de práctica llamado <b>demo</b> y te guía paso a paso por el panel real: Diseño, tareas, motor, documentos y chat. Tú haces cada paso; el tutorial comprueba que está hecho.</p><p>No necesitas credenciales ni se consume IA: el motor y el chat se simulan. Al terminar, el demo se borra.</p><div class="actions"><button class="btn" data-tutorial="start">${empezar}</button><button class="btn sec" data-tutorial="skip">Ahora no</button></div><p class="muted small">Puedes empezarlo cuando quieras desde Más → Configuración general.</p>`;
     } else if (mode === 'settings') {
       title = 'Configuración general';
-      body = `<p>Tutorial: <strong>${state.enabled ? 'activado' : 'desactivado'}</strong>. Las preferencias se guardan en este navegador; no se comparten entre equipos.</p><div class="actions"><button class="btn" data-tutorial="${state.enabled ? 'disable' : 'enable'}">${state.enabled ? 'Desactivar ayudas' : 'Activar ayudas'}</button><button class="btn sec" data-tutorial="start">Continuar demo</button><button class="btn sec" data-tutorial="reset">Reiniciar progreso…</button><button class="btn sec" data-tutorial="help">Ayuda por fases</button><button class="btn sec" data-tutorial="diagnostics">Diagnóstico local</button></div><p class="small">Desactivar el tutorial solo oculta las ayudas. No desactiva confirmaciones, controles de gasto ni protecciones. Los proveedores de IA siguen configurándose en su vista.</p>`;
+      body = `<p>Ayudas: <strong>${state.enabled ? 'activadas' : 'desactivadas'}</strong>. Las preferencias y el progreso del tutorial se guardan en este navegador.</p><div class="actions"><button class="btn" data-tutorial="start">${empezar}</button><button class="btn sec" data-tutorial="${state.enabled ? 'disable' : 'enable'}">${state.enabled ? 'Desactivar ayudas' : 'Activar ayudas'}</button><button class="btn sec" data-tutorial="reset">Reiniciar el tutorial…</button>${demoInfo?.existe ? '<button class="btn sec" data-tutorial="borrar-demo">Borrar el proyecto demo</button>' : ''}<button class="btn sec" data-tutorial="help">Ayuda por fases</button><button class="btn sec" data-tutorial="diagnostics">Diagnóstico local</button></div><p class="small">Desactivar las ayudas no desactiva confirmaciones, controles de gasto ni protecciones. Los proveedores de IA se configuran en su vista.</p>`;
     } else if (mode === 'reset') {
       title = '¿Reiniciar el tutorial?';
-      body = '<p>Solo se borrarán los pasos y la nota ficticia del tutorial. No cambia ningún proyecto ni su historial.</p><div class="actions"><button class="btn" data-tutorial="confirm-reset">Reiniciar tutorial</button><button class="btn sec" data-tutorial="settings">Cancelar</button></div>';
+      body = '<p>Vuelves al primer paso. El demo se generará limpio otra vez al empezar; no se toca ningún otro proyecto.</p><div class="actions"><button class="btn" data-tutorial="confirm-reset">Reiniciar</button><button class="btn sec" data-tutorial="settings">Cancelar</button></div>';
     } else if (mode === 'help') {
       title = 'Cómo interactuar con cada fase';
-      const current = getView();
+      const current = app.vista();
       const stages = current === 'diseno' ? DESIGN_STAGES : current === 'desarrollo' ? DEV_STAGES : [...DESIGN_STAGES, ...DEV_STAGES];
-      body = `<p>Ayuda informativa: abrirla no ejecuta acciones. Las operaciones de tu proyecto siguen siendo reales y pueden consumir cuota.</p>${stages.map(s => `<details><summary>${E(s.nombre)} · ${E(s.corto)}</summary><p>${E(s.que)}</p><dl><dt>Quién</dt><dd>${E(s.quien)}</dd><dt>Preparar</dt><dd>${E(s.entra)}</dd><dt>Revisar el resultado</dt><dd>${E(s.sale)}</dd><dt>Cuándo avanzar</dt><dd>${E(s.listo)}</dd></dl></details>`).join('')}<button class="btn" data-tutorial="start">Practicar sin cuota</button>`;
-    } else if (mode === 'diagnostics') {
+      body = `<p>Ayuda informativa: abrirla no ejecuta acciones. Las operaciones de tu proyecto son reales y pueden consumir cuota.</p>${stages.map(s => `<details><summary>${E(s.nombre)} · ${E(s.corto)}</summary><p>${E(s.que)}</p><dl><dt>Quién</dt><dd>${E(s.quien)}</dd><dt>Preparar</dt><dd>${E(s.entra)}</dd><dt>Revisar el resultado</dt><dd>${E(s.sale)}</dd><dt>Cuándo avanzar</dt><dd>${E(s.listo)}</dd></dl></details>`).join('')}<button class="btn" data-tutorial="start">Practicar con el demo</button>`;
+    } else {
       title = 'Diagnóstico local';
       body = '<p id="tutorial-diagnostics" role="status">Comprobando herramientas sin ejecutar IA…</p><p class="small">No se comprueba el inicio de sesión ni la cuota: eso depende del proveedor. La descarga solo contiene los datos mostrados; no se envía a nadie. No incluyas credenciales en mensajes de soporte.</p><button class="btn sec" data-tutorial="export-diagnostics" disabled>Descargar diagnóstico revisado</button><button class="btn sec" data-tutorial="settings">Volver</button>';
-    } else {
-      title = `${state.step + 1}/${LESSONS.length} · ${lesson.nombre}`;
-      const demoExtra = lesson.key === 'documentos'
-        ? `<label>Nota ficticia<textarea id="tutorial-note" maxlength="2000" rows="4">${E(state.note)}</textarea></label>`
-        : lesson.key === 'chat' ? state.decision === 'accepted' ? `<p>Nota ficticia tras aceptar:</p><pre class="tutorial-diff">${E(state.note)}</pre>` : `<p>Propuesta simulada para la nota:</p><pre class="tutorial-diff">- ${E(state.note)}\n+ Las cantidades deben ser positivas y enteras.</pre>` : '';
-      body = `<p class="tutorial-banner" role="status">Demo: datos y resultados simulados; sin consumo de IA.</p><p>${E(lesson.que)}</p><dl><dt>Quién interviene</dt><dd>${E(lesson.quien)}</dd><dt>Qué preparas</dt><dd>${E(lesson.entra)}</dd><dt>Qué revisar</dt><dd>${E(lesson.sale)}</dd><dt>Cuándo avanzar</dt><dd>${E(lesson.listo)}</dd></dl>${demoExtra}<div class="actions"><button class="btn" data-tutorial="complete">${E(lesson.action)}</button>${lesson.key === 'chat' ? '<button class="btn sec" data-tutorial="reject">Rechazar propuesta simulada</button>' : ''}</div>${done ? `<p class="tutorial-result" role="status">${E(lesson.result)}</p>` : ''}<div class="actions tutorial-navigation"><button class="btn sec" data-tutorial="back"${state.step === 0 ? ' disabled' : ''}>Anterior</button>${state.step < LESSONS.length - 1 ? `<button class="btn" data-tutorial="next"${done ? '' : ' disabled'}>Siguiente</button>` : `<button class="btn" data-tutorial="close"${done ? '' : ' disabled'}>Volver a mi proyecto</button>`}<button class="btn sec" data-tutorial="close">Salir y retomar después</button></div>`;
     }
     dialog.innerHTML = `<header class="tutorial-header"><h2 id="tutorial-title" tabindex="-1">${E(title)}</h2><button class="btn sec sm" data-tutorial="${mode === 'welcome' ? 'skip' : 'close'}" aria-label="Cerrar">Cerrar</button></header>${error ? `<p role="alert" class="tutorial-error">${E(error)}</p>` : ''}${body}`;
     dialog.querySelector('#tutorial-title').focus();
@@ -66,21 +68,7 @@ export function bindTutorial(getView) {
     if (!action) return;
     if (action === 'close') { close(); return; }
     if (['settings', 'reset', 'help'].includes(action)) { show(action); return; }
-    if (action === 'diagnostics') {
-      diagnosticsResult = null;
-      show(action);
-      try {
-        const { getJson } = await import('./ui.js');
-        const data = await getJson('/api/diagnostics');
-        if (mode !== 'diagnostics' || !dialog.open) return;
-        diagnosticsResult = data;
-        dialog.querySelector('#tutorial-diagnostics').innerHTML = `<strong>Versión ${E(data.application.version)} · ${E(data.platform)} · Node ${E(data.node)}</strong><ul>${data.tools.map(t => `<li>${E(t.name)}: ${t.available ? 'disponible' : 'no encontrado o no ejecutable'}</li>`).join('')}</ul><details><summary>Revisar todos los datos de la descarga</summary><pre>${E(JSON.stringify(data, null, 2))}</pre></details>`;
-        dialog.querySelector('[data-tutorial="export-diagnostics"]').disabled = false;
-      } catch (e) {
-        if (mode === 'diagnostics' && dialog.open) dialog.querySelector('#tutorial-diagnostics').textContent = `No se pudo obtener el diagnóstico: ${e.message}`;
-      }
-      return;
-    }
+    if (action === 'diagnostics') { diagnostico(); return; }
     if (action === 'export-diagnostics') {
       if (!diagnosticsResult || mode !== 'diagnostics') return;
       const url = URL.createObjectURL(new Blob([JSON.stringify(diagnosticsResult, null, 2)], { type: 'application/json' }));
@@ -88,38 +76,153 @@ export function bindTutorial(getView) {
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       return;
     }
-    if (action === 'start') { state = transition(state, 'enable'); persist(); show('demo'); return; }
-    if (action === 'skip') { state = transition(state, action); persist(); if (error) show('settings'); else close(); return; }
-    if (action === 'enable' || action === 'disable') { state = transition(state, action); persist(); show('settings'); return; }
-    if (action === 'confirm-reset') { state = transition(state, 'reset'); persist(); show('settings'); return; }
-    if (mode !== 'demo') return;
-    if (action === 'complete' || action === 'reject') {
-      const note = dialog.querySelector('#tutorial-note');
-      if (note) state.note = note.value.slice(0, 2000);
-      if (LESSONS[state.step].key === 'chat' && action !== 'reject') state.note = 'Las cantidades deben ser positivas y enteras.';
-      if (LESSONS[state.step].key === 'chat') state.decision = action === 'reject' ? 'rejected' : 'accepted';
-      state = transition(state, 'complete');
-      persist(); paint();
-      if (action === 'reject') dialog.querySelector('.tutorial-result').textContent = 'Propuesta rechazada en la demo. La copia didáctica no se ha modificado.';
-      return;
-    }
-    state = transition(state, action); persist(); paint();
-  });
-  dialog.addEventListener('input', event => {
-    if (event.target.id !== 'tutorial-note') return;
-    state.note = event.target.value.slice(0, 2000); persist();
-    const alert = dialog.querySelector('.tutorial-error');
-    if (error && !alert) { const p = document.createElement('p'); p.className = 'tutorial-error'; p.setAttribute('role', 'alert'); p.textContent = error; dialog.prepend(p); }
-    else if (!error && alert) alert.remove();
+    if (action === 'start') { close(); empezar(); return; }
+    if (action === 'skip') { set('skip'); if (error) show('settings'); else close(); return; }
+    if (action === 'enable' || action === 'disable') { set(action); show('settings'); return; }
+    if (action === 'confirm-reset') { set('reset'); paintPanel(); show('settings'); return; }
+    if (action === 'borrar-demo') { close(); await borrarDemo(false); }
   });
   dialog.addEventListener('cancel', event => {
     event.preventDefault();
-    if (mode === 'welcome') { state = transition(state, 'skip'); persist(); }
+    if (mode === 'welcome') set('skip');
     if (error) show('settings'); else close();
   });
+  async function diagnostico() {
+    diagnosticsResult = null;
+    show('diagnostics');
+    try {
+      const data = await getJson('/api/diagnostics');
+      if (mode !== 'diagnostics' || !dialog.open) return;
+      diagnosticsResult = data;
+      dialog.querySelector('#tutorial-diagnostics').innerHTML = `<strong>Versión ${E(data.application.version)} · ${E(data.platform)} · Node ${E(data.node)}</strong><ul>${data.tools.map(t => `<li>${E(t.name)}: ${t.available ? 'disponible' : 'no encontrado o no ejecutable'}</li>`).join('')}</ul><details><summary>Revisar todos los datos de la descarga</summary><pre>${E(JSON.stringify(data, null, 2))}</pre></details>`;
+      dialog.querySelector('[data-tutorial="export-diagnostics"]').disabled = false;
+    } catch (e) {
+      if (mode === 'diagnostics' && dialog.open) dialog.querySelector('#tutorial-diagnostics').textContent = `No se pudo obtener el diagnóstico: ${e.message}`;
+    }
+  }
+
+  // ── Panel guía ──
+  function empezar() {
+    set('start', { anterior: app.proyecto() });
+    min = false; mensaje = ''; panel.hidden = false;
+    paintPanel(); tick();
+    panel.querySelector('h2')?.focus();
+  }
+  function salir() {
+    set('pause'); panel.hidden = true; quitarFoco();
+    toast('Tutorial en pausa. Retómalo desde Más → Configuración general. El demo sigue ahí hasta que lo borres.');
+  }
+  const paso = () => PASOS[state.paso];
+  const hecho = () => state.hechos.includes(paso().key);
+  function botonesAccion(p) {
+    const dis = trabajando ? ' disabled' : '';
+    if (p.accion === 'generar') return `<button class="btn" type="button" data-tut="generar"${dis}>${trabajando === 'generar' ? 'Generando… (unos segundos)' : demoInfo?.existe ? 'Generar el demo limpio otra vez' : 'Generar el demo'}</button>`;
+    if (p.accion === 'simular') return `<button class="btn" type="button" data-tut="simular"${dis || ((demoInfo?.motor || 0) >= (demoInfo?.etapas?.length || 7) ? ' disabled' : '')}>${trabajando === 'simular' ? 'Simulando…' : 'Simular siguiente etapa'}</button><span class="muted small"> Etapa ${Math.min(demoInfo?.motor || 0, 7)}/7</span>`;
+    if (p.accion === 'pausa') return `<button class="btn" type="button" data-tut="pausa"${dis}>Simular pausa por cuota</button> <button class="btn sec" type="button" data-tut="reanudar"${dis}>Reanudar</button>`;
+    if (p.accion === 'borrar') return `<button class="btn" type="button" data-tut="borrar"${dis}>${trabajando === 'borrar' ? 'Borrando…' : 'Borrar el demo y salir'}</button>`;
+    return '';
+  }
+  function paintPanel() {
+    if (panel.hidden) return;
+    const p = paso(), ok = hecho(), ultimo = state.paso === PASOS.length - 1;
+    const sinDemo = demoInfo && !demoInfo.existe && !['generar', 'fin'].includes(p.key);
+    const fueraDemo = demoInfo?.existe && app.proyecto() !== DEMO && p.key !== 'generar';
+    const aviso = sinDemo ? `<p class="tut-aviso" role="alert">El proyecto demo no existe. <button class="lnk" type="button" data-tut="generar">Generarlo de nuevo</button></p>`
+      : fueraDemo ? `<p class="tut-aviso" role="alert">Estás en «${E(app.proyecto())}». El tutorial trabaja sobre el demo. <button class="lnk" type="button" data-tut="ir-demo">Volver al demo</button></p>` : '';
+    panel.classList.toggle('min', min);
+    panel.innerHTML = `<header class="tut-head"><span class="tut-n">Tutorial · ${state.paso + 1}/${PASOS.length} · ${E(p.fase)}</span><button class="iconbtn" type="button" data-tut="min" aria-label="${min ? 'Desplegar' : 'Plegar'} el tutorial" aria-expanded="${!min}">${min ? '▴' : '▾'}</button><button class="iconbtn" type="button" data-tut="salir" aria-label="Salir del tutorial" title="Salir (puedes retomarlo luego)">✕</button></header>
+      <div class="tut-bar" aria-hidden="true"><i style="width:${Math.round(state.hechos.length / PASOS.length * 100)}%"></i></div>
+      <div class="tut-body"><h2 tabindex="-1">${E(p.titulo)}</h2><p>${E(p.texto)}</p>
+      <p class="tut-haz"><b>Haz:</b> ${E(p.haz)}</p>${aviso}
+      ${botonesAccion(p) ? `<div class="actions">${botonesAccion(p)}</div>` : ''}
+      ${mensaje ? `<p class="tut-msg" role="status">${E(mensaje)}</p>` : ''}
+      <p class="tut-estado ${ok ? 'ok' : ''}" role="status">${ok ? '✔ Paso completado' : '… Esperando a que lo hagas'}</p>
+      <div class="actions tut-nav"><button class="btn sec sm" type="button" data-tut="back"${state.paso === 0 ? ' disabled' : ''}>Anterior</button>${ultimo ? '' : `<button class="btn sm" type="button" data-tut="next"${ok ? '' : ' disabled'}>Siguiente</button><button class="lnk small" type="button" data-tut="saltar">Saltar este paso</button>`}</div></div>`;
+    resaltar();
+  }
+  function quitarFoco() { document.querySelectorAll('.tut-foco').forEach(el => el.classList.remove('tut-foco')); }
+  function resaltar() {
+    const p = paso(), sel = !panel.hidden && !hecho() && p.foco ? p.foco : '';
+    document.querySelectorAll('.tut-foco').forEach(el => { if (!sel || !el.matches(sel)) el.classList.remove('tut-foco'); });
+    if (sel) document.querySelectorAll(sel).forEach(el => el.classList.add('tut-foco'));
+  }
+
+  // Foto de lo necesario para comprobar el paso actual (solo pide lo que ese paso necesita)
+  async function tick() {
+    if (panel.hidden || ocupado || document.hidden) return;
+    ocupado = true;
+    try {
+      const p = paso(), need = new Set(['demo', ...(p.necesita || [])]);
+      demoInfo = await getJson('/api/tutorial/demo');
+      snap = { demo: demoInfo, proyecto: app.proyecto(), vista: app.vista(), hash: decodeURIComponent(location.hash) };
+      if (demoInfo.existe) {
+        const q = `project=${DEMO}`;
+        if (need.has('design')) snap.design = await getJson(`/api/design?${q}&fase=todas&all=1`);
+        if (need.has('status')) snap.status = await getJson(`/api/status?${q}`);
+        if (need.has('chat')) { const c = await getJson(`/api/chat?${q}&id=tutorialdemo`); snap.chat = { aplicado: (c.mensajes || []).some(m => (m.cambios || []).some(x => x.aplicado)) }; }
+      }
+      const antes = hecho();
+      state = evaluar(state, snap);
+      if (!antes && hecho()) { persist(); mensaje = ''; }
+    } catch { /* el siguiente intento lo vuelve a probar */ }
+    finally { ocupado = false; }
+    paintPanel();
+  }
+  async function hacer(nombre, fn) {
+    if (trabajando) return;
+    trabajando = nombre; mensaje = ''; paintPanel();
+    try { await fn(); }
+    catch (e) { mensaje = e.message; toast(e.message, 'bad'); }
+    finally { trabajando = ''; }
+    await tick();
+  }
+  async function borrarDemo(terminar) {
+    await hacer('borrar', async () => {
+      const volver = state.anterior;
+      if (app.proyecto() === DEMO) await app.seleccionar(volver, { sinDemo: true });   // primero sale del demo: que nada lo esté leyendo
+      await postJson('/api/tutorial/demo/borrar', {});
+      if (terminar) { set('finish'); panel.hidden = true; quitarFoco(); toast('Tutorial terminado. El demo se ha borrado.'); }
+      else toast('Demo borrado');
+      await app.seleccionar(volver, { sinDemo: true });
+    });
+  }
+  panel.addEventListener('click', async e => {
+    const b = e.target.closest('[data-tut]'); if (!b) return;
+    const a = b.dataset.tut;
+    if (a === 'min') { min = !min; paintPanel(); return; }
+    if (a === 'salir') { salir(); return; }
+    if (a === 'back' || a === 'next' || a === 'saltar') { set(a); mensaje = ''; paintPanel(); panel.querySelector('h2')?.focus(); tick(); return; }
+    if (a === 'ir-demo') { await app.seleccionar(DEMO); tick(); return; }
+    if (a === 'generar') {
+      await hacer('generar', async () => {
+        const r = await postJson('/api/tutorial/demo', {});
+        if (r.respaldo) toast('Había otro proyecto «demo»: se ha apartado como copia de respaldo, sin borrarlo.');
+        await app.seleccionar(DEMO);
+      });
+      return;
+    }
+    if (a === 'simular' || a === 'pausa' || a === 'reanudar') {
+      await hacer(a, async () => {
+        const r = await postJson('/api/tutorial/simular', { project: DEMO, etapa: a === 'simular' ? 'siguiente' : a });
+        mensaje = r.mensaje || '';
+        if (a !== 'simular') set('event', { tipo: a });
+        await app.recargar();
+      });
+      return;
+    }
+    if (a === 'borrar') await borrarDemo(true);
+  });
+  window.addEventListener('factory:tutorial', e => {
+    if (!state.activo || e.detail?.proyecto !== DEMO) return;
+    set('event', e.detail); tick();
+  });
+  setInterval(tick, 2000);
+  setInterval(() => { if (!panel.hidden) resaltar(); }, 500);
+
   help.addEventListener('click', () => show('help'));
-  help.hidden = !state.enabled;
-  document.getElementById('general-settings').addEventListener('click', () => show('settings'));
+  help.hidden = !state.enabled || state.activo;
+  document.getElementById('general-settings').addEventListener('click', async () => { try { demoInfo = await getJson('/api/tutorial/demo'); } catch { /* sin datos del demo */ } show('settings'); });
   document.getElementById('tutorial-open').addEventListener('click', () => show('help'));
-  if (!state.offered) show('welcome');
+  if (state.activo) { panel.hidden = false; paintPanel(); tick(); }
+  else if (!state.offered) show('welcome');
 }

@@ -28,7 +28,7 @@
 html{color-scheme:light}:root[data-theme="dark"]{color-scheme:dark}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 var(--font);-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-.wrap{max-width:1280px;margin:0 auto;padding:12px 20px 18px;height:100vh;min-height:640px;display:flex;flex-direction:column}
+.wrap{max-width:1280px;margin:0 auto;padding:12px 20px 18px;min-height:100vh;display:flex;flex-direction:column}
 
 /* tipografía */
 .h0{font-size:20px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
@@ -72,13 +72,13 @@ header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:6px 0 10p
 .main{flex:1;min-width:0}
 .kpi{font-size:20px;font-weight:700;letter-spacing:-.01em}
 .sub{font-size:12.5px;color:var(--muted);margin-top:3px;line-height:1.4}
-.fit{--ch:30vh;max-height:var(--ch);overflow:auto;overscroll-behavior:contain}
+.fit{max-height:none;overflow:visible}
 .fit.tall{--ch:38vh}.fit.short{--ch:24vh}
-.fill{min-height:230px;grid-template-rows:minmax(0,1fr);margin-bottom:0}
-.fill.rows2{grid-template-rows:repeat(2,minmax(0,1fr));min-height:300px}
-.fill>.card{max-height:none;height:100%;min-height:0}
+.fill{grid-auto-rows:auto;align-items:start;margin-bottom:0}
+.fill.rows2{grid-template-rows:auto}
+.fill>.card{max-height:none;height:auto;min-height:0}
 #detail.on{flex:1;display:flex;flex-direction:column;min-height:0}
-#detail>*{flex-shrink:0}#detail>.fill{flex:1 1 0}
+#detail>*{flex-shrink:0}#detail>.fill{flex:none}
 section{display:none}section.on{display:block;animation:fade .2s ease}
 @keyframes fade{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 .hint{text-align:center;color:var(--muted);margin:30px 0}
@@ -202,10 +202,10 @@ dialog::backdrop{background:rgba(0,0,0,.4);backdrop-filter:blur(3px)}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (max-width:900px){.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:640px){.cols3{grid-template-columns:1fr}.wrap{height:auto;min-height:100vh}.fill,.fill.rows2{min-height:0}.fill>.card{height:auto;max-height:50vh}.live{margin-left:0}}
+@media (max-width:640px){.cols3{grid-template-columns:1fr}.wrap{height:auto;min-height:100vh}.fill,.fill.rows2{min-height:0}.fill>.card{height:auto;max-height:none}.live{margin-left:0}}
 
 .next-card.nc1{display:flex;align-items:baseline;gap:10px;overflow:hidden;white-space:nowrap}.next-card.nc1 b{flex:0 0 auto}.next-card.nc1 .desc{overflow:hidden;text-overflow:ellipsis;min-width:0}
-#design-body{flex:1 1 0;display:flex;flex-direction:column;min-height:0}
+#design-body{display:flex;flex-direction:column;min-height:0}
 #design-body>*{flex-shrink:0}#design-body>.fill{flex:1 1 0}
 
 /* trazabilidad */
@@ -248,7 +248,7 @@ dialog::backdrop{background:rgba(0,0,0,.4);backdrop-filter:blur(3px)}
 .co.flash{outline:2px solid var(--accent);outline-offset:2px;transition:outline-color .3s}
 
 /* estructura por objetos: barra lateral ocultable + tablas de Specs y Tareas */
-.app{display:grid;grid-template-columns:236px minmax(0,1fr);height:100vh;transition:grid-template-columns .2s ease}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh;transition:grid-template-columns .2s ease}
 .app.collapsed{grid-template-columns:64px minmax(0,1fr)}
 .app>.wrap{max-width:none;margin:0;min-width:0}
 .side{background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:12px 10px;gap:6px;min-height:0;overflow:auto;min-width:0}
@@ -273,7 +273,7 @@ svg.ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;st
 .pv-q{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:8px}
 .app.collapsed .lb,.app.collapsed .nn,.app.collapsed .brandrow .brand,.app.collapsed .side .psel,.app.collapsed .nav .ng{display:none}
 .app.collapsed .nav a{justify-content:center;padding:9px 0}.app.collapsed .brandrow{flex-direction:column}
-.oview{flex:1 1 0;min-height:0;overflow:auto;padding-bottom:20px}
+.oview{min-height:0;padding-bottom:20px}
 .otools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .opag{display:flex;gap:12px;align-items:center;justify-content:center;margin:12px 0 0}
 .filters{display:flex;gap:6px;flex-wrap:wrap}.filter{border:1px solid var(--line-strong);background:var(--card);border-radius:999px;padding:5px 12px;font:600 13px var(--font);color:var(--muted);cursor:pointer}
@@ -486,6 +486,23 @@ body::before{background:radial-gradient(52rem 34rem at 88% -8%,color-mix(in srgb
 .tutorial-help[hidden] { display:none; }
 .tutorial-navigation { margin-top:20px; flex-wrap:wrap; }
 @media (max-width:600px) { #tutorial-dialog { padding:16px; } .tutorial-help { top:auto; bottom:16px; } }
+/* Tutorial interactivo: panel guía no modal y resaltado del elemento que hay que usar */
+.tut-panel{position:fixed;right:18px;bottom:18px;z-index:60;width:min(380px,calc(100vw - 36px));max-height:min(70vh,560px);overflow:auto;background:var(--card);color:var(--text);border:1px solid var(--accent);border-radius:16px;box-shadow:var(--pop)}
+.tut-panel[hidden]{display:none}
+.tut-head{display:flex;align-items:center;gap:6px;padding:8px 10px 6px 14px;position:sticky;top:0;background:var(--card)}
+.tut-n{font:600 12px var(--font);color:var(--accent-t);margin-right:auto}
+.tut-head .iconbtn{width:26px;height:26px;display:grid}
+.tut-bar{height:3px;background:var(--line);margin:0 14px}.tut-bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.tut-body{padding:6px 14px 12px}.tut-body h2{font-size:1.05rem;margin:6px 0}.tut-body p{margin:8px 0;line-height:1.5;font-size:13.5px}
+.tut-haz{background:color-mix(in srgb,var(--accent) 10%,transparent);border-radius:10px;padding:8px 10px}
+.tut-estado{font-weight:600;color:var(--muted)}.tut-estado.ok{color:var(--ok,#15803D)}
+.tut-aviso{border:1px solid var(--warn,#B45309);border-radius:10px;padding:8px 10px}
+.tut-msg{font-style:italic}
+.tut-nav{align-items:center;flex-wrap:wrap}
+.tut-panel.min{max-height:none}.tut-panel.min .tut-body,.tut-panel.min .tut-bar{display:none}
+.tut-foco{outline:3px solid var(--accent)!important;outline-offset:3px;border-radius:12px;animation:tut-pulso 1.6s ease-in-out infinite}
+@keyframes tut-pulso{50%{outline-color:color-mix(in srgb,var(--accent) 35%,transparent)}}
+@media (prefers-reduced-motion:reduce){.tut-foco{animation:none}}
 
 /* Desplegables con el mismo diseño que el selector de proyecto (campo oscuro redondeado, chevron y foco violeta) */
 .fsel{display:inline-block}
