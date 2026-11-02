@@ -49,6 +49,7 @@ Decisión del usuario (2026-11-02): todo lo de F4 que es responsabilidad suya y 
 - Fallo real encontrado: el renombrado final de copia/restauración podía fallar con EPERM/EBUSY en Windows (antivirus). `project-backup.js` reintenta ahora hasta 8 veces con espera creciente (test nuevo en `project-backup.test.js`).
 - Duración: 7–21 min según la carga del equipo; la CI la descubre sola (`local-regression.yml`, límite 30 min).
 - No sustituye al piloto real (F5.1) ni a las pruebas con proveedores reales (F5.3/F5.4).
+- Decisión del usuario (2026-11-02): no autorizar todavía cuota para F5.3. F5.4 (publicación real o pausa real de proveedor) y F5.1 (piloto en un proyecto consentido) también la necesitan, y F5.5 depende de la Fase final; quedan en espera de autorización. La pausa por cuota y la restauración ya están cubiertas en simulación.
 
 ### F3 parcial: instalacion, recuperacion y distribucion verificables (2026-11-02)
 - Publicada la matriz de compatibilidad conocida y el protocolo para ensayar en Windows limpio en `GUIA_DISTRIBUCION.md`; `GUIA_CONFIGURACION.md` enlaza la base local observada.
