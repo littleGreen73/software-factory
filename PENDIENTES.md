@@ -37,7 +37,8 @@ injection y LangWatch; multiusuario/backend central. n8n queda solo como backlog
 ### F3 parcial: instalacion, recuperacion y distribucion verificables (2026-11-02)
 - Publicada la matriz de compatibilidad conocida y el protocolo para ensayar en Windows limpio en `GUIA_DISTRIBUCION.md`; `GUIA_CONFIGURACION.md` enlaza la base local observada.
 - La regresion automatizada ya cubre fixtures de empaquetado, firma con claves efimeras, actualizacion lado a lado, fallo durante copia y restauracion del proyecto con el motor anterior (`offline-package.test.js` y `project-backup.test.js`). No equivale a instalar desde cero ni a usar una identidad de firma confiable.
-- Pendiente humano: ejecutar el ensayo de Windows limpio sin datos ni credenciales reales; decidir/custodiar identidad y canal de firma; ejecutar `Portable distribution candidate` sobre el commit candidato y archivar el run, el SHA y su decision. No se publica ni distribuye una release desde esta fase.
+- Candidato de CI: `Portable distribution candidate` terminó en verde sobre `ef2d8c3622283e40e318ee8c43ecdac85739f94f` ([run 41484785591](https://github.com/littleGreen73/software-factory/actions/runs/41484785591)); el artifact `portable-candidate` caduca el 2026-11-16. Genera un ZIP temporal sin firma; no es una release ni se ha distribuido.
+- Pendiente humano: ejecutar el ensayo de Windows limpio sin datos ni credenciales reales y decidir/custodiar identidad y canal de firma. La evidencia de CI/fixtures no sustituye esas puertas.
 
 ### Notas F2 (API directa, 2026-11-02)
 - **Adaptadores:** OpenAI Chat Completions, Anthropic Messages, Gemini `generateContent` y DeepSeek Chat Completions. Los CLI existentes no cambian. Las claves y URLs base de cuentas personalizadas siguen cifradas con DPAPI.
