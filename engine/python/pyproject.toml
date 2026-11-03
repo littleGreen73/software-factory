@@ -7,7 +7,7 @@ name = "factory-parity-p0"
 version = "0.0.1"
 description = "Offline parity contracts and Windows feasibility probes; not a production engine"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["pydantic>=2.10,<3"]
 
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]

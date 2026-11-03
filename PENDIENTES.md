@@ -31,8 +31,8 @@ Copilot/Codex, `Models.vault_prompt`, paginación, filtro de dudas, chat/editor,
 verificador, independencia del revisor, cola global, agentes opcionales.
 
 **Decision vigente (2026-11-03):** el usuario reactiva la migracion a Python
-FastAPI + PydanticAI, anulando su aparcado anterior. Solo P0 esta autorizado
-para implementar ahora; PS+Node permanece en produccion hasta demostrar
+FastAPI + PydanticAI, anulando su aparcado anterior. P0 cerrado con excepcion
+autorizada y P1 iniciado; PS+Node permanece en produccion hasta demostrar
 paridad. Se conserva la boveda Markdown y se previenen cambios de estado
 ficticios (`approve` no equivale a completar). Sin n8n ni codigo del ZIP Gemini.
 
@@ -46,17 +46,33 @@ a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
 integrados. Nunca fusionar esta integracion en main hasta completar el motor
 Python y recibir orden explicita del usuario. P0 se reconstruye en
 `feat/py-p0-contratos`; `feat/py-core` queda preservada como historial.
-Windows limpio pendiente; no iniciar P1 por esta reorganizacion.
+Por orden explicita, Windows limpio, wheelhouse y paridad nativa en limpio
+pasan a P6 antes del corte. P1 se desarrolla en `feat/py-p1-nucleo`.
+
+**P1 bloque modelos/seleccion cerrado:** 42 tests nativos aprobados.
+Replay exacto de las 8 salidas `next` P0 y lectura de estados legacy sin
+perder metadatos; casos adicionales de fases, dependencias, urgencia,
+spec aprobada/implementada, propiedad, manual/espera y configuracion invalida.
+**P1 cerrado localmente:** `python -m pytest engine\python -q --durations=5`:
+135 aprobados / 50 omitidos explicitamente (48 suites legacy, replay PS sin
+`--legacy`, y symlink local sin privilegios). Incluye 88 tests nativos P1:
+cola global espera/reutiliza su propietario, FileShare.None PS/Python,
+escritura atomica, pausas, riesgo, logs, reservas/coste desconocido/topes,
+concurrencia entre procesos y recuperacion tras muerte del propietario.
+Main permanece d1b97e2 sin Python. PR [#23](https://github.com/littleGreen73/software-factory/pull/23)
+abierto hacia `integracion/python-engine`; resultado remoto en sus checks.
+Commits de implementacion: dba6013 y dd14e6b. No hay
+proveedores ni pipeline Python productivo; no se declara paridad completa.
 
 | Fase | Alcance | Puerta para avanzar/cortar |
 |---|---|---|
-| **P0: contrato y viabilidad (actual)** | `engine\python`: inventario exhaustivo de 21 suites PS + 27 Node, entradas/salidas, persistencia y codigos; oracle sintetico + pytest; prototipos venv/embebido y DPAPI ctypes | Prototipos locales verificados; falta certificar Windows limpio, wheels del stack y paridad nativa. No habilita motor Python |
-| P1: nucleo | Modelos Pydantic, lectura/configuracion compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Fixtures de contrato + aserciones de core/shared/budget/queue/recovery sin proveedores reales; escritura atomica y exclusion mutua |
+| **P0: cerrado con excepcion** | `engine\python`: inventario exhaustivo de 21 suites PS + 27 Node, entradas/salidas, persistencia y codigos; oracle sintetico + pytest; prototipos venv/embebido y DPAPI ctypes | Cerrado por orden del usuario sin Windows limpio; wheels/paridad nativa en limpio diferidos a P6. No habilita motor Python |
+| **P1: nucleo implementado, PR #23 abierto** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados. CI en checks del PR. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | P2: proveedores | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | Fakes locales de todos los adaptadores; no shell arbitrario ni secretos; reserva por llamada, USD desconocido no gratuito |
 | P3: pipeline | Worktrees, spec/build/review/gate/cierre, reviewer independiente, verifier y review-integrity | Replay E2E + fallos/reintentos/timeout; reviewer no puede editar; alto riesgo no se fusiona; aprobar no evita tests |
 | P4: API local | FastAPI en 127.0.0.1, token, Host/Origin, limites/caminos; el dashboard actual consume el backend compatible | Contratos HTTP Node actuales y negativos; sin CORS abierto, no localhost bypass, no exposicion de credenciales |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
-| P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas | Todas las suites/aserciones portadas, fixtures y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
+| P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 
 **P0 no acredita paridad:** `legacy-suites.json` congela hashes/aserciones y
 pytest ofrece su ejecucion legacy; cada suite sigue `python_parity: pending`.
@@ -84,7 +100,7 @@ probado aparte sin pip/red. No se promete un venv dentro del embebido ni un venv
 portable. El paquete actual no incluye FastAPI/PydanticAI, wheelhouse, modelo
 Ollama o firma. Windows limpio requiere VM/equipo apropiado y sigue pendiente.
 
-**Go/no-go:** GO para preparar el nucleo P1 cuando se autorice; NO-GO para
+**Go/no-go:** GO para implementar P1 por orden explicita; NO-GO para
 cambiar produccion o declarar paridad. P0 no llama proveedores: coste real de
 IA 0 llamadas / USD 0. Riesgos, evidencias y comandos en
 `engine\python\README.md`; no se inventan RAM, coste futuro o velocidad del motor

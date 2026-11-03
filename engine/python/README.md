@@ -13,7 +13,76 @@ desde main despues de integrar F5 y rendimiento. Sus PR nunca apuntan a
 main. No fusionar la integracion en main hasta completar el motor Python
 y recibir una orden explicita del usuario. La fase P0 limpia vive en
 `feat/py-p0-contratos`; `feat/py-core` se conserva como historial, sin
-reescritura forzada. Windows limpio sigue pendiente y P1 no se inicia.
+reescritura forzada. P0 cerrado por orden del usuario con Windows limpio,
+wheelhouse y paridad nativa en limpio diferidos a P6 antes del corte.
+P1 implementado y verificado localmente en `feat/py-p1-nucleo`;
+PR [#23](https://github.com/littleGreen73/software-factory/pull/23) abierto
+hacia integracion (resultado CI en sus checks). No habilita el motor Python productivo.
+
+`factory_core` contiene modelos Pydantic y seleccion offline compatible con
+las 8 salidas completas `next` del oracle. 42 pruebas de modelos/seleccion
+aprobadas. Lectura de estado conserva metadatos PS; claves Markdown son
+case-insensitive como `-match` de PowerShell. IDs que puedan escapar de
+directorios fallan explicitamente. Proveedores, pipeline y API vendran despues.
+
+## P1: nucleo offline
+
+`factory_core.Core` selecciona tareas desde la boveda, guarda el estado
+atomico y permite `status`, `pause` y `resume`, sin avanzar etapas ni rondas
+ficticiamente. No contiene `approve`, git, providers ni cierre de tareas:
+los worktrees, tests de gate y transacciones de cierre pertenecen a P3.
+`Configuration` recibe un mapa compatible con los fixtures P0; no evalua
+scripts PowerShell ni convierte automaticamente un PSD1 en codigo Python.
+El adaptador de configuracion/registro se conectara al incorporar entradas
+de proveedores/API/CLI, antes del corte por proyecto.
+
+La seleccion conserva urgencia primero, orden por nombre, fases abiertas
+(incluidas tareas manuales/en espera), dependencias resueltas por nombres
+done/discarded y aprobacion de spec. La eleccion entre varias specs con el
+mismo ID es determinista por nombre. Una tarea activa no se reemplaza:
+`next` levanta `ActiveTaskError` y exige reanudar. Esto evita perder el estado
+recuperable aunque el legacy pudiera sobrescribirlo.
+
+Los locks Windows usan `CreateFileW` con ShareMode=0 (compatibles con
+FileShare.None de PS), no la existencia de un fichero como indicador.
+Se liberan al salir/morir el proceso; un propietario externo no se ignora.
+La cola global espera la liberacion como PS; el lock de presupuesto tiene
+limite de 5 s y falla sin autorizar una llamada si no puede adquirirlo.
+Operaciones anidadas del mismo Core/hilo reutilizan su propietario, sin
+permitir la entrada de otro hilo, proceso o instancia.
+En POSIX se usa flock. State/budget usan temporales unicos, fsync y reemplazo
+atomico, con `.previous`; BOM legacy se acepta. JSON corrupto, claves
+duplicadas, numeros no finitos, rutas fuera de ambito y errores de escritura
+se propagan: nunca se reinicia el estado ni se autoriza una llamada por defecto.
+
+`BudgetLedger` mantiene exactamente version/total/tasks/pending y reserva
+antes de cada invocacion futura. Retry/fallback/chat cuentan; una reserva
+interrumpida sigue siendo desconocida. `complete(None)` no convierte USD
+desconocido en cero. Limites 0 son ilimitados; un tope monetario con USD
+desconocido impide otra reserva. `Core.reserve_call` persiste pausa
+`presupuesto` al alcanzar el limite, sin gastar ronda. Reanudar no devuelve
+cuota. Completar dos veces o medir un coste invalido falla explicitamente.
+Los limites de llamadas se leen sin perder precision; un tope monetario
+positivo que se redondearia a cero se rechaza.
+
+Uso de pruebas desde la raiz del repo (sin proveedores):
+
+```powershell
+python -m pytest engine\python -q
+python -m pytest engine\python\tests\test_core_selection.py engine\python\tests\test_core_storage.py engine\python\tests\test_core_budget.py engine\python\tests\test_core_recovery.py -q
+```
+
+La CI instala las dependencias declaradas del paquete y ejecuta P0+P1 junto
+con replay sintetico PS. Las 48 suites legacy siguen con paridad global
+pendiente: core/shared/resilience incluyen assertions de providers,
+prompts/gate/cierre que corresponden a P2/P3. No se certifica toda una suite
+solo porque su seleccion o presupuesto ya tenga tests nativos.
+
+Evidencia local final: `python -m pytest engine\python -q --durations=5`,
+135 aprobados / 50 omitidos explicitamente en 83.77 s. Son 88 tests nativos
+P1 aprobados mas P0; 48 suites legacy y replay necesitan `--legacy`.
+Un test local de symlink se omite por WinError 1314, no se declara aprobado.
+Presupuesto/DPAPI y archivos de prueba son sinteticos; 0 llamadas reales.
 
 ## Contrato verificable
 
