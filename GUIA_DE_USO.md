@@ -62,7 +62,14 @@ estan probados seguridad/configuracion y los endpoints de lectura, guardado,
 creacion/duplicado e indice de Documentos. Conserva BOM/CRLF y versiones del
 editor; guarda copia previa y rechaza cambios externos con 409. El indice
 SQLite sigue siendo derivado: una base corrupta se conserva para diagnostico,
-no se reinicia silenciosamente. Renombrado y otros endpoints siguen pendientes.
+no se reinicia silenciosamente.
+Renombrar/mover conserva alias y anclas de wikilinks, guarda copias y registra
+un journal antes de modificar documentos. Si se interrumpe, repetir la misma
+operacion permite reanudarla; nuevas escrituras esperan hasta resolverla.
+Un conflicto externo nunca se sobrescribe: se conservan journal y copias para
+recuperar. Resolver una duda requiere confirmacion expresa y la mueve a
+`revisar/resueltas/`, con fecha/estado y enlaces actualizados.
+El resto del dashboard y su paridad siguen pendientes; la API es experimental.
 
 ## 1. Qué hace y qué no hace
 

@@ -84,3 +84,132 @@ def test_links_are_rejected_and_hidden_folders_are_not_listed(store, tmp_path):
         store.read("linked/private.md")
     assert caught.value.status == 403
     assert store.files() == []
+
+
+def test_rename_rewrites_short_and_qualified_links_preserving_alias_and_anchor(store):
+    original = store.new("folder/old.md", "self [[old#Heading|alias]]")
+    store.new("ref.md", "[[old]] [[folder/old.md#H|label]]")
+    result = store.rename("folder/old.md", "new/place.md", original["version"])
+    assert result == {"ruta": "new/place.md", "enlacesActualizados": ["ref.md"]}
+    assert store.read("ref.md")["markdown"] == "[[place]] [[new/place.md#H|label]]"
+    assert store.read("new/place.md")["markdown"] == "self [[place#Heading|alias]]"
+    assert not (store.vault / "folder" / "old.md").exists()
+
+
+def test_rename_external_version_and_ambiguous_links_do_not_mutate_files(store):
+    old = store.new("old.md", "preserve")
+    with pytest.raises(MarkdownError) as caught:
+        store.rename("old.md", "new.md", "stale")
+    assert caught.value.status == 409
+    other = store.new("folder/old.md", "other")
+    store.new("ref.md", "[[old]]")
+    with pytest.raises(MarkdownError, match="ambiguos"):
+        store.rename("folder/old.md", "new.md", other["version"])
+    assert store.read("old.md")["markdown"] == "preserve"
+    assert store.read("ref.md")["markdown"] == "[[old]]"
+    assert not (store.vault / "new.md").exists()
+
+
+def test_rename_recovers_after_partial_link_writes_without_losing_source(store, monkeypatch):
+    store.new("old.md", "original")
+    store.new("a.md", "[[old]]")
+    store.new("b.md", "[[old]]")
+    from factory_api import markdown
+    original = markdown.atomic_write
+    def interrupted(path, raw, *args, **kwargs):
+        if path.name == "b.md":
+            raise PermissionError("synthetic filesystem failure")
+        return original(path, raw, *args, **kwargs)
+    monkeypatch.setattr(markdown, "atomic_write", interrupted)
+    with pytest.raises(MarkdownError) as caught:
+        store.rename("old.md", "new.md")
+    assert caught.value.status == 503
+    assert store.read("old.md")["markdown"] == store.read("new.md")["markdown"] == "original"
+    assert store.read("a.md")["markdown"] == "[[new]]"
+    assert store.read("b.md")["markdown"] == "[[old]]"
+    with pytest.raises(MarkdownError, match="pendiente"):
+        store.save("old.md", "must not interleave", store.read("old.md")["version"])
+    monkeypatch.undo()
+    assert store.rename("old.md", "new.md")["enlacesActualizados"] == ["a.md", "b.md"]
+    assert not (store.vault / "old.md").exists()
+    assert store.read("b.md")["markdown"] == "[[new]]"
+
+
+def test_doubt_resolution_requires_confirmation_and_preserves_content_and_links(store):
+    store.new("revisar/question.md", "\ufeff---\nestado: pendiente\nfuentes: original\n---\n# Question\nBody")
+    store.new("reference.md", "[[revisar/question#H|alias]]")
+    with pytest.raises(MarkdownError) as caught:
+        store.resolve_doubt("revisar/question.md", False)
+    assert caught.value.status == 400
+    result = store.resolve_doubt("revisar/question.md", True)
+    assert result == {"ruta": "revisar/resueltas/question.md"}
+    text = store.read(result["ruta"])["markdown"]
+    assert text.startswith("\ufeff---\n")
+    assert "estado: resuelta" in text and "fuentes: original" in text and "Body" in text
+    assert store.read("reference.md")["markdown"] == "[[revisar/resueltas/question#H|alias]]"
+    assert not (store.vault / "revisar" / "question.md").exists()
+    with pytest.raises(MarkdownError) as caught:
+        store.resolve_doubt("revisar/T-1-bloqueada.md", True)
+    assert caught.value.status == 403
+
+
+def test_rename_qualifies_short_links_when_destination_name_is_not_unique(store):
+    store.new("folder/old.md", "original")
+    store.new("other/new.md", "unrelated")
+    store.new("ref.md", "[[old#Heading|alias]]")
+    store.rename("folder/old.md", "folder/New.md")
+    assert store.read("ref.md")["markdown"] == "[[folder/New#Heading|alias]]"
+    assert store.read("other/new.md")["markdown"] == "unrelated"
+
+
+def test_rename_recovers_when_source_removed_before_journal_completion(store, monkeypatch):
+    from factory_api import markdown
+    store.new("old.md", "preserve")
+    original = markdown.write_json
+    def interrupted(path, data, *args, **kwargs):
+        if path.name == "markdown-rename.json" and data["complete"]:
+            raise PermissionError("synthetic journal completion failure")
+        return original(path, data, *args, **kwargs)
+    monkeypatch.setattr(markdown, "write_json", interrupted)
+    with pytest.raises(MarkdownError) as caught:
+        store.rename("old.md", "new.md")
+    assert caught.value.status == 503
+    assert not (store.vault / "old.md").exists()
+    assert store.read("new.md")["markdown"] == "preserve"
+    monkeypatch.undo()
+    assert store.rename("old.md", "new.md")["ruta"] == "new.md"
+    assert json.loads((store.home / ".factory" / "markdown-rename.json").read_text())["complete"]
+
+
+@pytest.mark.parametrize("changed", ["old.md", "new.md", "b.md"])
+def test_rename_retry_never_overwrites_external_changes(store, monkeypatch, changed):
+    from factory_api import markdown
+    store.new("old.md", "preserve")
+    store.new("a.md", "[[old]]")
+    store.new("b.md", "[[old]]")
+    original = markdown.atomic_write
+    def interrupted(path, raw, *args, **kwargs):
+        if path.name == "b.md":
+            raise PermissionError("synthetic interruption")
+        return original(path, raw, *args, **kwargs)
+    monkeypatch.setattr(markdown, "atomic_write", interrupted)
+    with pytest.raises(MarkdownError):
+        store.rename("old.md", "new.md")
+    monkeypatch.undo()
+    (store.vault / changed).write_text("external edit", encoding="utf-8")
+    with pytest.raises(MarkdownError) as caught:
+        store.rename("old.md", "new.md")
+    assert caught.value.status == 409
+    assert store.read(changed)["markdown"] == "external edit"
+    assert (store.vault / "old.md").exists()
+
+
+def test_invalid_rename_journal_is_preserved_and_blocks_writes(store):
+    store.new("old.md", "preserve")
+    journal = store.home / ".factory" / "markdown-rename.json"
+    journal.write_bytes(b'{"source":')
+    with pytest.raises(MarkdownError) as caught:
+        store.rename("old.md", "new.md")
+    assert caught.value.status == 409
+    assert journal.read_bytes() == b'{"source":'
+    assert store.read("old.md")["markdown"] == "preserve"

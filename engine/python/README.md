@@ -22,7 +22,12 @@ La prueba Python/Node abre la misma base y verifica reconstruccion de metadata
 de tareas. No reiniciar indices corruptos/versiones nuevas; error visible 503.
 Ultima seleccion documentos/API/configuracion: 61 aprobados / 1 omitido por
 privilegio symlink Windows, 17.46 s. Comando completo en PENDIENTES.md.
-Renombrado/dudas, modelos de dashboard y el resto de endpoints aun pendientes.
+Tercer bloque: renombrado con version, wikilinks, backups y journal reanudable;
+resolucion confirmada de dudas a revisar/resueltas con fecha/estado.
+Recuperacion tras fallos parciales y retirada del origen, conflictos externos
+sin sobrescribir y journal invalido conservado. Seleccion actual documentos/
+API/configuracion: 71 aprobados / 1 omitido por symlink Windows, 9.08 s;
+editor Node: 5 aprobados. Modelos de dashboard y otros endpoints aun pendientes.
 
 ## P3 integrado por PR #25: pipeline nativo
 

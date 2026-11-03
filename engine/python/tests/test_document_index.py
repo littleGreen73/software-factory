@@ -128,6 +128,16 @@ def test_authenticated_http_documents_roundtrip_and_external_conflict(store):
     assert client.post("/api/md/guardar", json=body).status_code == 200
     assert client.post("/api/md/guardar", json=body).status_code == 409
     assert client.get("/api/md/buscar", params={"project": "demo", "q": "After"}).json()["total"] == 1
+    rename = {"project": "demo", "ruta": "note.md", "nuevaRuta": "revisar/question.md",
+              "version": document["version"]}
+    assert client.post("/api/md/renombrar", json=rename).status_code == 409
+    rename["version"] = store.read("note.md")["version"]
+    assert client.post("/api/md/renombrar", json=rename).json()["ruta"] == "revisar/question.md"
+    doubt = {"project": "demo", "ruta": "revisar/question.md", "confirmar": 1}
+    assert client.post("/api/wiki/resolver-duda", json=doubt).status_code == 400
+    doubt["confirmar"] = True
+    assert client.post("/api/wiki/resolver-duda", json=doubt).json() == {
+        "ruta": "revisar/resueltas/question.md"}
     assert client.post("/api/md/nuevo", json={"project": "demo", "ruta": "../escape.md"}).status_code == 403
     db_file = store.home / ".factory" / "documents.sqlite"
     db_file.write_bytes(b"synthetic corrupt database")

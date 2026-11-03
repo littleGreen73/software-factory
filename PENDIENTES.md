@@ -45,7 +45,7 @@ LangWatch; multiusuario/backend central. n8n no forma parte del destino ligero.
 **Orden automatica vigente:** implementar P2-P6 consecutivas sin preguntas,
 cada fase con rama/PR a integracion. Fusion de fases permitida solo con CI
 verde. Nunca main. P1 #23 y P2 #24 fusionados en integracion;
-rama actual `feat/py-p3-pipeline`. Cero llamadas reales; se usan dobles locales.
+rama actual `feat/py-p4-api`. Cero llamadas reales; se usan dobles locales.
 Los bloqueos humanos se documentan sin certificar paridad inexistente.
 
 ### Requiere usuario
@@ -124,7 +124,18 @@ engine\python\tests\test_document_index.py engine\python\tests\test_api.py
 engine\python\tests\test_configuration.py -q --tb=short --maxfail=1
 --durations=5 -o faulthandler_timeout=90`: 61 aprobados / 1 omitido
 (privilegio symlink Windows), 17.46 s. Sin proyectos/proveedores reales.
-P4 parcial: faltan renombrado/dudas, modelos de dashboard, mutaciones, jobs,
+Segundo bloque publicado en 70347ff.
+Tercer bloque P4: renombrado/movimiento con wikilinks (alias/anclas conservados),
+version del editor, backups y journal reanudable. Conflictos externos no se
+sobrescriben; un journal invalido se conserva y bloquea escrituras.
+Resolucion de dudas requiere confirmacion expresa y mueve a revisar/resueltas
+con estado/fecha, conservando contenido y actualizando enlaces.
+Mismo comando Python anterior: 71 aprobados / 1 omitido (privilegio symlink
+Windows), 9.08 s. Incluye recuperacion despues de retirar origen y antes de
+cerrar journal, fallos parciales y conflictos externos de origen/destino/enlaces;
+HTTP verifica version obsoleta y confirmacion booleana estricta.
+Editor Node: 5 aprobados con el comando anterior. No hay cuota ni datos reales.
+P4 parcial: faltan modelos de dashboard, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan

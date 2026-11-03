@@ -77,3 +77,19 @@ def create(request: Request):
 def duplicate(request: Request):
     body = request.state.body
     return store_for(request, body.get("project")).duplicate(body.get("ruta"))
+
+
+@router.post("/api/md/renombrar")
+def rename(request: Request):
+    body = request.state.body
+    return store_for(request, body.get("project")).rename(
+        body.get("ruta"), body.get("nuevaRuta"), body.get("version"),
+    )
+
+
+@router.post("/api/wiki/resolver-duda")
+def resolve_doubt(request: Request):
+    body = request.state.body
+    return store_for(request, body.get("project")).resolve_doubt(
+        body.get("ruta"), body.get("confirmar"),
+    )
