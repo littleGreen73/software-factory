@@ -83,13 +83,14 @@ async function enviar(project) {
   const texto = (document.getElementById('ch-in')?.value ?? C.texto).trim();
   if (!texto || C.espera || !project) return;
   const previousConversation = C.conv;
+  const reviewedConversation = C.conv || nuevoId();
   let reviewedVersion;
   try {
-    const preview = await postJson('/api/console/preview', { project, action: 'chat', args: { conv: C.conv || nuevoId(), mensaje: texto } });
+    const preview = await postJson('/api/console/preview', { project, action: 'chat', args: { conv: reviewedConversation, mensaje: texto } });
     if (C.proj !== project || C.conv !== previousConversation || C.espera || !confirm(`${executionReviewText(preview)}\n\nSe enviará tu mensaje y contexto de la conversación al proveedor.`)) return;
     reviewedVersion = preview.version;
   } catch (e) { toast(e.message, 'bad'); return; }
-  if (!C.conv) C.conv = nuevoId();
+  if (!C.conv) C.conv = reviewedConversation;
   const conv = C.conv;
   C.espera = true; C.texto = '';
   C.mensajes.push({ idx: -1, rol: 'usuario', texto }); repintar(); alFinal();

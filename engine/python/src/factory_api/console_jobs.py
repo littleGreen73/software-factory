@@ -41,6 +41,7 @@ class Job:
     stopped: bool = False
     timed_out: bool = False
     output_exceeded: bool = False
+    timeout: float = 60
     done: threading.Event = field(default_factory=threading.Event)
 
 
@@ -89,6 +90,9 @@ class ConsoleJobs:
             if self.running is not None:
                 raise MarkdownError(409, "Ya hay un trabajo en marcha; espera o paralo")
             job = Job(uuid.uuid4().hex, payload["project"], payload["action"], label, Path(payload["home"]))
+            job.timeout = payload.get("timeout", self.timeout) if job.action == "chat" else self.timeout
+            if not isinstance(job.timeout, (float, int)) or not math.isfinite(job.timeout) or not 0 < job.timeout <= 3600:
+                raise MarkdownError(400, "Timeout de trabajo no valido")
             self._log(job, f"INICIO {job.action} · {job.id}")
             try:
                 job.process = subprocess.Popen(
@@ -118,7 +122,7 @@ class ConsoleJobs:
         process = job.process
         if process is None:
             raise RuntimeError("Worker no inicializado")
-        timer = threading.Timer(self.timeout, self._expire, args=(job,))
+        timer = threading.Timer(job.timeout, self._expire, args=(job,))
         timer.daemon = True
         timer.start()
         failed = False

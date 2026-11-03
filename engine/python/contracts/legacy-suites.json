@@ -160,8 +160,9 @@
     {
       "path": "engine/tests/chat.test.js",
       "kind": "node",
-      "sha256": "9139e5e316f8202da2c79cfbdbed25771478b14659022f194ea6f4bf14f9aeaf",
+      "sha256": "d65826a92ff56ac5bd1561f0428f8438c78af51bf10c3762e1fdbfa022bab090",
       "assertions": [
+        "new chat sends exactly the conversation and message reviewed before confirmation",
         "mensajes inválidos y parseo de bloques",
         "leer muestra el diff base; aplicar solo con petición explícita, una vez, y confinado",
         "diff por líneas y la acción de chat no aparece en la lista de la consola",
@@ -835,9 +836,10 @@
     {
       "path": "engine/tests/provconfig.test.js",
       "kind": "node",
-      "sha256": "05d3fd7b43250bf872156a677d64f481b8543e79d5b67359e4ca70f4b14a8e5c",
+      "sha256": "a021a80a083c08da866afbd2d3d1d320fcb3504dc22798d816433bc5ebc8e059",
       "assertions": [
-        "provider configuration warns about Gemini unpaid-tier data use"
+        "provider configuration warns about Gemini unpaid-tier data use",
+        "assistant assignment is shown only when the backend supports it"
       ],
       "command": [
         "node",

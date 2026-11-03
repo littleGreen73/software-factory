@@ -56,8 +56,8 @@ y se exige recuperacion explicita en vez de borrarlo o adoptarlo.
 P4 tiene una API experimental con arranque explicito
 `python -m factory_api --experimental --registry <registro-de-pruebas.json>`.
 Su consola nativa experimental ofrece solo Estado, Contexto y
-Prompt de agente (lectura, sin llamada de IA). No ofrece acciones de ejecucion
-hasta conectar y verificar su runtime. Permite un trabajo a la vez, sondeo
+Prompt de agente (lectura, sin llamada de IA). Aun no ofrece ejecucion del
+pipeline; la pestana Chat usa el runtime propio descrito abajo. Permite un trabajo a la vez, sondeo
 incremental y Parar; al cerrar el servidor se termina su worker propio.
 Retiene 20 trabajos en memoria, 2000 lineas de 500 unidades UTF-16 y limita
 salida a 4 MB y duracion a 60 s. Reiniciar pierde los trabajos consultables,
@@ -99,7 +99,27 @@ si el documento o el historial cambiaron, conserva el conflicto y el journal
 `.factory/chat-apply.json`. No borres ese journal para forzar otra aplicacion.
 Consultar paginas sigue siendo incremental; confirmar una propuesta calcula
 el hash del historial fuente completo, en bloques de memoria acotada, para poder
-detectar cambios externos durante una recuperacion. El envio a la IA sigue pendiente.
+detectar cambios externos durante una recuperacion.
+El envio de chat ya tiene runtime Python nativo: revisa proyecto, mensaje,
+proveedor/modelo, respaldo y limites antes de confirmar. La revision queda
+ligada al mensaje y a los archivos de configuracion/proveedores/prompt:
+si cambian, hay que revisar de nuevo. No llama a IA al mostrar esa revision.
+En Configuracion, el servidor Python muestra «Chat / asistente»: puedes asignar
+un proveedor propio con modelo explicito. No hereda a escondidas el modelo
+del builder; si falta el del asistente, informa antes de arrancar.
+El asistente solo tiene herramientas de lectura de la boveda, con el contexto
+del proyecto y los ultimos doce mensajes (3000 unidades UTF-16 por mensaje).
+Guarda usuario/respuesta/error en JSONL; las propuestas siguen necesitando
+su confirmacion independiente. Chat y respaldos consumen el limite global del
+proyecto, no reinician contadores y no consumen el limite de tareas del pipeline.
+Parar/cerrar termina solo el worker propio: puede quedar una reserva con coste
+desconocido y un mensaje sin respuesta. No se simula exito ni se devuelve cuota.
+El timeout de chat sigue AgentTimeoutSec y sus respaldos, mas 15 s, con tope
+total de una hora; los trabajos informativos conservan su limite de 60 s.
+No usar Node y Python como escritores simultaneos de los mismos historiales.
+Esta conexion experimental se valida con modelos simulados y sin credenciales;
+no autoriza llamadas reales durante la migracion ni habilita aun la ejecucion
+completa del pipeline desde el dashboard.
 Solo escucha en 127.0.0.1:5680; todas las llamadas API, incluidas lecturas,
 requieren token y Host/Origin validos. La UI envia ese token solo a rutas
 locales /api/ y rechaza redirecciones. No sustituir aun el servidor Node:

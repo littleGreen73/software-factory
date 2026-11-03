@@ -7,7 +7,7 @@ from factory_p0.dpapi import ProtectionError
 from factory_core.mutations import MutationError
 from .markdown import MarkdownError
 from .provider_store import ADAPTERS, INTEGRATED, ProviderStore
-from .project_settings import update_project
+from .project_settings import ROLES, update_project
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -22,6 +22,7 @@ def configuration(request: Request, project: str):
                 modelosRespaldo=config.ProviderModels, modelos=config.Models,
                 propios=ProviderStore(request.app.state.engine).listing(),
                 adaptadores=list(ADAPTERS), integrados=list(INTEGRATED),
+                rolesAsignables=list(ROLES),
                 limites={key: getattr(config, key) for key in LIMITS})
 
 

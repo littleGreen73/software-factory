@@ -1,4 +1,4 @@
-"""Internal, read-only native console worker. Input is supplied by the local API."""
+"""Internal native console worker. Charged chat requires a reviewed API request."""
 
 import hashlib
 import json
@@ -22,10 +22,16 @@ def configuration_version(home: Path) -> str:
 
 def execute(payload: dict):
     engine, home, vault = (Path(payload[key]).resolve(strict=True) for key in ("engine", "home", "vault"))
-    if (home / "vault").resolve(strict=True) != vault or configuration_version(home) != payload["reviewedVersion"]:
+    if (home / "vault").resolve(strict=True) != vault:
         raise ValueError("La configuracion o la boveda cambio antes de ejecutar")
     config = load_configuration(home / "factory.psd1")
     action, args = payload["action"], payload["args"]
+    if action == "chat":
+        from .chat_runtime import execute as execute_chat
+        execute_chat(payload, config)
+        return
+    if configuration_version(home) != payload["reviewedVersion"]:
+        raise ValueError("La configuracion cambio antes de ejecutar")
     lock = confined(home, ".factory/state.lock")
     if any(path.is_symlink() or path.is_junction() for path in (home / ".factory", lock)):
         raise ValueError("Los bloqueos de consola no pueden ser enlaces")
@@ -59,6 +65,7 @@ def execute(payload: dict):
 
 
 def main():
+    from .chat_runtime import ChatRuntimeError
     sys.stdout.reconfigure(encoding="utf-8", errors="strict")
     sys.stderr.reconfigure(encoding="utf-8", errors="strict")
     try:
@@ -66,6 +73,9 @@ def main():
         if len(raw) > 32768:
             raise ValueError("Solicitud de worker demasiado grande")
         execute(json.loads(raw))
+    except ChatRuntimeError as error:
+        print(str(error), file=sys.stderr)
+        return 2
     except (ValueError, OSError, TimeoutError, MutationError) as error:
         print(f"No se pudo completar la consulta nativa ({type(error).__name__}); revisa configuracion, estado y permisos.",
               file=sys.stderr)

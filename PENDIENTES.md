@@ -395,8 +395,28 @@ Seleccion chat_apply/chat_history/markdown/api/mutations: 102 aprobados y
 Guarda PS local fallo dos veces por timeout de test 30 s. Diagnostico aislado
 31.81 s con guarda observada y sin estado; margen del test 90 s y NonInteractive,
 sin cambiar limites productivos. Regresion final incluye guarda aprobada.
-CI pendiente; envio de chat al proveedor y ejecuciones de consola aun pendientes.
-P4 parcial: faltan ejecuciones de consola, chat, proveedores/tutorial y paridad HTTP.
+Publicado 04866b5; CI 41691271088 APROBADO:
+700 aprobados/50 omitidos (213.44 s), replay 26 (18.90 s).
+Vigesimotercero CERRADO localmente: envio de chat nativo con revision/confirmacion ligada a
+mensaje/configuracion/proveedores/prompt; rol assistant adaptado a permisos chat.
+Contexto del proyecto y ultimos doce mensajes acotados; solo lectura de boveda,
+sin aplicar propuestas automaticamente. Historial con fsync y conflictos
+externos conservados, bloqueo por propuesta interrumpida. Presupuesto P2
+global del proyecto, reservas/uso/fallback y cancelacion sin coste cero ficticio.
+Selector assistant solo en API Python experimental, sin cambiar uso PS/Node.
+Corregido ID diferente entre revision y envio de nueva conversacion en la UI.
+Seleccion inicial ampliada: 109 aprobados/1 omision symlink (153.35 s).
+Seleccion final de ocho ficheros: 189 aprobados/2 omisiones symlink (174.01 s).
+Revalidacion final de guardas/chat/contratos: 42 aprobados (26.54 s), con
+solapamiento respecto a la seleccion anterior, no sumarlos.
+Node provconfig/chat/history-index/server: 38 aprobados por fichero con timeout.
+Smoke async 5680: preview 200, sin token 403, sin confirmacion 400; worker
+nativo termina por auth sin credencial, sin presupuesto ni red. Historial
+usuario/error correcto; servidor detenido, puerto libre y fixture eliminada.
+CI remoto del bloque pendiente; sin IA real ni credenciales.
+Inventario sigue en 49 suites: ampliadas chat/provconfig con dos casos UI,
+aserciones anteriores conservadas y hashes regenerados explicitamente.
+P4 parcial: faltan ejecuciones de consola/pipeline, alta/tutorial y paridad HTTP.
 P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
@@ -428,7 +448,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, acciones recuperables, creacion/material, partes, consola readonly, DPAPI, asignacion y limites | CI 25194e9 verde: 616/50 y replay 26. Asignacion/limites: 123/2; CI nuevo pendiente. Inventario 49 suites, 48 originales intactas. Faltan ejecuciones/chat/alta/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, acciones recuperables, creacion/material, partes, consola readonly, DPAPI, asignacion/limites, chat nativo y propuestas | CI 04866b5 verde: 700/50 y replay 26. Envio de chat validado localmente; CI nuevo pendiente. Inventario 49 suites con aserciones preservadas/ampliadas. Faltan ejecuciones/alta/tutorial y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 

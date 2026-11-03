@@ -11,8 +11,20 @@ test('provider configuration warns about Gemini unpaid-tier data use', () => {
     respaldo: [],
     limites: null,
   });
+
   assert.match(html, /Antes de usar Gemini API/);
   assert.match(html, /no envíes información sensible, confidencial ni personal/);
   assert.match(html, /https:\/\/ai\.google\.dev\/gemini-api\/terms/);
   assert.match(html, /no puede detectar tu modalidad de facturación o región/);
+});
+
+test('assistant assignment is shown only when the backend supports it', () => {
+  const config = {
+    propios: [], adaptadores: ['claude'], porRol: { assistant: 'claude' },
+    proveedor: 'claude', respaldo: [], limites: null,
+  };
+  assert.doesNotMatch(configHTML(config), /data-pc-rol="assistant"/);
+  const html = configHTML({ ...config, rolesAsignables: ['builder', 'assistant'] });
+  assert.match(html, /Chat \/ asistente/);
+  assert.match(html, /data-pc-rol="assistant"/);
 });

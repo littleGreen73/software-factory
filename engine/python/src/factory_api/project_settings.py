@@ -8,7 +8,7 @@ from factory_core.storage import atomic_write, file_lock
 from .markdown import MarkdownError, linked, local_factory
 from .provider_store import INTEGRATED, ProviderStore
 
-ROLES = ("spec_writer", "builder", "reviewer")
+ROLES = ("spec_writer", "builder", "reviewer", "assistant")
 LIMITS = {
     "MaxCallsPerTask": (True, 0, 10000),
     "MaxCallsPerProject": (True, 0, 1000000),

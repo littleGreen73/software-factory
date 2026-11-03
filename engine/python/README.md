@@ -258,7 +258,39 @@ Node chat/history-index/server: 35 aprobados (17.85 s).
 Dos intentos locales de la guarda PS superaron el timeout de test de 30 s;
 diagnostico aislado: 31.81 s, guarda observada y sin crear estado. Test usa
 ahora -NonInteractive y margen 90 s, sin tocar timeouts del producto.
-Regresion final aprobada incluye esa guarda. CI del bloque pendiente.
+Regresion final aprobada incluye esa guarda. Publicado 04866b5;
+CI 41691271088 APROBADO: 700 aprobados/50 omitidos (213.44 s),
+replay 26 (18.90 s).
+
+Envio de chat nativo: accion privada `chat` en preview/start (no en la lista
+de acciones), requiere confirmar:true y reviewedVersion de ese mensaje.
+Hash incluye argumentos, PSD1, registro de proveedores y prompt/override.
+Adaptacion explicita del rol legacy assistant al rol P2 chat, sin editar PSD1;
+proveedor/modelo/fallback de la revision coinciden con P2, sin modelo implicito.
+La UI conserva el mismo ID para revisar e iniciar una conversacion nueva.
+Configuracion ofrece assistant solo cuando el backend anuncia esa capacidad:
+PS/Node conserva sus tres selectores. Alias con modelo permiten configurarlo
+sin editar ficheros. La respuesta de configuracion agrega rolesAsignables.
+Locks global/estado/chat, preflight de fuentes/journals, historial incremental
+y ultimos doce mensajes acotados; herramientas de lectura sin escritura/Git.
+Usuario/error/asistente se guardan con fsync, con conflicto si otra escritura
+cambio el historial. No mezcla una propuesta documental interrumpida.
+Cuota P2 por proyecto (sin consumir MaxCallsPerTask), reservas/uso/fallback;
+cancelacion deja la reserva desconocida, nunca una respuesta ficticia.
+Jobs chat hasta AgentTimeoutSec por proveedor +15 s, tope agregado 3600 s;
+readonly conserva 60 s. La salida de consola no duplica el contenido del chat.
+Solo pruebas sinteticas/FunctionModel y auth sin credencial; ninguna llamada real.
+Inventario regenerado tras ampliar chat/provconfig: siguen 49 suites, se
+conservan sus aserciones anteriores y se agregan dos casos UI (hashes revisados).
+P4 sigue parcial: faltan ejecuciones del pipeline/consola, alta/tutorial y paridad.
+Seleccion final chat_runtime/console_jobs/project_settings/provider_api/chat_apply/
+chat_history/api/contracts: 189 aprobados/2 omisiones symlink (174.01 s).
+Revalidacion final chat/guardas/contratos: 42 aprobados (26.54 s), seleccion
+solapada, no acumulable. Node provconfig/chat/history-index/server: 38 aprobados.
+Smoke async 5680 sin credencial: preview 200, token ausente 403, sin revision/
+confirmacion 400; worker real falla por auth y conserva usuario/error sin
+presupuesto ni red. Servidor detenido, puerto libre y fixture eliminada.
+CI remoto del envio pendiente; no se declara P4 completa ni paridad global.
 
 ## P3 integrado por PR #25: pipeline nativo
 

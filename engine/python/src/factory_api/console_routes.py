@@ -4,6 +4,7 @@ import json
 from fastapi import APIRouter, Request
 
 from .console_worker import configuration_version
+from .chat_runtime import arguments, describe, review_version
 from .markdown import MarkdownError
 
 router = APIRouter()
@@ -20,22 +21,33 @@ ACTIONS = [
 
 
 def plan(request: Request, body: dict):
-    if len(json.dumps(body, ensure_ascii=True)) > 8192:
+    if len(json.dumps(body, ensure_ascii=True)) > (16384 if body.get("action") == "chat" else 8192):
         raise MarkdownError(413, "Solicitud de consola demasiado grande")
     if set(body) - {"project", "action", "args", "confirmar", "reviewedVersion"}:
         raise MarkdownError(400, "Parametros de consola desconocidos")
     action = next((item for item in ACTIONS if item["id"] == body.get("action")), None)
+    if body.get("action") == "chat":
+        action = dict(id="chat", label="Chat con la IA", cuesta=True)
     if action is None:
         raise MarkdownError(400, "Accion nativa no disponible; no se ejecutara un motor alternativo")
     selected = request.app.state.registry.project(body.get("project"))
     args = body.get("args", {})
-    if not isinstance(args, dict) or set(args) - ({"agent"} if action["id"] == "prompt" else set()):
+    allowed = {"agent"} if action["id"] == "prompt" else {"conv", "mensaje"} if action["id"] == "chat" else set()
+    if not isinstance(args, dict) or set(args) - allowed:
         raise MarkdownError(400, "Argumentos de accion no validos")
     if action["id"] == "prompt":
         args = dict(agent=args.get("agent", "builder"))
         if args["agent"] not in AGENTS:
             raise MarkdownError(400, "Agente no valido")
-    version = configuration_version(selected.home)
+    if action["id"] == "chat":
+        args = arguments(args)
+        describe(selected.config, request.app.state.engine)
+    version = (review_version(selected.home, request.app.state.engine, selected.vault, args)
+               if action["id"] == "chat" else configuration_version(selected.home))
+    if action["id"] == "chat":
+        from factory_core.configuration import load_configuration
+        if load_configuration(selected.home / "factory.psd1") != selected.config:
+            raise MarkdownError(409, "La configuracion cambio durante la revision")
     if "reviewedVersion" in body and body["reviewedVersion"] != version:
         raise MarkdownError(409, "La configuracion cambio desde la revision")
     payload = dict(project=selected.name, home=str(selected.home), vault=str(selected.vault),
@@ -58,7 +70,13 @@ def job(request: Request, id: str, desde: str = "0"):
 
 @router.post("/api/console/start", status_code=202)
 def start(request: Request, body: dict):
-    _, action, payload = plan(request, body)
+    selected, action, payload = plan(request, body)
+    if action["id"] == "chat":
+        if body.get("confirmar") is not True or body.get("reviewedVersion") != payload["reviewedVersion"]:
+            raise MarkdownError(400, "Revisa y confirma el chat antes de ejecutarlo")
+        payload["confirmed"] = True
+        payload["timeout"] = min(3600, selected.config.AgentTimeoutSec * len(describe(
+            selected.config, request.app.state.engine)) + 15)
     return dict(id=request.app.state.console.start(payload, action["label"]))
 
 
@@ -71,9 +89,13 @@ def stop(request: Request, body: dict):
 def preview(request: Request, body: dict):
     selected, action, payload = plan(request, body)
     cfg = selected.config
+    providers = describe(cfg, request.app.state.engine) if action["id"] == "chat" else []
     return dict(project=selected.name, action=action["id"], args=payload["args"], label=action["label"],
                 version=payload["reviewedVersion"], repository=str(selected.target), vault=str(selected.vault),
-                providers={}, effects="Consulta informativa local; no ejecuta agentes ni publica.",
+                providers={f"assistant{'' if number == 0 else '-fallback-' + str(number)}": item
+                           for number, item in enumerate(providers)},
+                effects=("Envia contexto al proveedor y guarda conversacion. Aplicar propuestas requiere otra confirmacion."
+                         if providers else "Consulta informativa local; no ejecuta agentes ni publica."),
                 isolation="Worker Python propio, solo acciones de lectura; no es una shell.",
                 config=dict(fallback=cfg.ProviderFallback, autoPR=cfg.AutoPR,
                             autoMergeBajo=getattr(cfg, "AutoMergeBajo", False), prRemote=cfg.PrRemote,
