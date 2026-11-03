@@ -86,6 +86,14 @@ el entorno heredado no incluia los modulos de Windows PowerShell y no
 resolvia `Import-PowerShellDataFile`. El harness incorpora el directorio
 estandar de modulos Windows antes de los heredados, sin modificar el motor.
 
+Evidencia remota para el commit `26c7e20`: el workflow
+[Python P0 contracts](https://github.com/littleGreen73/software-factory/actions/runs/41563037624)
+aprobo contratos, DPAPI, venv y replay en Windows/Python 3.12.
+La [regresion legacy](https://github.com/littleGreen73/software-factory/actions/runs/41563037413)
+aprobo sus pasos Node (27 ficheros) y PowerShell (21 suites).
+Esto acredita regresion legacy y viabilidad local del prototipo, no paridad
+de una implementacion Python ni instalacion del paquete en Windows limpio.
+
 ## Empaquetado: dos alternativas, no un venv portable ficticio
 
 1. **Desarrollo con venv normal**: `probe_venv` usa un CPython completo,
