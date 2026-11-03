@@ -22,6 +22,7 @@ from .detail_routes import router as detail_routes
 from .design_routes import router as design_routes
 from .task_routes import router as task_routes
 from .design_writes import router as design_writes
+from .progress_parts import router as progress_parts
 from .markdown import MarkdownError
 
 STATIC = {
@@ -111,6 +112,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     app.include_router(design_routes)
     app.include_router(task_routes)
     app.include_router(design_writes)
+    app.include_router(progress_parts)
 
     @app.get("/{resource:path}")
     @app.post("/{resource:path}")

@@ -130,7 +130,9 @@ Una peticion interrumpida puede repetirse identica. Si se perdio, consulta
 `GET /api/tareas/recuperacion?project=demo`, revisa sus efectos y envia
 `POST /api/tareas/recuperar` con proyecto, `transaction` y `confirmar: true`.
 No se devuelven los cuerpos de notas ni se fuerza ningun conflicto externo.
-La recuperacion desde la interfaz sigue pendiente.
+Con la API Python experimental, «Mas → Recuperar accion interrumpida» muestra
+proyecto, operacion y efectos; permite cancelar y exige confirmacion. No fuerza
+conflictos ni recupera la accion de otro proyecto. El boton no aparece con Node.
 Diseno permite `/api/design/new` (propuesta, req, spec, tarea) con las plantillas
 de la boveda, y `/api/design/upload` para material de cliente. No sobrescribe:
 publica el fichero completo con nombre libre; una plantilla ausente da error.
@@ -140,6 +142,10 @@ Para que ambos motores interpreten el mismo propietario, `ProjectName` debe
 usar letras ASCII, numeros, guiones o guiones bajos (maximo 120 caracteres).
 El material conserva bytes, valida base64 y extensiones, y admite hasta 10 MiB.
 No se ejecuta ni se envia a un proveedor al subirlo.
+Estado permite guardar un parte mediante `/api/estado/parte`: notas, 0-200 horas
+y fase opcional. Guarda una foto de la auditoria Git de solo lectura y cambios
+propuestos al STATUS, pero nunca los aplica automaticamente. Sin Git valido
+informa del error y no crea una foto ficticia; cada parte usa un nombre nuevo.
 Todavia faltan jobs/chat/proveedores y otros endpoints; no sustituye el servidor
 Node productivo ni habilita el corte al motor Python.
 

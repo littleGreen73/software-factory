@@ -32,6 +32,10 @@ def list_parts(source: ProjectSource, vault: Path) -> list[dict]:
 @router.get("/api/estado")
 def project_state(request: Request, project: str):
     selected = request.app.state.registry.project(project)
+    return state_data(selected)
+
+
+def state_data(selected):
     shared, name = selected.config.SharedVault, selected.config.ProjectName
     if shared and not name:
         raise MarkdownError(409, "La boveda compartida requiere ProjectName para filtrar propiedad")

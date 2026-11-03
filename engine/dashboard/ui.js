@@ -71,12 +71,15 @@ export function hallazgosHTML(h) {
 
 // Resumen legible de un plan de acción masiva (/api/plan): qué se hará con cada tarea y cuáles se omiten
 const PLAN_VERBO = { descartar: 'Descartar', restaurar: 'Restaurar', devolver: 'Devolver al backlog', pausar: 'Poner en espera', reanudar: 'Reanudar', cerrar: 'Marcar como hechas', handoff: 'Enviar a Desarrollo' };
-export function planTexto(p) {
+function efectosTexto(p) {
   const omit = p.efectos?.omitidas || [];
   const hechas = Object.entries(p.efectos || {}).filter(([k]) => k !== 'omitidas').flatMap(([, v]) => Array.isArray(v) ? v : []);
   const id = h => typeof h === 'string' ? h.split('/').pop().replace(/\.md$/, '') : h.id;
-  return `Plan · ${PLAN_VERBO[p.op] || p.op}${p.motivo ? ` (motivo: ${p.motivo})` : ''}\n\nSe aplicará a ${hechas.length}: ${hechas.map(id).join(', ') || '—'}`
-    + (omit.length ? `\nSe omitirán ${omit.length}:\n${omit.map(o => `  · ${o.id}: ${o.motivo}`).join('\n')}` : '')
+  return `Se aplicará a ${hechas.length}: ${hechas.map(id).join(', ') || '—'}`
+    + (omit.length ? `\nSe omitirán ${omit.length}:\n${omit.map(o => `  · ${o.id}: ${o.motivo}`).join('\n')}` : '');
+}
+export function planTexto(p) {
+  return `Plan · ${PLAN_VERBO[p.op] || p.op}${p.motivo ? ` (motivo: ${p.motivo})` : ''}\n\n${efectosTexto(p)}`
     + `\n\nHuella del plan: ${String(p.planHash).slice(0, 12)}…\nSi el estado cambia antes de aplicar, no se escribirá nada y verás el plan nuevo. ¿Aplicar este plan?`;
 }
 // Acción masiva (2+ tareas): pide el plan, lo muestra y aplica solo ese plan (planHash). Si cambió entretanto, enseña el nuevo plan.
@@ -89,6 +92,24 @@ export async function postConPlan(url, op, body, dialogs = globalThis) {
     catch (e) { if (e.data?.codigo !== 'PLAN_CAMBIADO' || !e.data.plan) throw e; plan = e.data.plan; dialogs.alert?.('El estado ha cambiado desde que viste el plan; no se ha aplicado nada. Revisa el plan nuevo.'); }
   }
   throw new Error('El estado sigue cambiando: inténtalo de nuevo más tarde');
+}
+
+export async function recuperarMutacion(project, dialogs = globalThis) {
+  if (!project) throw new Error('Selecciona el proyecto cuya acción quieres recuperar');
+  const pending = await getJson(`/api/tareas/recuperacion?project=${encodeURIComponent(project)}`);
+  if (!pending.pendiente) {
+    if (pending.motorBloqueado) throw new Error('Hay una acción pendiente de otro proyecto. Selecciona ese proyecto para recuperarla.');
+    dialogs.alert?.('Este proyecto no tiene una acción pendiente de recuperación.');
+    return null;
+  }
+  if (typeof pending.transaction !== 'string' || !/^[a-f0-9]{32}$/.test(pending.transaction)) {
+    throw new Error('La transacción de recuperación no es válida; no se ha aplicado nada');
+  }
+  const text = `Recuperar en «${project}» · ${PLAN_VERBO[pending.op] || pending.op}\n\n${efectosTexto(pending)}`
+    + `\n\nTransacción: ${pending.transaction}\nSe completará solo esta acción interrumpida. `
+    + 'Los cambios externos en conflicto se conservarán y bloquearán la recuperación. ¿Continuar?';
+  if (!dialogs.confirm(text)) return null;
+  return postJson('/api/tareas/recuperar', { project, transaction: pending.transaction, confirmar: true });
 }
 
 let toastTimer;

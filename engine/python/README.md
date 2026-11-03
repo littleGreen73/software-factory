@@ -160,7 +160,22 @@ Seleccion design_writes/task_actions/mutations/core_storage/design/api:
 110 aprobados/1 omision symlink Windows (37.86 s), incluidos 25 casos nuevos.
 Cuatro documentos completos contra servidor Node real; limite exacto 10 MiB y
 un byte de mas, duplicados, fallos de publicacion y propietarios no representables.
-No hay backend Node ni cuota; P4 y recuperacion UI siguen incompletos.
+No hay backend Node ni cuota. Publicado 60500a3; CI Windows 41678888641
+APROBADO: 551 aprobados/49 omitidos (163.32 s), replay 26 (14.79 s).
+
+Partes nativos POST `/api/estado/parte`: notas UTF-16 acotadas, horas 0-200,
+fase opcional, auditoria Git readonly y propuestas sin aplicar al STATUS.
+Publicacion exclusiva, sin sobrescribir; falla sin Git valido y resuelve
+configuracion una sola vez. Markdown completo contra Node en seis escenarios.
+Menu Mas ofrece recuperacion solo con API Python experimental; revisa proyecto/
+efectos/transaccion y confirma, cancela sin POST, no adopta marca de otro proyecto
+ni convierte conflicto en exito. Se respeta hidden aun con display:flex del menu.
+Seleccion contracts/api/progress_parts/project_state: 65 aprobados (42.12 s).
+Node recovery/methodology/server: 38 aprobados (9.35 s); revalidacion final de
+recovery/methodology: 14 aprobados (0.20 s). Inventario actual: 49 suites
+(21 PS + 28 Node); las 48 entradas originales permanecen identicas, la nueva
+suite de recuperacion se incorpora explicitamente con paridad pendiente.
+P4 sigue incompleto: faltan jobs/consola/chat/proveedores/tutorial y paridad.
 
 ## P3 integrado por PR #25: pipeline nativo
 

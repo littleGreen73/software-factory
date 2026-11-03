@@ -19,7 +19,7 @@
   ],
   "counts": {
     "powershell": 21,
-    "node": 27
+    "node": 28
   },
   "suites": [
     {
@@ -531,6 +531,25 @@
         "--test",
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\methodology.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/mutation-recovery.test.js",
+      "kind": "node",
+      "sha256": "bb332a4686c93a29b761ad1747a23673f72a06710828997946d5bce5e49f459b",
+      "assertions": [
+        "recuperación muestra efectos y envía solo la transacción revisada con confirmación",
+        "cancelar revisión no aplica la acción",
+        "sin acción pendiente informa sin enviar POST",
+        "marca ajena y transacción inválida se rechazan antes de confirmar",
+        "conflicto del servidor no se convierte en éxito ni se reintenta a ciegas"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\mutation-recovery.test.js"
       ],
       "python_parity": "pending"
     },

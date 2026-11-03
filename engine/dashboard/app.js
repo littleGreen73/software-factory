@@ -1,5 +1,5 @@
 // Dashboard de la Software Factory: selector de proyecto, pestañas Diseño / Desarrollo / Estado, línea de montaje y paneles de guía y documentos.
-import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme, toast, postJson, postConPlan } from './ui.js';
+import { $, E, chip, getJson, store, skeleton, hace, applyTheme, cycleTheme, watchTheme, toast, postJson, postConPlan, recuperarMutacion } from './ui.js';
 import { DEV_STAGES, DESIGN_STAGES } from './stages.js';
 import { destino, goAttrs, idDeTarea, tipoDeFicha, FILTROS } from './nav.js';
 import { getAssembly, hideTip } from './assembly.js';
@@ -523,6 +523,18 @@ $('theme').addEventListener('click', cycleTheme);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && pop.classList.contains('open')) { abre(false); more.focus(); } });
 }
 applyTheme(); watchTheme();
+{
+  const button = $('recover-mutation');
+  getJson('/api/health').then(health => { button.hidden = health.engine !== 'py-experimental'; })
+    .catch(error => toast(`No se pudo identificar el motor para recuperar acciones: ${error.message}`, 'err'));
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      if (await recuperarMutacion(sel)) { toast('Acción recuperada'); await load(); }
+    } catch (error) { toast(error.message, 'err'); }
+    finally { button.disabled = false; }
+  });
+}
 {
   const a = $('obsvault');
   window.addEventListener('hashchange', () => {}, { passive: true });
