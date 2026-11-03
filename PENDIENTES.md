@@ -282,7 +282,22 @@ Notas excesivas/enlaces internos se informan, no se computan como notas vacias.
 con/sin scope compartido. Bateria design/details/api/records: 66 aprobados
 (54.82 s); `node --test --test-timeout=120000 engine\tests\server.test.js`:
 24 aprobados (11.38 s). Sin proveedores ni proyectos reales.
-P4 parcial: faltan mutaciones, jobs,
+Decimotercero publicado dda7a93; CI Windows 41672124650 APROBADO en ese SHA:
+495 aprobados/49 omisiones explicitas (117.30 s), replay 26 (11.93 s).
+Decimocuarto bloque CERRADO localmente en su alcance: base transaccional
+para cambios de tareas, aun sin acciones HTTP conectadas. Journal tipado y
+copias originales retenidas, BOM/CRLF conservados, creacion exclusiva y
+escrituras atomicas; recupera la misma accion sin sustituir el journal.
+Rechaza rutas fuera de tasks/archivo, enlaces internos, cambios externos
+y copias/journals corruptos. No elimina ni sobrescribe contenido en conflicto.
+Bloqueos global/estado/Markdown interoperables; una marca global bloquea
+Python y PS hasta completar/recuperar la accion interrumpida (tambien otros
+proyectos del mismo motor). Guardia PS minima de interoperabilidad Python.
+35 pruebas mutations/core_storage/core_recovery aprobadas, 1 omision de
+symlink sin privilegio Windows (22.46 s); incluye PS en copia aislada.
+`powershell -NoProfile -File engine\tests\core.tests.ps1`: Todo OK, agentes
+stub y repositorios sinteticos; no main ni proyectos reales modificados.
+P4 parcial: faltan conectar/validar mutaciones y planHash, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan

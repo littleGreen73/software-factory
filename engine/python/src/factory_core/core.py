@@ -5,6 +5,7 @@ from threading import local
 
 from .budget import BudgetExceeded, BudgetLedger
 from .models import Configuration, State, Usage
+from .mutations import ensure_no_mutation
 from .selection import SPECS, TASKS, select_next
 from .storage import append_text, confined, file_lock, read_json, write_json
 
@@ -33,6 +34,7 @@ class Core:
             return
         with file_lock(confined(self.engine, ".factory/global-run.lock"), timeout=None):
             with file_lock(confined(self.project, ".factory/state.lock")):
+                ensure_no_mutation(self.engine)
                 self._ownership.held = True
                 try:
                     yield
@@ -48,6 +50,7 @@ class Core:
                 yield
 
     def _read_state(self) -> State | None:
+        ensure_no_mutation(self.engine)
         if not self.state_file.exists():
             return None
         state = State.model_validate(read_json(self.state_file))

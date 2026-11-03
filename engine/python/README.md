@@ -116,6 +116,16 @@ scopes; seleccion design/details/api/records 66 aprobados (54.82 s), Node
 server 24 aprobados (11.38 s). Mutaciones y demas endpoints/paridad pendientes.
 No habilitar produccion.
 
+Base transaccional P4 para mutaciones: `factory_core.mutations` conserva
+journal tipado/copias, bytes UTF-8/BOM/CRLF, crea destinos sin sobrescribir y
+recupera cambios interrumpidos. Rechaza rutas/enlaces y contenido externo
+distinto del esperado. Requiere locks global/estado/Markdown; una marca global
+impide ejecutar Python y PS mientras la accion esta incompleta. La guardia PS
+es solo interoperabilidad: no activa Python ni cambia configuraciones.
+35 pruebas seleccionadas aprobadas/1 omision symlink Windows (22.46 s),
+incluido PS en copia aislada; suite PS core completa: Todo OK con stubs.
+Todavia no conecta acciones HTTP ni declara completadas las mutaciones.
+
 ## P3 integrado por PR #25: pipeline nativo
 
 Primer bloque probado: `Repository` crea/reutiliza el worktree de tarea sin

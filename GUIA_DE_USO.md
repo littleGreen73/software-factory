@@ -117,6 +117,11 @@ dependencias. `fase=auto` elige la primera fase no cerrada; `fase=SIN-FASE`
 muestra el legado sin fase. `limite` (1-100) y `p_inputs`, `p_specs`, etc.
 paginan cada coleccion por separado; `all=1` solicita la carga completa.
 Funciona sin target Git preparado y no ejecuta agentes ni envia tareas.
+La base de mutaciones Python conserva journal y copias de las notas, sin
+perder BOM/CRLF. Si una accion se interrumpe, la marca de recuperacion bloquea
+la ejecucion de Python y PS de ese motor, incluso en otros proyectos, hasta
+recuperar la misma accion. Los conflictos externos se conservan y se informan.
+Esta base es interna: las acciones HTTP todavia no estan conectadas.
 Todavia faltan acciones/mutaciones y otros endpoints; no sustituye el servidor
 Node productivo ni habilita el corte al motor Python.
 
