@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "production": "ps",
+  "entrypoint": {
+    "arguments": ["-Project", "-Stage", "-Agent", "-Note"],
+    "stage_stdout": "One JSON object for pipeline/status/assist; raw text for context/prompt/vaultprompt/ask/gendoc/chat",
+    "exit_codes": {
+      "stage": {"0": "Includes structured paused result for pipeline stages", "1": "Unhandled failure; no silent success"},
+      "run": {"0": "Finished, empty queue or blocked task", "2": "Paused/interrupted, including quota/auth/timeout"},
+      "text_assistant": {"2": "Provider issue; not an applied document"}
+    }
+  },
+  "output_variants": {
+    "next_empty": {"empty": "bool", "waiting": "list", "ajenas": "int", "sinProyecto": "list", "enEspera": "list", "manuales": "list", "esperaFase": "dict", "esperaDepende": "dict"},
+    "next_selected": {"empty": "bool", "id": "str", "risk": "str"},
+    "status_none": {"none": "bool"},
+    "status_active": {"task": "str", "id": "str", "nextStage": "str", "status": "str", "round": "int", "engineVersion": "str"},
+    "spec": {"blocked": "bool"},
+    "build": {"ready": "bool", "round": "int", "exhausted": "bool", "claims": "str"},
+    "review": {"ok": "bool", "risk": "str", "round": "int", "exhausted": "bool", "guard": "str"},
+    "gate": {"passed": "bool", "exhausted": "bool", "timeout": "bool"},
+    "block": {"blocked": "bool"},
+    "finish": {"done": "bool", "risk": "str", "result": "str"},
+    "paused": {"paused": "bool", "reason": "str", "detail": "str", "stage": "str", "status": "str"},
+    "assist": {"agent": "str", "applied": "bool", "proposal": "dict"}
+  },
+  "states": ["en curso", "pausada", "interrumpida"],
+  "pipeline": ["spec", "build", "review", "gate", "finish", "block"],
+  "rules": [
+    "An approved design spec selects build instead of spec.",
+    "Urgent/hotfix bypass phase and dependency gates, never approval, manual work, waiting or project ownership.",
+    "Earlier pending/blocked/waiting phases prevent later ordinary tasks.",
+    "done/discarded dependency IDs are resolved; self dependencies are ignored.",
+    "A missing or malformed agent marker is retried once, then fails safely.",
+    "Build rounds increment only after a completed builder call; maximum rounds defaults to 3.",
+    "Independent reviewer/verifier cannot mutate files, index, branch or refs; restore snapshot before blocking.",
+    "Tests are run by the engine, not certified by the builder or a human approve action.",
+    "High declared/review/guard risk is never auto-merged.",
+    "High risk with AutoPR=false finishes as pr-pendiente and keeps its branch.",
+    "Approval is not COMPLETED; completion follows tests, closure, task move and bitacora.",
+    "Budget reservation precedes every real or retry/fallback provider invocation.",
+    "A direct pipeline pause exits 0 with paused=true; run.ps1 propagates it as exit 2.",
+    "Metadata records engine version, prompt version/hash, model/provider, usage and unknown USD."
+  ],
+  "files": {
+    "project": {
+      ".factory/state.json": "Single resumable active task; UTF-8 (possibly BOM); removed on finish/block",
+      ".factory/budget.json": "Persistent task/project reservations, totals and unknown monetary cost",
+      ".factory/budget.lock": "Exclusive accounting lock",
+      ".factory/budget.json.tmp": "Atomic write intermediate",
+      ".factory/usage.jsonl": "Append-only agent usage/metadata",
+      ".factory/live.jsonl": "Bounded live activity readout; reset per operation",
+      ".factory/chat/<id>.jsonl": "Conversation messages/errors/applied proposals",
+      ".factory/logs/<timestamp>-<agent>.log": "Agent output tails",
+      ".factory/logs/<task>-feedback.txt": "Feedback only for builder",
+      ".factory/logs/<task>-tests.log": "Engine gate evidence",
+      ".factory/logs/<task>-hallazgos.json": "Deduplicated/verified review findings",
+      ".factory/documents.sqlite": "Rebuildable derived Markdown/history index, never source of truth",
+      "work/<task>": "Isolated Git worktree",
+      "vault/03_Arquitectura_y_Codigo/tasks/{pending,done,blocked,waiting,discarded}": "Human-authoritative Markdown tasks",
+      "vault/03_Arquitectura_y_Codigo/BITACORA.md": "Append closure outcome/evidence",
+      "vault/log.md": "Append closure/block record",
+      "vault/revisar/<date>-<task>-bloqueada.md": "Human decision required"
+    },
+    "engine": {
+      ".factory/global-run.lock": "Single engine-wide task execution, held by an open handle",
+      "projects.json": "Local registry, not committed",
+      "providers.json": "Local DPAPI credentials, not committed",
+      "VERSION": "Must equal package.json before executing"
+    }
+  }
+}

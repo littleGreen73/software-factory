@@ -1,0 +1,1840 @@
+[
+    {
+        "name":  "runner-propagates-quota-as-exit-two",
+        "stage":  "run",
+        "input":  {
+                      "max":  1,
+                      "stub":  "You have reached your usage limit",
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-quota-runner-1827844587\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  1,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-quota-runner-1827844587\\work\\T-9",
+                                    "nextStage":  "build",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1"
+                                }
+                  },
+        "exit_code":  2,
+        "stdout":  "== Reanudando T-9 en la etapa \u0027build\u0027 (estado: en curso)\nPAUSADA en \u0027build\u0027 por cuota (pausada). Resuelve el motivo y vuelve a ejecutar run.ps1 para reanudar.",
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-quota-runner-1827844587\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  1,
+                      "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                      "worktree":  "<fixture>\\factory-test-p0-quota-runner-1827844587\\work\\T-9",
+                      "nextStage":  "build",
+                      "status":  "pausada",
+                      "engineVersion":  "0.2.0-beta.1",
+                      "agents":  {
+                                     "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5"
+                                 },
+                      "pauseReason":  "cuota",
+                      "pauseDetail":  "",
+                      "pausedAt":  "2026-11-03T01:22:01"
+                  },
+        "expected_state":  {
+                               "nextStage":  "build",
+                               "status":  "pausada"
+                           }
+    },
+    {
+        "name":  "no-active-task",
+        "stage":  "status",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  null,
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "none":  true
+                   },
+        "state":  null,
+        "expected_output":  {
+                                "none":  true
+                            },
+        "expected_state":  {
+
+                           },
+        "state_absent":  true
+    },
+    {
+        "name":  "select-without-design-spec",
+        "stage":  "next",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  null,
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "spec":  null,
+                       "id":  "T-9-x",
+                       "risk":  "bajo",
+                       "empty":  false
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-selection-501993354\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9-x",
+                      "declaredRisk":  "bajo",
+                      "round":  0,
+                      "nextStage":  "spec",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1"
+                  },
+        "expected_output":  {
+                                "risk":  "bajo",
+                                "empty":  false
+                            },
+        "expected_state":  {
+                               "nextStage":  "spec",
+                               "status":  "en curso",
+                               "round":  0
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "active-status",
+        "stage":  "status",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-selection-501993354\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9-x",
+                                    "declaredRisk":  "bajo",
+                                    "round":  0,
+                                    "nextStage":  "spec",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "task":  "<fixture>\\factory-test-p0-selection-501993354\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                       "id":  "T-9-x",
+                       "declaredRisk":  "bajo",
+                       "round":  0,
+                       "nextStage":  "spec",
+                       "status":  "en curso",
+                       "engineVersion":  "0.2.0-beta.1"
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-selection-501993354\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9-x",
+                      "declaredRisk":  "bajo",
+                      "round":  0,
+                      "nextStage":  "spec",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1"
+                  },
+        "expected_output":  {
+                                "nextStage":  "spec",
+                                "status":  "en curso"
+                            },
+        "expected_state":  {
+
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "empty-queue",
+        "stage":  "next",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  null,
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "manuales":  [
+
+                                    ],
+                       "sinProyecto":  [
+
+                                       ],
+                       "ajenas":  0,
+                       "esperaDepende":  {
+
+                                         },
+                       "waiting":  [
+
+                                   ],
+                       "enEspera":  [
+
+                                    ],
+                       "esperaFase":  {
+
+                                      },
+                       "empty":  true
+                   },
+        "state":  null,
+        "expected_output":  {
+                                "empty":  true
+                            },
+        "expected_state":  {
+
+                           },
+        "state_absent":  true
+    },
+    {
+        "name":  "earlier-blocked-phase-waits",
+        "stage":  "next",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  null,
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/blocked/T-8-prev.md":  "id: T-8\norigen: TEC F1\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "id: T-9\norigen: TEC F2\nDepende de: T-8\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "manuales":  [
+
+                                    ],
+                       "sinProyecto":  [
+
+                                       ],
+                       "ajenas":  0,
+                       "esperaDepende":  {
+
+                                         },
+                       "waiting":  [
+
+                                   ],
+                       "enEspera":  [
+
+                                    ],
+                       "esperaFase":  {
+                                          "T-9":  "fase F1 sin terminar"
+                                      },
+                       "empty":  true
+                   },
+        "state":  null,
+        "expected_output":  {
+                                "empty":  true
+                            },
+        "expected_state":  {
+
+                           },
+        "state_absent":  true
+    },
+    {
+        "name":  "urgent-bypasses-phase-and-dependency",
+        "stage":  "next",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  null,
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/blocked/T-8-prev.md":  "id: T-8\norigen: TEC F1\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "id: T-9\norigen: TEC F2\nDepende de: T-8\r\nprioridad: urgente\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "spec":  null,
+                       "id":  "T-9",
+                       "risk":  "bajo",
+                       "empty":  false
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-phase-800885472\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  0,
+                      "nextStage":  "spec",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1"
+                  },
+        "expected_output":  {
+                                "id":  "T-9",
+                                "empty":  false
+                            },
+        "expected_state":  {
+                               "nextStage":  "spec"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "unresolved-dependency-waits",
+        "stage":  "next",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  null,
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "id: T-9\nDepende de: T-8\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "manuales":  [
+
+                                    ],
+                       "sinProyecto":  [
+
+                                       ],
+                       "ajenas":  0,
+                       "esperaDepende":  {
+                                             "T-9":  "depende de T-8"
+                                         },
+                       "waiting":  [
+
+                                   ],
+                       "enEspera":  [
+
+                                    ],
+                       "esperaFase":  {
+
+                                      },
+                       "empty":  true
+                   },
+        "state":  null,
+        "expected_output":  {
+                                "empty":  true
+                            },
+        "expected_state":  {
+
+                           },
+        "state_absent":  true
+    },
+    {
+        "name":  "discarded-dependency-is-resolved",
+        "stage":  "next",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  null,
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/discarded/T-8-prev.md":  "id: T-8\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "id: T-9\nDepende de: T-8\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "spec":  null,
+                       "id":  "T-9",
+                       "risk":  "bajo",
+                       "empty":  false
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-dependency-1612146416\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  0,
+                      "nextStage":  "spec",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1"
+                  },
+        "expected_output":  {
+                                "id":  "T-9",
+                                "empty":  false
+                            },
+        "expected_state":  {
+                               "nextStage":  "spec"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "urgent-still-needs-approved-spec",
+        "stage":  "next",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  null,
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/SPEC-001-prueba.md":  "# Spec\n**Estado**: Borrador\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "id: T-9\nprioridad: urgente\nspec: SPEC-001\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "manuales":  [
+
+                                    ],
+                       "sinProyecto":  [
+
+                                       ],
+                       "ajenas":  0,
+                       "esperaDepende":  {
+
+                                         },
+                       "waiting":  [
+                                       "T-9"
+                                   ],
+                       "enEspera":  [
+
+                                    ],
+                       "esperaFase":  {
+
+                                      },
+                       "empty":  true
+                   },
+        "state":  null,
+        "expected_output":  {
+                                "empty":  true
+                            },
+        "expected_state":  {
+
+                           },
+        "state_absent":  true
+    },
+    {
+        "name":  "approved-design-skips-spec-writer",
+        "stage":  "next",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  null,
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/SPEC-001-prueba.md":  "# Spec\n**Estado**: Aprobada\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "id: T-9\nprioridad: urgente\nspec: SPEC-001\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "spec":  "02_Requisitos_y_Consultoria/specs/SPEC-001-prueba.md",
+                       "id":  "T-9",
+                       "risk":  "bajo",
+                       "empty":  false
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-approval-1907607072\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  0,
+                      "nextStage":  "build",
+                      "status":  "en curso",
+                      "spec":  "02_Requisitos_y_Consultoria/specs/SPEC-001-prueba.md",
+                      "specSource":  "diseño",
+                      "engineVersion":  "0.2.0-beta.1"
+                  },
+        "expected_output":  {
+                                "id":  "T-9",
+                                "empty":  false
+                            },
+        "expected_state":  {
+                               "nextStage":  "build"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "existing-spec-path",
+        "stage":  "spec",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-spec-1950131122\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  1,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-spec-1950131122\\work\\T-9",
+                                    "nextStage":  "spec",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "SPEC: 02_Requisitos_y_Consultoria/specs/S.md"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "blocked":  false,
+                       "spec":  "02_Requisitos_y_Consultoria/specs/S.md"
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-spec-1950131122\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  1,
+                      "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                      "worktree":  "<fixture>\\factory-test-p0-spec-1950131122\\work\\T-9",
+                      "nextStage":  "build",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1",
+                      "agents":  {
+                                     "spec_writer":  "v1.0.0 #5cbd3f0e · claude-sonnet-5-5"
+                                 }
+                  },
+        "expected_output":  {
+                                "blocked":  false
+                            },
+        "expected_state":  {
+                               "nextStage":  "build"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "nonexistent-spec-blocks",
+        "stage":  "spec",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-spec-missing-1446268094\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  1,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-spec-missing-1446268094\\work\\T-9",
+                                    "nextStage":  "spec",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "SPEC: 02_Requisitos_y_Consultoria/specs/NO.md"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "blocked":  true
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-spec-missing-1446268094\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  1,
+                      "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                      "worktree":  "<fixture>\\factory-test-p0-spec-missing-1446268094\\work\\T-9",
+                      "nextStage":  "block",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1",
+                      "agents":  {
+                                     "spec_writer":  "v1.0.0 #5cbd3f0e · claude-sonnet-5-5"
+                                 },
+                      "blockReason":  "La spec no se pudo redactar (tarea ambigua o formato inválido)"
+                  },
+        "expected_output":  {
+                                "blocked":  true
+                            },
+        "expected_state":  {
+                               "nextStage":  "block"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "builder-ready-with-exact-files",
+        "stage":  "build",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-build-495189887\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  1,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-build-495189887\\work\\T-9",
+                                    "nextStage":  "build",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "FICHEROS: src/ok.js\nRESULTADO: LISTO"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "claims":  "coincide",
+                       "round":  2,
+                       "ready":  true,
+                       "exhausted":  false
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-build-495189887\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  2,
+                      "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                      "worktree":  "<fixture>\\factory-test-p0-build-495189887\\work\\T-9",
+                      "nextStage":  "review",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1",
+                      "agents":  {
+                                     "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5"
+                                 },
+                      "claims":  {
+                                     "estado":  "coincide",
+                                     "declarados":  "src/ok.js",
+                                     "faltan":  [
+
+                                                ],
+                                     "sobran":  [
+
+                                                ],
+                                     "sinConfirmar":  "",
+                                     "ronda":  2
+                                 }
+                  },
+        "expected_output":  {
+                                "round":  2,
+                                "ready":  true
+                            },
+        "expected_state":  {
+                               "nextStage":  "review"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "independent-review-ok",
+        "stage":  "review",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-build-495189887\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  2,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-build-495189887\\work\\T-9",
+                                    "nextStage":  "review",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1",
+                                    "agents":  {
+                                                   "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5"
+                                               },
+                                    "claims":  {
+                                                   "estado":  "coincide",
+                                                   "declarados":  "src/ok.js",
+                                                   "faltan":  [
+
+                                                              ],
+                                                   "sobran":  [
+
+                                                              ],
+                                                   "sinConfirmar":  "",
+                                                   "ronda":  2
+                                               }
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "VEREDICTO: OK\nRIESGO: bajo"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "risk":  "bajo",
+                       "ok":  true,
+                       "round":  2,
+                       "exhausted":  false,
+                       "hallazgos":  "",
+                       "guard":  ""
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-build-495189887\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  2,
+                      "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                      "worktree":  "<fixture>\\factory-test-p0-build-495189887\\work\\T-9",
+                      "nextStage":  "gate",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1",
+                      "agents":  {
+                                     "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5",
+                                     "reviewer":  "v1.1.2 #01085c15 · claude-sonnet-5-5"
+                                 },
+                      "claims":  {
+                                     "estado":  "coincide",
+                                     "declarados":  "src/ok.js",
+                                     "faltan":  [
+
+                                                ],
+                                     "sobran":  [
+
+                                                ],
+                                     "sinConfirmar":  "",
+                                     "ronda":  2
+                                 },
+                      "reviewRisk":  "bajo"
+                  },
+        "expected_output":  {
+                                "risk":  "bajo",
+                                "ok":  true
+                            },
+        "expected_state":  {
+                               "nextStage":  "gate"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "engine-tests-green",
+        "stage":  "gate",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-build-495189887\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  2,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-build-495189887\\work\\T-9",
+                                    "nextStage":  "gate",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1",
+                                    "agents":  {
+                                                   "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5",
+                                                   "reviewer":  "v1.1.2 #01085c15 · claude-sonnet-5-5"
+                                               },
+                                    "claims":  {
+                                                   "estado":  "coincide",
+                                                   "declarados":  "src/ok.js",
+                                                   "faltan":  [
+
+                                                              ],
+                                                   "sobran":  [
+
+                                                              ],
+                                                   "sinConfirmar":  "",
+                                                   "ronda":  2
+                                               },
+                                    "reviewRisk":  "bajo"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "exhausted":  false,
+                       "timeout":  false,
+                       "passed":  true
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-build-495189887\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  2,
+                      "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                      "worktree":  "<fixture>\\factory-test-p0-build-495189887\\work\\T-9",
+                      "nextStage":  "finish",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1",
+                      "agents":  {
+                                     "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5",
+                                     "reviewer":  "v1.1.2 #01085c15 · claude-sonnet-5-5"
+                                 },
+                      "claims":  {
+                                     "estado":  "coincide",
+                                     "declarados":  "src/ok.js",
+                                     "faltan":  [
+
+                                                ],
+                                     "sobran":  [
+
+                                                ],
+                                     "sinConfirmar":  "",
+                                     "ronda":  2
+                                 },
+                      "reviewRisk":  "bajo"
+                  },
+        "expected_output":  {
+                                "passed":  true,
+                                "timeout":  false
+                            },
+        "expected_state":  {
+                               "nextStage":  "finish"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "low-risk-local-closure",
+        "stage":  "finish",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-build-495189887\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  2,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-build-495189887\\work\\T-9",
+                                    "nextStage":  "finish",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1",
+                                    "agents":  {
+                                                   "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5",
+                                                   "reviewer":  "v1.1.2 #01085c15 · claude-sonnet-5-5"
+                                               },
+                                    "claims":  {
+                                                   "estado":  "coincide",
+                                                   "declarados":  "src/ok.js",
+                                                   "faltan":  [
+
+                                                              ],
+                                                   "sobran":  [
+
+                                                              ],
+                                                   "sinConfirmar":  "",
+                                                   "ronda":  2
+                                               },
+                                    "reviewRisk":  "bajo"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "prNote":  null,
+                       "prUrl":  null,
+                       "done":  true,
+                       "result":  "merge",
+                       "risk":  "bajo"
+                   },
+        "state":  null,
+        "expected_output":  {
+                                "done":  true,
+                                "result":  "merge",
+                                "risk":  "bajo"
+                            },
+        "expected_state":  {
+
+                           },
+        "state_absent":  true
+    },
+    {
+        "name":  "missing-builder-marker-retries",
+        "stage":  "build",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-retry-85412111\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  1,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-retry-85412111\\work\\T-9",
+                                    "nextStage":  "build",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "No marker"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "claims":  "",
+                       "round":  2,
+                       "ready":  false,
+                       "exhausted":  false
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-retry-85412111\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  2,
+                      "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                      "worktree":  "<fixture>\\factory-test-p0-retry-85412111\\work\\T-9",
+                      "nextStage":  "build",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1",
+                      "agents":  {
+                                     "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5"
+                                 }
+                  },
+        "expected_output":  {
+                                "round":  2,
+                                "ready":  false,
+                                "exhausted":  false
+                            },
+        "expected_state":  {
+                               "nextStage":  "build"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "retry-exhaustion-blocks",
+        "stage":  "build",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-retry-85412111\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  2,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-retry-85412111\\work\\T-9",
+                                    "nextStage":  "build",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1",
+                                    "agents":  {
+                                                   "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5"
+                                               }
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "No marker"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "claims":  "",
+                       "round":  3,
+                       "ready":  false,
+                       "exhausted":  true
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-retry-85412111\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  3,
+                      "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                      "worktree":  "<fixture>\\factory-test-p0-retry-85412111\\work\\T-9",
+                      "nextStage":  "block",
+                      "status":  "en curso",
+                      "engineVersion":  "0.2.0-beta.1",
+                      "agents":  {
+                                     "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5"
+                                 },
+                      "blockReason":  "El builder no terminó la tarea en las vueltas permitidas"
+                  },
+        "expected_output":  {
+                                "round":  3,
+                                "ready":  false,
+                                "exhausted":  true
+                            },
+        "expected_state":  {
+                               "nextStage":  "block"
+                           },
+        "state_absent":  false
+    },
+    {
+        "name":  "block-removes-active-state",
+        "stage":  "block",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-retry-85412111\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  3,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-retry-85412111\\work\\T-9",
+                                    "nextStage":  "block",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1",
+                                    "agents":  {
+                                                   "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5"
+                                               },
+                                    "blockReason":  "El builder no terminó la tarea en las vueltas permitidas"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "blocked":  true
+                   },
+        "state":  null,
+        "expected_output":  {
+                                "blocked":  true
+                            },
+        "expected_state":  {
+
+                           },
+        "state_absent":  true
+    },
+    {
+        "name":  "high-risk-keeps-branch-with-autopr-off",
+        "stage":  "finish",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-high-risk-1264133292\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "alto",
+                                    "round":  1,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-high-risk-1264133292\\work\\T-9",
+                                    "nextStage":  "finish",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "unused"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "prNote":  "AutoPR desactivado en factory.psd1",
+                       "prUrl":  null,
+                       "done":  true,
+                       "result":  "pr-pendiente",
+                       "risk":  "alto"
+                   },
+        "state":  null,
+        "expected_output":  {
+                                "done":  true,
+                                "result":  "pr-pendiente",
+                                "risk":  "alto"
+                            },
+        "expected_state":  {
+
+                           },
+        "state_absent":  true
+    },
+    {
+        "name":  "direct-stage-quota-is-structured-exit-zero",
+        "stage":  "build",
+        "input":  {
+                      "configuration":  {
+                                            "AutoPR":  false,
+                                            "GateTimeoutSec":  300,
+                                            "SharedVault":  false,
+                                            "Models":  {
+                                                           "spec_writer":  "claude-sonnet-5-5",
+                                                           "reviewer":  "claude-sonnet-5-5",
+                                                           "builder":  "claude-sonnet-5-5"
+                                                       },
+                                            "MaxCallsPerTask":  0,
+                                            "DiffMatchesClaims":  true,
+                                            "ProtectedPaths":  [
+                                                                   ".github/*",
+                                                                   ".env*",
+                                                                   "package-lock.json",
+                                                                   "factory.psd1"
+                                                               ],
+                                            "TestCmd":  "exit /b 0",
+                                            "VerifyFindings":  false,
+                                            "MaxRounds":  3,
+                                            "MaxCostUSDPerTask":  0,
+                                            "AgentTimeoutSec":  900,
+                                            "BaseBranch":  "main",
+                                            "PrRemote":  "origin",
+                                            "ProjectName":  "",
+                                            "OptionalAgents":  [
+
+                                                               ],
+                                            "AutoMergeBajo":  false,
+                                            "MaxContextChars":  12000,
+                                            "MaxCallsPerProject":  0,
+                                            "MaxCostUSDPerProject":  0,
+                                            "PrDraft":  true
+                                        },
+                      "state":  {
+                                    "task":  "<fixture>\\factory-test-p0-quota-486250949\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                                    "id":  "T-9",
+                                    "declaredRisk":  "bajo",
+                                    "round":  1,
+                                    "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                                    "worktree":  "<fixture>\\factory-test-p0-quota-486250949\\work\\T-9",
+                                    "nextStage":  "build",
+                                    "status":  "en curso",
+                                    "engineVersion":  "0.2.0-beta.1"
+                                },
+                      "documents":  {
+                                        "log.md":  "# log\r\n",
+                                        "02_Requisitos_y_Consultoria/PRINCIPIOS.md":  "# principios\r\n",
+                                        "02_Requisitos_y_Consultoria/specs/S.md":  "# spec\r\n",
+                                        "03_Arquitectura_y_Codigo/BITACORA.md":  "# bitacora\r\n",
+                                        "03_Arquitectura_y_Codigo/tasks/pending/T-9-x.md":  "tarea\r\n"
+                                    },
+                      "stub":  "You have reached your usage limit"
+                  },
+        "exit_code":  0,
+        "output":  {
+                       "detail":  "",
+                       "reason":  "cuota",
+                       "status":  "pausada",
+                       "paused":  true,
+                       "stage":  "build"
+                   },
+        "state":  {
+                      "task":  "<fixture>\\factory-test-p0-quota-486250949\\vault\\03_Arquitectura_y_Codigo\\tasks\\pending\\T-9-x.md",
+                      "id":  "T-9",
+                      "declaredRisk":  "bajo",
+                      "round":  1,
+                      "spec":  "02_Requisitos_y_Consultoria/specs/S.md",
+                      "worktree":  "<fixture>\\factory-test-p0-quota-486250949\\work\\T-9",
+                      "nextStage":  "build",
+                      "status":  "pausada",
+                      "engineVersion":  "0.2.0-beta.1",
+                      "agents":  {
+                                     "builder":  "v1.2.0 #7275e925 · claude-sonnet-5-5"
+                                 },
+                      "pauseReason":  "cuota",
+                      "pauseDetail":  "",
+                      "pausedAt":  "2026-11-03T01:29:30"
+                  },
+        "expected_output":  {
+                                "status":  "pausada",
+                                "reason":  "cuota",
+                                "paused":  true,
+                                "stage":  "build"
+                            },
+        "expected_state":  {
+                               "nextStage":  "build",
+                               "status":  "pausada",
+                               "round":  1
+                           },
+        "state_absent":  false
+    }
+]
