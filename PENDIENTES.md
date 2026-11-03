@@ -372,6 +372,16 @@ recuperacion y conflictos externos sin sobrescribir. AutoPR/PrRemote intactos.
 Limites efectivos verificados con BudgetLedger sin llamadas a proveedores.
 Seleccion project_settings/provider_api/configuration/core_storage/api:
 123 aprobados/2 omisiones de symlink Windows (65.78 s). CI pendiente.
+Vigesimo publicado 1213bbc; CI 41687841329 en curso.
+Vigesimoprimero CERRADO localmente: GET chat/lista y chat, paginacion SQL
+estable por origen/ordinal, cinco diffs desde notas actuales sin escribir,
+marcas aplicadas y aviso UI de registro final parcial. Esquema/JSON corruptos
+dan error explicito; fuentes intactas, sin leer otra historia por compartir ID.
+Oraculo Node de seis respuestas completas; 1201 mensajes/106 conversaciones
+recorridos sin huecos ni duplicados. Pagina maxima 100 y 4 millones UTF-16.
+Seleccion chat_history/history_index/api/document_index: 76 aprobados y
+1 omision symlink Windows (81.11 s). Node chat/history-index: 11 (6.80 s).
+CI pendiente; aplicar propuestas y enviar mensajes aun no implementados.
 P4 parcial: faltan ejecuciones de consola, chat, proveedores/tutorial y paridad HTTP.
 P5/P6 no iniciados.
 

@@ -82,6 +82,14 @@ Un motor ocupado o una recuperacion pendiente bloquea el cambio; una edicion
 externa detectada devuelve 409. Asignar no prueba conexiones, ejecuta agentes
 ni modifica `AutoPR`/`PrRemote`. Los limites guardados se aplican al presupuesto
 Python antes de la siguiente llamada; no devuelven cuota ya consumida.
+El historial del chat ya se puede consultar desde Python: conversaciones
+paginadas y mensajes anteriores con sus indices originales, diffs de hasta
+cinco propuestas y marcas de cambios aplicados. Consultar no llama a la IA
+ni modifica documentos. Un registro final incompleto se conserva y se muestra
+como aviso; un registro completo corrupto da error, sin ocultarlo.
+Cada pagina admite hasta 100 mensajes y un contenido conjunto de 4 millones
+de unidades UTF-16; si es demasiado grande, solicita una pagina menor.
+Enviar mensajes y aplicar propuestas desde Python siguen pendientes.
 Solo escucha en 127.0.0.1:5680; todas las llamadas API, incluidas lecturas,
 requieren token y Host/Origin validos. La UI envia ese token solo a rutas
 locales /api/ y rechaza redirecciones. No sustituir aun el servidor Node:

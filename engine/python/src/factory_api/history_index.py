@@ -69,6 +69,12 @@ class HistoryIndex:
         kind, timestamp = record.get("rol") or record.get("kind") or "", record.get("ts") or ""
         if not isinstance(kind, str) or not isinstance(timestamp, str):
             raise MarkdownError(503, "Cabecera de historial no valida; no se avanzo el indice")
+        if source.startswith("chat/"):
+            if kind in ("usuario", "asistente", "error") and not isinstance(record.get("texto"), str):
+                raise MarkdownError(503, "Mensaje de historial no valido; conserva su fuente")
+            if kind == "aplicado" and any(type(record.get(key)) is not int or not 0 <= record[key] <= 2**53 - 1
+                                          for key in ("msg", "i")):
+                raise MarkdownError(503, "Referencia de cambio aplicado no valida; conserva su fuente")
         integers = []
         for key in ("msg", "i"):
             value = record.get(key)
@@ -216,3 +222,73 @@ class HistoryIndex:
         rows = self.db.execute(f"SELECT body FROM history_events WHERE {where} ORDER BY ordinal DESC LIMIT 100",
                                (identifier,)).fetchall()
         return dict(rows=[json.loads(row[0]) for row in reversed(rows)], total=total)
+
+    @staticmethod
+    def chat_page(offset, limit):
+        from .document_index import DocumentIndex
+        offset, limit = DocumentIndex.pagination(offset, limit)
+        if limit > 100:
+            raise MarkdownError(400, "El historial admite hasta 100 registros por pagina")
+        return offset, limit
+
+    @staticmethod
+    def chat_source(identifier: str) -> str:
+        if not isinstance(identifier, str) or not re.fullmatch(r"[a-z0-9]{6,32}", identifier):
+            raise MarkdownError(400, "Conversacion no valida")
+        return f"chat/{identifier}.jsonl"
+
+    def conversations(self, offset="0", limit="30") -> dict:
+        offset, limit = self.chat_page(offset, limit)
+        directory = local_factory(self.home) / "chat"
+        if linked(directory):
+            raise MarkdownError(403, "El historial debe permanecer dentro del proyecto sin enlaces")
+        sources = {row[0] for row in self.db.execute(
+            "SELECT source FROM history_sources WHERE source LIKE 'chat/%'")}
+        if directory.exists():
+            sources.update(f"chat/{path.name}" for path in directory.iterdir()
+                           if re.fullmatch(r"[a-z0-9]{6,32}\.jsonl", path.name))
+        pending = sum(self.ingest(source)["pendingBytes"] for source in sorted(sources))
+        with self.db:
+            self.db.execute("BEGIN")
+            total = self.db.execute("SELECT count(*) FROM history_sources WHERE source LIKE 'chat/%'").fetchone()[0]
+            rows = self.db.execute("""SELECT s.source,
+                (SELECT body FROM history_events e WHERE e.source=s.source AND kind='usuario'
+                 ORDER BY ordinal LIMIT 1) AS first,
+                (SELECT ts FROM history_events e WHERE e.source=s.source ORDER BY ordinal DESC LIMIT 1) AS ts
+                FROM history_sources s WHERE s.source LIKE 'chat/%'
+                ORDER BY ts DESC,s.source LIMIT ? OFFSET ?""", (limit, offset)).fetchall()
+        from .document_views import truncate
+        conversations = []
+        for row in rows:
+            title = "(vacía)"
+            if row["first"]:
+                title = json.loads(row["first"]).get("texto")
+                if not isinstance(title, str):
+                    raise MarkdownError(503, "Mensaje de historial no valido; conserva su fuente")
+                title = truncate(title, 60)
+            conversations.append(dict(id=row["source"][5:-6], titulo=title, ts=row["ts"] or ""))
+        result = dict(conversaciones=conversations, total=total,
+                      nextOffset=offset + len(rows) if offset + len(rows) < total else None)
+        if pending:
+            result["pendingBytes"] = pending
+        return result
+
+    def conversation(self, identifier: str, before=None, limit="40") -> dict:
+        source = self.chat_source(identifier)
+        bound, limit = self.chat_page(str(2**53 - 1) if before is None else before, limit)
+        pending = self.ingest(source)["pendingBytes"]
+        with self.db:
+            self.db.execute("BEGIN")
+            rows = self.db.execute("""SELECT ordinal,body FROM history_events WHERE source=?
+                AND kind IN ('usuario','asistente','error') AND ordinal<? ORDER BY ordinal DESC LIMIT ?""",
+                                   (source, bound, limit + 1)).fetchall()
+            more = len(rows) > limit
+            records = [dict(idx=row["ordinal"], record=json.loads(row["body"])) for row in reversed(rows[:limit])]
+            first = records[0]["idx"] if records else bound
+            applied = [f"{row[0]}:{row[1]}" for row in self.db.execute("""SELECT msg,proposal FROM history_events
+                WHERE source=? AND kind='aplicado' AND msg>=? AND msg<?""", (source, first, bound))]
+        result = dict(id=identifier, records=records, applied=applied,
+                      before=first if more else None)
+        if pending:
+            result["pendingBytes"] = pending
+        return result

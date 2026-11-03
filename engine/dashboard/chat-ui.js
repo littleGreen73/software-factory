@@ -58,15 +58,18 @@ export function chatHTML() {
 
 async function recargar(project) {
   const conv = C.conv;
+  const avisos = [];
   try {
     if (conv) {
       const r = await getJson(`/api/chat?project=${encodeURIComponent(project)}&id=${conv}`);
       if (C.proj !== project || C.conv !== conv) return;
       C.mensajes = r.mensajes; C.before = r.before;
+      if (r.pendingBytes) avisos.push('El historial tiene un mensaje final incompleto; se conserva hasta recuperarlo.');
     }
     const r = await getJson(`/api/chat/lista?project=${encodeURIComponent(project)}`);
     if (C.proj !== project || C.conv !== conv) return;
-    C.lista = r.conversaciones; C.listNext = r.nextOffset; C.error = '';
+    if (r.pendingBytes && !avisos.length) avisos.push('Hay un historial con un registro final incompleto; se conserva hasta recuperarlo.');
+    C.lista = r.conversaciones; C.listNext = r.nextOffset; C.error = avisos.join(' ');
   } catch (e) { if (C.proj === project && C.conv === conv) C.error = `No se pudo cargar el historial: ${e.message}`; }
 }
 export async function chatCargar(project) {

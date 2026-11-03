@@ -227,6 +227,21 @@ Seleccion project_settings/provider_api/configuration/core_storage/api:
 Incluye conflictos externos, concurrencia de ajustes disjuntos, precision
 monetaria y limites exactos. CI de este bloque pendiente.
 
+Historial de chat nativo: `/api/chat/lista` y `/api/chat`. Ingestion incremental
+en tablas compartidas, orden estable por ts/origen y cursores por ordinal
+original, hasta 100 registros/pagina. Diff preparado desde la nota actual y
+version Markdown; cinco propuestas maximo, ninguna escritura al consultar.
+Respuesta acotada a 4 millones de unidades UTF-16; exceso da 413 explicito.
+Registro final parcial devuelve pendingBytes y la UI muestra aviso. Errores
+de esquema/JSON completo bloquean sin avanzar la cache ni modificar fuentes.
+Oraculo Node compara seis respuestas HTTP completas. 1201 mensajes y 106
+conversaciones recorridos sin huecos ni duplicados; sin redecodificar fuentes
+sin cambios, aislamiento por proyecto y reconciliacion de borrados/reemplazos.
+Seleccion chat_history/history_index/api/document_index:
+76 aprobados/1 omision de symlink Windows (81.11 s).
+Node chat/history-index: 11 aprobados (6.80 s). CI pendiente.
+Aplicacion recuperable de propuestas y envio al proveedor aun pendientes.
+
 ## P3 integrado por PR #25: pipeline nativo
 
 Primer bloque probado: `Repository` crea/reutiliza el worktree de tarea sin
