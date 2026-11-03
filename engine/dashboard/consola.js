@@ -110,7 +110,7 @@ async function ejecutar() {
       if (project() !== p || def()?.id !== a.id || !confirm(executionReviewText(preview))) return;
       reviewedVersion = preview.version;
     }
-    const r = await postJson('/api/console/start', { project: p, action: a.id, args, reviewedVersion, confirmar: a.cuesta || publica ? true : undefined });
+    const r = await postJson('/api/console/start', { project: p, action: a.id, args, reviewedVersion, confirmar: reviewedVersion ? true : undefined });
     Object.assign(st, { id: r.id, lines: [], desde: 0, status: 'running', label: a.label, jobAction: a.id }); paint(); tick();
     setTimeout(onStart, 1500);                                   // el motor tarda un instante en crear su estado: el panel se refresca para que las ruedas se muevan
   } catch (e) { toast(e.message, 'bad'); }

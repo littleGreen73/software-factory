@@ -90,8 +90,9 @@ class ConsoleJobs:
             if self.running is not None:
                 raise MarkdownError(409, "Ya hay un trabajo en marcha; espera o paralo")
             job = Job(uuid.uuid4().hex, payload["project"], payload["action"], label, Path(payload["home"]))
-            job.timeout = payload.get("timeout", self.timeout) if job.action == "chat" else self.timeout
-            if not isinstance(job.timeout, (float, int)) or not math.isfinite(job.timeout) or not 0 < job.timeout <= 3600:
+            job.timeout = payload.get("timeout", self.timeout) if job.action in ("chat", "tests") else self.timeout
+            maximum = 3615 if job.action == "tests" else 3600
+            if not isinstance(job.timeout, (float, int)) or not math.isfinite(job.timeout) or not 0 < job.timeout <= maximum:
                 raise MarkdownError(400, "Timeout de trabajo no valido")
             self._log(job, f"INICIO {job.action} · {job.id}")
             try:

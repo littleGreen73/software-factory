@@ -17,6 +17,9 @@ ACTIONS = [
     dict(id="prompt", label="Prompt de un agente", ayuda="Prompt base y ajuste del proyecto, sin llamar a la IA.",
          cuesta=False, publica=False, campos=[
              dict(name="agent", tipo="opciones", etiqueta="Agente", opciones=AGENTS, defecto="builder")]),
+    dict(id="tests", label="Tests del proyecto",
+         ayuda="Ejecuta TestCmd en target con tus permisos; puede modificar archivos. No certifica el pipeline.",
+         cuesta=False, publica=False, campos=[]),
 ]
 
 
@@ -42,9 +45,11 @@ def plan(request: Request, body: dict):
     if action["id"] == "chat":
         args = arguments(args)
         describe(selected.config, request.app.state.engine)
+    if action["id"] == "tests" and (not selected.config.TestCmd.strip() or not selected.target.is_dir()):
+        raise MarkdownError(409, "Los tests requieren TestCmd explicito y un target existente")
     version = (review_version(selected.home, request.app.state.engine, selected.vault, args)
                if action["id"] == "chat" else configuration_version(selected.home))
-    if action["id"] == "chat":
+    if action["id"] in ("chat", "tests"):
         from factory_core.configuration import load_configuration
         if load_configuration(selected.home / "factory.psd1") != selected.config:
             raise MarkdownError(409, "La configuracion cambio durante la revision")
@@ -71,12 +76,13 @@ def job(request: Request, id: str, desde: str = "0"):
 @router.post("/api/console/start", status_code=202)
 def start(request: Request, body: dict):
     selected, action, payload = plan(request, body)
-    if action["id"] == "chat":
+    if action["id"] in ("chat", "tests"):
         if body.get("confirmar") is not True or body.get("reviewedVersion") != payload["reviewedVersion"]:
-            raise MarkdownError(400, "Revisa y confirma el chat antes de ejecutarlo")
+            raise MarkdownError(400, "Revisa y confirma la accion antes de ejecutarla")
         payload["confirmed"] = True
-        payload["timeout"] = min(3600, selected.config.AgentTimeoutSec * len(describe(
-            selected.config, request.app.state.engine)) + 15)
+        payload["timeout"] = (min(3600, selected.config.AgentTimeoutSec * len(describe(
+            selected.config, request.app.state.engine)) + 15) if action["id"] == "chat"
+            else selected.config.GateTimeoutSec + 15)
     return dict(id=request.app.state.console.start(payload, action["label"]))
 
 
@@ -94,9 +100,14 @@ def preview(request: Request, body: dict):
                 version=payload["reviewedVersion"], repository=str(selected.target), vault=str(selected.vault),
                 providers={f"assistant{'' if number == 0 else '-fallback-' + str(number)}": item
                            for number, item in enumerate(providers)},
-                effects=("Envia contexto al proveedor y guarda conversacion. Aplicar propuestas requiere otra confirmacion."
+                effects=("Ejecuta TestCmd con tus permisos en target; puede modificar archivos o usar red. "
+                         "No actualiza estado, revisiones ni puertas del pipeline."
+                         if action["id"] == "tests" else
+                         "Envia contexto al proveedor y guarda conversacion. Aplicar propuestas requiere otra confirmacion."
                          if providers else "Consulta informativa local; no ejecuta agentes ni publica."),
-                isolation="Worker Python propio, solo acciones de lectura; no es una shell.",
+                isolation=("Comando de configuracion revisado, no una shell interactiva ni un sandbox."
+                           if action["id"] == "tests" else
+                           "Worker Python propio, solo acciones de lectura; no es una shell."),
                 config=dict(fallback=cfg.ProviderFallback, autoPR=cfg.AutoPR,
                             autoMergeBajo=getattr(cfg, "AutoMergeBajo", False), prRemote=cfg.PrRemote,
                             testCommand=cfg.TestCmd, limits={key: getattr(cfg, key) for key in (

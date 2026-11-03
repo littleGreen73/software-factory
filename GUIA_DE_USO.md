@@ -64,6 +64,14 @@ salida a 4 MB y duracion a 60 s. Reiniciar pierde los trabajos consultables,
 no su registro de inicio/final en `.factory/console.log`, sin argumentos.
 Contexto rechaza enlaces internos y notas mayores de 1.6 MB en vez de
 ignorarlas o leerlas sin limite. Esta misma proteccion se aplica al contexto P3.
+La accion experimental «Tests del proyecto» ejecuta exclusivamente `TestCmd`
+de `factory.psd1` en `target`, tras mostrar comando/rutas/efectos y confirmar.
+No acepta comandos enviados por el navegador. Usa tus permisos: los tests
+pueden modificar archivos o usar red, no son un sandbox. Respeta
+`GateTimeoutSec`, conserva el codigo de fallo y Parar termina su arbol propio.
+Se serializa con el motor, sin consumir IA ni cambiar state.json, aprobar una
+revision o certificar una puerta del pipeline. No correr tests reales durante
+la migracion sin revisar antes su comando; las comprobaciones usan fixtures.
 La configuracion experimental de proveedores ya tiene lectura enmascarada y
 guardar/borrar/proteger nativos, sin subprocess PowerShell para DPAPI.
 Guardar cifra los valores nuevos y los heredados en texto; un valor vacio al

@@ -182,8 +182,9 @@
     {
       "path": "engine/tests/console.test.js",
       "kind": "node",
-      "sha256": "a943d60e495a69d4fe347d7a327f93a7f371f5ae20210b5688672685143bb73d",
+      "sha256": "e4df4f6ff9ed775560d938f8781585aee6c9d7b8ab0eff42f2dbb6a8ee3c02e9",
       "assertions": [
+        "configured tests UI sends explicit confirmation after its reviewed preview",
         "lista de acciones: solo las cerradas, y «run» avisa de que gasta cuota",
         "execution preview reads actual configuration without running actions or writing chat",
         "preview resolves custom model/adapter without secrets and rejects config changes during review",

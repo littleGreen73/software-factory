@@ -30,6 +30,10 @@ def execute(payload: dict):
         from .chat_runtime import execute as execute_chat
         execute_chat(payload, config)
         return
+    if action == "tests":
+        from .project_commands import execute_tests
+        execute_tests(payload)
+        return
     if configuration_version(home) != payload["reviewedVersion"]:
         raise ValueError("La configuracion cambio antes de ejecutar")
     lock = confined(home, ".factory/state.lock")
@@ -66,6 +70,7 @@ def execute(payload: dict):
 
 def main():
     from .chat_runtime import ChatRuntimeError
+    from .project_commands import ProjectCommandError
     sys.stdout.reconfigure(encoding="utf-8", errors="strict")
     sys.stderr.reconfigure(encoding="utf-8", errors="strict")
     try:
@@ -73,7 +78,7 @@ def main():
         if len(raw) > 32768:
             raise ValueError("Solicitud de worker demasiado grande")
         execute(json.loads(raw))
-    except ChatRuntimeError as error:
+    except (ChatRuntimeError, ProjectCommandError) as error:
         print(str(error), file=sys.stderr)
         return 2
     except (ValueError, OSError, TimeoutError, MutationError) as error:

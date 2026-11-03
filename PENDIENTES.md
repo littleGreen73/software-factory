@@ -413,11 +413,24 @@ Node provconfig/chat/history-index/server: 38 aprobados por fichero con timeout.
 Smoke async 5680: preview 200, sin token 403, sin confirmacion 400; worker
 nativo termina por auth sin credencial, sin presupuesto ni red. Historial
 usuario/error correcto; servidor detenido, puerto libre y fixture eliminada.
-CI remoto del bloque pendiente; sin IA real ni credenciales.
+Publicado 0d69465; CI 41695859759 APROBADO:
+733 aprobados/50 omitidos (233.42 s), replay 26 (15.39 s).
+Sin IA real ni credenciales.
 Inventario sigue en 49 suites: ampliadas chat/provconfig con dos casos UI,
 aserciones anteriores conservadas y hashes regenerados explicitamente.
 P4 parcial: faltan ejecuciones de consola/pipeline, alta/tutorial y paridad HTTP.
 P5/P6 no iniciados.
+
+Vigesimocuarto CERRADO localmente: consola nativa «Tests del proyecto», comando solo de PSD1,
+revision/confirmacion estricta y revalidacion en worker; target y locks sin
+enlaces, cola global, timeout y parada del arbol propio. Exito/fallo no cambia
+estado ni certifica una puerta del pipeline. UI envia confirmacion para todas
+las acciones revisadas, incluidos tests sin cuota. Sin comandos del cliente.
+Seleccion project_commands/console_jobs/chat_runtime: 61 aprobados (117.27 s).
+Node console: 17 aprobados (70.15 s), incluye recorrido UI real simulado.
+Regresion final project_commands/contracts/api: 37 aprobados (72.29 s).
+Inventario regenerado: siguen 49 suites, console agrega una asercion UI sin
+retirar las anteriores. CI remoto pendiente; sin IA real ni proyectos reales.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya

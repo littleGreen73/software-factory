@@ -290,7 +290,20 @@ solapada, no acumulable. Node provconfig/chat/history-index/server: 38 aprobados
 Smoke async 5680 sin credencial: preview 200, token ausente 403, sin revision/
 confirmacion 400; worker real falla por auth y conserva usuario/error sin
 presupuesto ni red. Servidor detenido, puerto libre y fixture eliminada.
-CI remoto del envio pendiente; no se declara P4 completa ni paridad global.
+Publicado 0d69465, CI 41695859759 APROBADO: 733 aprobados/50 omitidos
+(233.42 s), replay 26 (15.39 s). No se declara P4 completa ni paridad global.
+
+Consola nativa `tests`: `TestCmd` revisado de PSD1, nunca comando de la
+peticion, ejecutado en target con permisos del usuario. Confirmacion estricta,
+revalidacion en worker, locks global/estado y rechazo de enlaces; timeout de
+GateTimeoutSec y parada del arbol propio. No consume proveedores ni modifica
+state.json, revisiones o puertas. El codigo de fallo se muestra sin certificar
+un exito ficticio. UI envia confirmar:true tambien para tests revisados.
+Seleccion project_commands/console_jobs/chat_runtime: 61 aprobados (117.27 s);
+Node console: 17 aprobados (70.15 s).
+Regresion final project_commands/contracts/api: 37 aprobados (72.29 s).
+Inventario actualizado tras ampliar console con una asercion UI, 49 suites
+y aserciones anteriores conservadas. CI remoto del bloque pendiente.
 
 ## P3 integrado por PR #25: pipeline nativo
 
