@@ -77,8 +77,24 @@ API/CLI y comandos de tests: detiene la llamada propia y deja salir a las
 guardas de integridad antes de guardar una pausa por `cancelado`. No reinicia
 cuota ni certifica respuestas incompletas. La parada tambien interrumpe la
 espera del cerrojo global o de proyecto, sin apropiarse del proceso ajeno.
-Esto no equivale aun a ofrecer
-«Ejecutar la factory» desde la consola: falta conectar su control de trabajos.
+La consola experimental incorpora «Ejecutar la factory» con revision y
+confirmacion por ejecucion: muestra proveedores/modelos por rol y fallback,
+comando de tests, limites y efectos. Procesa entre una y cinco tareas y
+reanuda la tarea pausada sin reiniciar contadores. El motor puede crear
+worktrees, commits y merges locales de riesgo bajo tras revision y tests;
+no publica PR ni hace push, aunque la configuracion conserve AutoPR.
+«Parar», timeout, exceso de salida y cierre del servidor solicitan parada
+cooperativa; esperan que terminen las guardas antes de liberar el trabajo.
+La parada no es inmediata durante operaciones Git/restauracion. El cierre
+puede esperar; no fuerza la muerte del worker ni declara terminada una
+tarea bloqueada. Esto no resuelve un cierre forzado del sistema ni sustituye
+un sandbox: los agentes CLI y TestCmd conservan tus permisos.
+Cada etapa deja una marca `.factory/pipeline-step.pending.json` hasta cerrar
+normalmente. Si permanece por fallo inesperado o cierre forzado, el modo
+Python bloquea nuevas ejecuciones: conserva la marca y las copias temporales,
+revisa/restaura la integridad y no cambies al motor PS como atajo. Una
+restauracion fallida conserva su ruta de copia en esa marca y en la salida.
+No se elimina automaticamente ni se declara recuperada la tarea.
 La configuracion experimental de proveedores ya tiene lectura enmascarada y
 guardar/borrar/proteger nativos, sin subprocess PowerShell para DPAPI.
 Guardar cifra los valores nuevos y los heredados en texto; un valor vacio al

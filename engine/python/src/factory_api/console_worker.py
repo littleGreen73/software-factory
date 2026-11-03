@@ -34,6 +34,10 @@ def execute(payload: dict):
         from .project_commands import execute_tests
         execute_tests(payload)
         return
+    if action == "run":
+        from .pipeline_runtime import execute as execute_pipeline
+        execute_pipeline(payload)
+        return
     if configuration_version(home) != payload["reviewedVersion"]:
         raise ValueError("La configuracion cambio antes de ejecutar")
     lock = confined(home, ".factory/state.lock")
@@ -71,6 +75,12 @@ def execute(payload: dict):
 def main():
     from .chat_runtime import ChatRuntimeError
     from .project_commands import ProjectCommandError
+    from .pipeline_runtime import PipelineRuntimeError
+    from factory_core.core import ActiveTaskError
+    from factory_core.integrity import IntegrityViolation, RestoreFailure
+    from factory_core.pipeline import StageError
+    from factory_core.providers import ProviderFailure, ProviderPaused
+    from factory_core.repository import RepositoryError
     sys.stdout.reconfigure(encoding="utf-8", errors="strict")
     sys.stderr.reconfigure(encoding="utf-8", errors="strict")
     try:
@@ -78,8 +88,22 @@ def main():
         if len(raw) > 32768:
             raise ValueError("Solicitud de worker demasiado grande")
         execute(json.loads(raw))
-    except (ChatRuntimeError, ProjectCommandError) as error:
+    except (ChatRuntimeError, ProjectCommandError, PipelineRuntimeError) as error:
         print(str(error), file=sys.stderr)
+        return 2
+    except ProviderPaused as error:
+        print(f"Ejecucion pausada: {error.reason}; revisa antes de reanudar.", file=sys.stderr)
+        return 2
+    except RestoreFailure as error:
+        print(str(error), file=sys.stderr)
+        print("Conserva tambien .factory/pipeline-step.pending.json; no reanudes sin recuperar la integridad.",
+              file=sys.stderr)
+        return 2
+    except (ActiveTaskError, IntegrityViolation, StageError, ProviderFailure, RepositoryError) as error:
+        print(f"Pipeline detenido ({type(error).__name__}); revisa estado, guardas y logs antes de reanudar.",
+              file=sys.stderr)
+        print("Si existe .factory/pipeline-step.pending.json, requiere recuperacion manual antes de ejecutar.",
+              file=sys.stderr)
         return 2
     except (ValueError, OSError, TimeoutError, MutationError) as error:
         print(f"No se pudo completar la consulta nativa ({type(error).__name__}); revisa configuracion, estado y permisos.",

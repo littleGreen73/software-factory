@@ -418,7 +418,8 @@ Publicado 0d69465; CI 41695859759 APROBADO:
 Sin IA real ni credenciales.
 Inventario sigue en 49 suites: ampliadas chat/provconfig con dos casos UI,
 aserciones anteriores conservadas y hashes regenerados explicitamente.
-P4 parcial: faltan ejecuciones de consola/pipeline, alta/tutorial y paridad HTTP.
+P4 parcial: faltan otras acciones de consola, alta/tutorial y paridad HTTP;
+la ejecucion del pipeline desde consola se conecta en bloque26.
 P5/P6 no iniciados.
 
 Vigesimocuarto CERRADO localmente: consola nativa «Tests del proyecto», comando solo de PSD1,
@@ -444,7 +445,30 @@ Regresion completa pipeline: 32 aprobados (571.89 s).
 Espera cancelable de locks global/proyecto, sin capturar excepciones del cuerpo
 como contencion; reentrada y liberacion verificadas. Seleccion adicional
 cancellation/core_storage/runner en desarrollo: 42 aprobados/1 omision symlink
-(85.68 s). Aun no expone run desde la consola; su conexion es el bloque26.
+(85.68 s). Publicado b971032; CI 41702063421 APROBADO:
+754 aprobados/50 omitidos (309.63 s), replay 26 (15.47 s).
+
+Vigesimosexto CERRADO localmente: run nativo desde consola, maximo estricto 1-5,
+review SHA de argumentos/PSD1/proveedores/prompts/overrides, roles/fallbacks
+visibles y confirmar:true real. Worker revalida tambien despues de esperar
+el lock y antes de cada proveedor. Reanuda sin reiniciar contadores; ejecuta
+revision/gate reales; sin publicacion remota aunque AutoPR siga configurado.
+Canal de parada por UUID propio: stop/timeout/salida excesiva/shutdown no
+matan el worker de pipeline; esperan restauracion y liberacion normal.
+Salida acotada, una sola ejecucion, sin exito falso de tareas bloqueadas.
+Seleccion consola/chat/tests/runner: 81 aprobados (124.25 s).
+Regresion final ampliada: 128 aprobados (330.58 s). Dos casos adicionales de
+verifier/fallback real y cambio de configuracion entre agentes aprobados
+(37.18 s). Node console 17 aprobados (35.95 s).
+Smoke HTTP async 5680: preview200, sin token403, sin confirmacion400;
+worker pausa build/auth exit2 sin presupuesto/llamada real. Servidor
+detenido, fixture retirada y puerto libre.
+Marca persistente por etapa: fallo inesperado/restore fallido/cierre forzado
+bloquea nuevos run, sin sobrescribir el marcador; restore fallido conserva
+ruta de copia. Recuperacion manual, no desbloqueo automatico ni cambio a PS
+como atajo. Manifiesto durable de Snapshot, recuperacion automatizada y
+guardia equivalente al cambiar de motor siguen antes del corte.
+P4 no cerrada; P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya

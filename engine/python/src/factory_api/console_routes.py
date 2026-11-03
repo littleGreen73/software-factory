@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request
 
 from .console_worker import configuration_version
 from .chat_runtime import arguments, describe, review_version
+from . import pipeline_runtime
 from .markdown import MarkdownError
 
 router = APIRouter()
@@ -20,6 +21,10 @@ ACTIONS = [
     dict(id="tests", label="Tests del proyecto",
          ayuda="Ejecuta TestCmd en target con tus permisos; puede modificar archivos. No certifica el pipeline.",
          cuesta=False, publica=False, campos=[]),
+    dict(id="run", label="Ejecutar la factory",
+         ayuda="Procesa tareas con agentes, revision y tests reales; parada cooperativa y sin publicacion remota.",
+         cuesta=True, publica=False, campos=[
+             dict(name="max", tipo="numero", etiqueta="Maximo de tareas", defecto=1, min=1, max=5)]),
 ]
 
 
@@ -35,7 +40,8 @@ def plan(request: Request, body: dict):
         raise MarkdownError(400, "Accion nativa no disponible; no se ejecutara un motor alternativo")
     selected = request.app.state.registry.project(body.get("project"))
     args = body.get("args", {})
-    allowed = {"agent"} if action["id"] == "prompt" else {"conv", "mensaje"} if action["id"] == "chat" else set()
+    allowed = ({"agent"} if action["id"] == "prompt" else {"conv", "mensaje"}
+               if action["id"] == "chat" else {"max"} if action["id"] == "run" else set())
     if not isinstance(args, dict) or set(args) - allowed:
         raise MarkdownError(400, "Argumentos de accion no validos")
     if action["id"] == "prompt":
@@ -45,11 +51,17 @@ def plan(request: Request, body: dict):
     if action["id"] == "chat":
         args = arguments(args)
         describe(selected.config, request.app.state.engine)
-    if action["id"] == "tests" and (not selected.config.TestCmd.strip() or not selected.target.is_dir()):
+    if action["id"] == "run":
+        args = pipeline_runtime.arguments(args)
+        pipeline_runtime.ensure_recovered(selected.home)
+        pipeline_runtime.providers(selected.config, request.app.state.engine)
+    if action["id"] in ("tests", "run") and (not selected.config.TestCmd.strip() or not selected.target.is_dir()):
         raise MarkdownError(409, "Los tests requieren TestCmd explicito y un target existente")
-    version = (review_version(selected.home, request.app.state.engine, selected.vault, args)
+    version = (pipeline_runtime.version(selected.home, request.app.state.engine, selected.vault, args, selected.config)
+               if action["id"] == "run" else
+               review_version(selected.home, request.app.state.engine, selected.vault, args)
                if action["id"] == "chat" else configuration_version(selected.home))
-    if action["id"] in ("chat", "tests"):
+    if action["id"] in ("chat", "tests", "run"):
         from factory_core.configuration import load_configuration
         if load_configuration(selected.home / "factory.psd1") != selected.config:
             raise MarkdownError(409, "La configuracion cambio durante la revision")
@@ -76,13 +88,13 @@ def job(request: Request, id: str, desde: str = "0"):
 @router.post("/api/console/start", status_code=202)
 def start(request: Request, body: dict):
     selected, action, payload = plan(request, body)
-    if action["id"] in ("chat", "tests"):
+    if action["id"] in ("chat", "tests", "run"):
         if body.get("confirmar") is not True or body.get("reviewedVersion") != payload["reviewedVersion"]:
             raise MarkdownError(400, "Revisa y confirma la accion antes de ejecutarla")
         payload["confirmed"] = True
         payload["timeout"] = (min(3600, selected.config.AgentTimeoutSec * len(describe(
             selected.config, request.app.state.engine)) + 15) if action["id"] == "chat"
-            else selected.config.GateTimeoutSec + 15)
+            else 3600 if action["id"] == "run" else selected.config.GateTimeoutSec + 15)
     return dict(id=request.app.state.console.start(payload, action["label"]))
 
 
@@ -96,17 +108,25 @@ def preview(request: Request, body: dict):
     selected, action, payload = plan(request, body)
     cfg = selected.config
     providers = describe(cfg, request.app.state.engine) if action["id"] == "chat" else []
+    roles = (pipeline_runtime.providers(cfg, request.app.state.engine) if action["id"] == "run" else
+             {f"assistant{'' if number == 0 else '-fallback-' + str(number)}": item
+              for number, item in enumerate(providers)})
     return dict(project=selected.name, action=action["id"], args=payload["args"], label=action["label"],
                 version=payload["reviewedVersion"], repository=str(selected.target), vault=str(selected.vault),
-                providers={f"assistant{'' if number == 0 else '-fallback-' + str(number)}": item
-                           for number, item in enumerate(providers)},
+                providers=roles,
                 effects=("Ejecuta TestCmd con tus permisos en target; puede modificar archivos o usar red. "
                          "No actualiza estado, revisiones ni puertas del pipeline."
                          if action["id"] == "tests" else
+                         "Invoca agentes y tests, escribe tareas/specs, crea worktrees y commits; "
+                         "fusiona solo riesgo bajo con revision y puerta vigentes. No publica ni hace push."
+                         if action["id"] == "run" else
                          "Envia contexto al proveedor y guarda conversacion. Aplicar propuestas requiere otra confirmacion."
                          if providers else "Consulta informativa local; no ejecuta agentes ni publica."),
                 isolation=("Comando de configuracion revisado, no una shell interactiva ni un sandbox."
                            if action["id"] == "tests" else
+                           "Parada cooperativa: espera liberar locks y restaurar guardas, sin matar el worker. "
+                           "Agentes CLI y TestCmd usan tus permisos; no es un sandbox del sistema."
+                           if action["id"] == "run" else
                            "Worker Python propio, solo acciones de lectura; no es una shell."),
                 config=dict(fallback=cfg.ProviderFallback, autoPR=cfg.AutoPR,
                             autoMergeBajo=getattr(cfg, "AutoMergeBajo", False), prRemote=cfg.PrRemote,

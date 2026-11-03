@@ -51,39 +51,42 @@ def chat_configuration(config):
     })
 
 
-def describe(config, engine: Path):
-    config = chat_configuration(config)
+def describe(config, engine: Path, role: str = "assistant"):
+    if role == "assistant":
+        config, role = chat_configuration(config), "chat"
     registry = ProviderStore(engine).load()
     result = []
-    for alias in dict.fromkeys([config.Providers["chat"], *config.ProviderFallback]):
+    for alias in dict.fromkeys([config.Providers.get(role, config.Provider), *config.ProviderFallback]):
         entry = registry.get(alias, {})
         kind = entry.get("adaptador", alias)
-        model = entry.get("modelo") or config.ProviderModels.get(alias) or config.Models.get("chat") or config.Model
+        model = entry.get("modelo") or config.ProviderModels.get(alias) or config.Models.get(role) or config.Model
         try:
             ProviderConfig(kind=kind, model=model)
         except ValueError:
-            raise MarkdownError(409, "Configura proveedor y modelo explicitos para el asistente antes de enviar") from None
+            label = "el asistente" if role == "chat" else role
+            raise MarkdownError(409, f"Configura proveedor y modelo explicitos para {label} antes de ejecutar") from None
         result.append(dict(provider=alias, adapter=kind, model=model,
                            billing="Puede consumir cuota. Coste desconocido no equivale a gratuito."))
     return result
 
 
-def review_version(home: Path, engine: Path, vault: Path, args: dict) -> str:
+def review_version(home: Path, engine: Path, vault: Path, args: dict, *, roles=("chat",)) -> str:
     ProviderStore(engine).load()
     digest = hashlib.sha256(json.dumps(args, sort_keys=True, ensure_ascii=True).encode("ascii"))
     for directory, path, required in [
         (home, home / "factory.psd1", True),
         (engine, engine / "providers.json", False),
-        (engine / "prompts", engine / "prompts" / "chat.md", True),
-        (vault / "prompts", vault / "prompts" / "chat.override.md", False),
+        *[(engine / "prompts", engine / "prompts" / (role + ".md"), True) for role in roles],
+        *[(vault / "prompts", vault / "prompts" / (role + ".override.md"), False) for role in roles],
     ]:
         if linked(directory) or linked(path):
-            raise MarkdownError(409, "Configuracion y prompts del chat no pueden ser enlaces")
+            raise MarkdownError(409, "Configuracion y prompts no pueden ser enlaces")
         if path.exists() and path.stat().st_size > 1_000_000:
             raise MarkdownError(413, "Configuracion o prompt demasiado grande")
         digest.update(b"\0")
         digest.update(path.read_bytes() if required or path.exists() else b"")
-    load_prompt(engine, vault, "chat")
+    for role in roles:
+        load_prompt(engine, vault, role)
     return digest.hexdigest()
 
 

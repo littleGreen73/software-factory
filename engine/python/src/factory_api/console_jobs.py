@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
-from factory_core.storage import append_text
+from factory_core.storage import append_text, exclusive_write
 from .document_views import truncate
 from .markdown import MarkdownError, linked, local_factory
 
@@ -42,6 +42,7 @@ class Job:
     timed_out: bool = False
     output_exceeded: bool = False
     timeout: float = 60
+    cancel_file: Path | None = None
     done: threading.Event = field(default_factory=threading.Event)
 
 
@@ -68,6 +69,18 @@ class ConsoleJobs:
 
     @staticmethod
     def _terminate(job: Job):
+        if job.action == "run":
+            if job.cancel_file is None:
+                raise RuntimeError("Trabajo de pipeline sin canal de parada")
+            if linked(job.cancel_file.parent) or linked(job.cancel_file):
+                raise MarkdownError(409, "El canal de parada no puede ser un enlace")
+            if not job.cancel_file.exists():
+                try:
+                    exclusive_write(job.cancel_file, b"stop\n")
+                except FileExistsError:
+                    if linked(job.cancel_file):
+                        raise MarkdownError(409, "El canal de parada no puede ser un enlace") from None
+            return
         if job.process is not None:
             from factory_core.providers import stop_process
             stop_process(job.process)
@@ -81,16 +94,22 @@ class ConsoleJobs:
         self._terminate(job)
 
     def start(self, payload: dict, label: str) -> str:
-        raw = json.dumps(payload, ensure_ascii=True).encode("ascii")
-        if len(raw) > 32768:
-            raise MarkdownError(413, "Solicitud de consola demasiado grande")
         with self.lock:
             if self.closed:
                 raise MarkdownError(503, "La consola se esta cerrando")
             if self.running is not None:
                 raise MarkdownError(409, "Ya hay un trabajo en marcha; espera o paralo")
             job = Job(uuid.uuid4().hex, payload["project"], payload["action"], label, Path(payload["home"]))
-            job.timeout = payload.get("timeout", self.timeout) if job.action in ("chat", "tests") else self.timeout
+            if job.action == "run":
+                directory = local_factory(job.home) / "console-cancel"
+                if linked(directory):
+                    raise MarkdownError(409, "El canal de parada no puede ser un enlace")
+                job.cancel_file = directory / job.id
+                payload = payload | dict(cancelFile=str(job.cancel_file))
+            raw = json.dumps(payload, ensure_ascii=True).encode("ascii")
+            if len(raw) > 32768:
+                raise MarkdownError(413, "Solicitud de consola demasiado grande")
+            job.timeout = payload.get("timeout", self.timeout) if job.action in ("chat", "tests", "run") else self.timeout
             maximum = 3615 if job.action == "tests" else 3600
             if not isinstance(job.timeout, (float, int)) or not math.isfinite(job.timeout) or not 0 < job.timeout <= maximum:
                 raise MarkdownError(400, "Timeout de trabajo no valido")
@@ -132,9 +151,12 @@ class ConsoleJobs:
             while chunk := process.stdout.read1(4096):
                 received += len(chunk)
                 if received > MAX_OUTPUT:
-                    job.output_exceeded = True
-                    self._line(job, "Consulta cancelada: salida demasiado grande")
-                    self._terminate(job)
+                    if not job.output_exceeded:
+                        job.output_exceeded = True
+                        self._line(job, "Consulta cancelada: salida demasiado grande")
+                        self._terminate(job)
+                    if job.action == "run":
+                        continue
                     break
                 text = decoder.decode(chunk)
                 pieces = (pending + text).split("\n")
@@ -148,7 +170,7 @@ class ConsoleJobs:
             failed = True
             self._line(job, f"Fallo al recoger salida nativa ({type(error).__name__})")
             self._terminate(job)
-            code = process.returncode
+            code = process.wait() if job.action == "run" else process.returncode
         finally:
             timer.cancel()
             process.stdout.close()
@@ -164,6 +186,13 @@ class ConsoleJobs:
                 job.status = "error"
             if self.running is job:
                 self.running = None
+            if job.cancel_file is not None and not linked(job.cancel_file) and not linked(job.cancel_file.parent):
+                try:
+                    job.cancel_file.unlink(missing_ok=True)
+                except OSError as error:
+                    logger.error("Fallo al limpiar canal de parada (%s)", type(error).__name__)
+                    self._line(job, "No se pudo limpiar el canal de parada")
+                    job.status = "error"
             job.done.set()
 
     def poll(self, identifier: str, offset: str = "0") -> dict:
@@ -198,5 +227,7 @@ class ConsoleJobs:
             self.closed = True
             job = self.running
         self.stop()
-        if job is not None and not job.done.wait(20):
+        if job is not None and job.action == "run":
+            job.done.wait()
+        elif job is not None and not job.done.wait(20):
             raise RuntimeError("No se pudo cerrar el worker propio de consola")

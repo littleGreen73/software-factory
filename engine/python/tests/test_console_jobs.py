@@ -35,8 +35,9 @@ def start(console, action="status", **extra):
 def test_native_http_status_is_a_real_python_worker_without_agents_or_git(store, console):
     response = console.get("/api/console/actions", params=dict(project="demo"))
     assert response.status_code == 200
-    assert {action["id"] for action in response.json()["acciones"]} == {"status", "context", "prompt", "tests"}
-    assert all(not action["cuesta"] for action in response.json()["acciones"])
+    assert {action["id"] for action in response.json()["acciones"]} == {"status", "context", "prompt", "tests", "run"}
+    assert all(not action["cuesta"] for action in response.json()["acciones"] if action["id"] != "run")
+    assert next(action for action in response.json()["acciones"] if action["id"] == "run")["cuesta"]
     response = start(console)
     assert response.status_code == 202
     result = wait_job(console, response.json()["id"])
@@ -79,7 +80,7 @@ def test_preview_is_native_and_stale_configuration_is_not_executed(store, consol
 
 
 @pytest.mark.parametrize("body", [
-    dict(action="run"), dict(action="unknown"), dict(action="status", cmd="powershell"),
+    dict(action="vault-prompt"), dict(action="unknown"), dict(action="status", cmd="powershell"),
     dict(action="status", args=["bad"]), dict(action="status", args=dict(command="arbitrary")),
     dict(action="prompt", args=dict(agent="../secret")), dict(action={}),
 ])

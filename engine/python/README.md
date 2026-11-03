@@ -282,7 +282,8 @@ readonly conserva 60 s. La salida de consola no duplica el contenido del chat.
 Solo pruebas sinteticas/FunctionModel y auth sin credencial; ninguna llamada real.
 Inventario regenerado tras ampliar chat/provconfig: siguen 49 suites, se
 conservan sus aserciones anteriores y se agregan dos casos UI (hashes revisados).
-P4 sigue parcial: faltan ejecuciones del pipeline/consola, alta/tutorial y paridad.
+P4 sigue parcial: faltan otras acciones de consola, alta/tutorial y paridad;
+run se conecta en el bloque26.
 Seleccion final chat_runtime/console_jobs/project_settings/provider_api/chat_apply/
 chat_history/api/contracts: 189 aprobados/2 omisiones symlink (174.01 s).
 Revalidacion final chat/guardas/contratos: 42 aprobados (26.54 s), seleccion
@@ -319,7 +320,30 @@ regresion completa pipeline: 32 aprobados (571.89 s).
 La espera de locks global/proyecto tambien admite parada, sin alterar los
 consumidores sin callback ni reintentar TimeoutError del cuerpo.
 Seleccion cancellation/core_storage/runner en desarrollo: 42 aprobados,
-1 omision symlink Windows (85.68 s). No se ofrece run HTTP todavia.
+1 omision symlink Windows (85.68 s). Publicado b971032;
+CI 41702063421 APROBADO: 754 aprobados/50 omitidos (309.63 s),
+replay 26 (15.47 s).
+
+Bloque26 CERRADO localmente: run HTTP con maximo entero 1-5, consentimiento
+estricto y SHA de argumentos/configuracion/proveedores/prompts por rol.
+Preview con modelos/fallbacks, efectos, TestCmd y limites; worker revalida
+tras espera global y antes de invocar cada proveedor. Reanuda tarea sin
+reiniciar cuota, respeta fases/Depende y las puertas reales del pipeline.
+Publicacion remota deshabilitada sin editar AutoPR/PrRemote.
+ConsoleJobs usa canal UUID propio solo para run: stop/timeout/overflow/cierre
+solicitan parada y esperan restauracion, sin hardkill del worker de pipeline.
+No se declara exito si una tarea termina bloqueada. Marca persistente
+pipeline-step.pending.json por etapa: ante cierre sin guardas completas,
+bloquea run hasta recuperacion manual y conserva localizacion del backup
+si restore falla. No es restauracion automatica tras kill del SO ni sandbox;
+manifiesto Snapshot durable/interoperabilidad PS siguen antes del corte.
+Seleccion console_jobs/chat_runtime/project_commands/pipeline_runtime:
+81 aprobados (124.25 s). Regresion final ampliada: 128 aprobados (330.58 s);
+dos casos adicionales verifier/fallback y revalidacion entre agentes
+aprobados (37.18 s). Node console: 17 aprobados (35.95 s).
+Smoke async 5680: preview200/roles, sin token403, sin confirmacion400;
+worker pausa auth exit2, sin presupuesto ni llamada a proveedor.
+Servidor detenido, fixture retirada y puerto libre.
 
 ## P3 integrado por PR #25: pipeline nativo
 
