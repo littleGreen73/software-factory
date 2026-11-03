@@ -50,11 +50,15 @@ def test_replay_real_powershell_oracle(tmp_path):
     providers = tmp_path / "providers.json"
     providers.write_text("{}", encoding="utf-8")
     env["FACTORY_PROVIDERS"] = str(providers)
-    subprocess.run(
+    completed = subprocess.run(
         ["powershell", "-NoProfile", "-NonInteractive", "-File",
          str(CONTRACTS / "capture-legacy.ps1"), "-TempRoot", str(tmp_path.resolve()),
          "-OutputFile", str(result)],
-        env=env, timeout=600, check=True, capture_output=True,
+        env=env, timeout=600, check=False, capture_output=True,
+    )
+    assert completed.returncode == 0, (
+        completed.stdout.decode("utf-8", errors="replace")
+        + completed.stderr.decode("utf-8", errors="replace")
     )
     current = json.loads(result.read_text(encoding="utf-8"))
     assert [item["name"] for item in current] == [item["name"] for item in OBSERVATIONS]
