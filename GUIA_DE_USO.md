@@ -131,6 +131,15 @@ Una peticion interrumpida puede repetirse identica. Si se perdio, consulta
 `POST /api/tareas/recuperar` con proyecto, `transaction` y `confirmar: true`.
 No se devuelven los cuerpos de notas ni se fuerza ningun conflicto externo.
 La recuperacion desde la interfaz sigue pendiente.
+Diseno permite `/api/design/new` (propuesta, req, spec, tarea) con las plantillas
+de la boveda, y `/api/design/upload` para material de cliente. No sobrescribe:
+publica el fichero completo con nombre libre; una plantilla ausente da error.
+REQ exige fase y resultado de negocio. La numeracion de tareas incluye TEC
+y todos los estados, tambien waiting; las nuevas tareas llevan propietario.
+Para que ambos motores interpreten el mismo propietario, `ProjectName` debe
+usar letras ASCII, numeros, guiones o guiones bajos (maximo 120 caracteres).
+El material conserva bytes, valida base64 y extensiones, y admite hasta 10 MiB.
+No se ejecuta ni se envia a un proveedor al subirlo.
 Todavia faltan jobs/chat/proveedores y otros endpoints; no sustituye el servidor
 Node productivo ni habilita el corte al motor Python.
 

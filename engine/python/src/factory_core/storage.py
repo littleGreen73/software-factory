@@ -18,6 +18,23 @@ def confined(root: Path, relative: str) -> Path:
     return target
 
 
+def exclusive_write(path: Path, raw: bytes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    descriptor, name = tempfile.mkstemp(prefix="_factory-", suffix=".tmp", dir=path.parent)
+    temporary = Path(name)
+    try:
+        with os.fdopen(descriptor, "wb") as stream:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+        if os.name == "nt":
+            os.rename(temporary, path)  # Windows rename refuses an existing destination.
+        else:
+            os.link(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 @contextmanager
 def file_lock(path: Path, timeout: float | None = 5):
     if timeout is not None and (not math.isfinite(timeout) or timeout < 0):

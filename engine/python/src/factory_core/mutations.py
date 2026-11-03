@@ -1,6 +1,4 @@
 import json
-import os
-import tempfile
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
@@ -10,7 +8,7 @@ from typing import Literal
 from pydantic import Field
 
 from .models import CoreModel
-from .storage import atomic_write, confined, file_lock, read_json, write_json
+from .storage import atomic_write, confined, exclusive_write, file_lock, read_json, write_json
 
 MARKER = ".factory/native-mutation.json"
 MAX_JOURNAL = 20_000_000
@@ -180,22 +178,7 @@ class MutationTransaction:
             write_json(self.marker, dict(transaction=record.transaction, home=record.home))
         return record
 
-    @staticmethod
-    def _create(path: Path, raw: bytes):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        descriptor, name = tempfile.mkstemp(prefix="_mutation-", suffix=".tmp", dir=path.parent)
-        temp = Path(name)
-        try:
-            with os.fdopen(descriptor, "wb") as stream:
-                stream.write(raw)
-                stream.flush()
-                os.fsync(stream.fileno())
-            if os.name == "nt":
-                os.rename(temp, path)  # Windows rename refuses an existing destination.
-            else:
-                os.link(temp, path)
-        finally:
-            temp.unlink(missing_ok=True)
+    _create = staticmethod(exclusive_write)
 
     def apply(self, record: MutationJournal) -> dict:
         self._require_lock()

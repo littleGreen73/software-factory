@@ -37,6 +37,15 @@ def yaml_string(value) -> str:
     return '"' + one_line(value).replace("\\", "\\\\").replace('"', "'") + '"'
 
 
+def task_owner(config, alias: str) -> str:
+    if config.SharedVault and not config.ProjectName:
+        raise MarkdownError(409, "La boveda compartida requiere ProjectName para filtrar propiedad")
+    owner = config.ProjectName or alias
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", owner):
+        raise MarkdownError(409, "ProjectName debe usar letras ASCII, numeros, guiones o guiones bajos")
+    return owner
+
+
 def slug(value) -> str:
     value = unicodedata.normalize("NFD", value)
     value = re.sub(r"[\u0300-\u036f]", "", value).lower()
@@ -280,11 +289,7 @@ def perform(request: Request, body: dict, op: str, *, preview: bool):
         raise MarkdownError(400, "Confirma expresamente el descarte e indica un motivo de 1-200 caracteres")
     selected = request.app.state.registry.project(body.get("project"))
     shared, name = selected.config.SharedVault, selected.config.ProjectName
-    if shared and not name:
-        raise MarkdownError(409, "La boveda compartida requiere ProjectName para filtrar propiedad")
-    if name and (name != name.strip() or any(char in name for char in '\r\n"\\')
-                 or len(name.encode("utf-16-le")) // 2 > 120):
-        raise MarkdownError(409, "ProjectName no es un identificador de propiedad valido para crear tareas")
+    owner = task_owner(selected.config, body["project"])
     if body.get("planHash") is not None and not isinstance(body["planHash"], str):
         raise MarkdownError(400, "El hash del plan debe ser una cadena")
     high = body.get("altos") or []
@@ -292,7 +297,7 @@ def perform(request: Request, body: dict, op: str, *, preview: bool):
         raise MarkdownError(400, "La lista de riesgos altos no es valida")
     high = sorted(value for value in high if isinstance(value, str) and re.fullmatch(r"T-[0-9]+", value))[:200]
     key = digest(dict(home=str(selected.home), op=op, ids=ids, motivo=reason, altos=high,
-                      owner=name or body["project"], planHash=body.get("planHash")))
+                      owner=owner, planHash=body.get("planHash")))
     transaction = MutationTransaction(request.app.state.engine, selected.home, selected.vault)
     try:
         with transaction.locked():
@@ -314,7 +319,7 @@ def perform(request: Request, body: dict, op: str, *, preview: bool):
                                  if re.fullmatch(r"03_Arquitectura_y_Codigo/TEC-[^/]*\.md", path)}
             tec = tec_records(documents)
             plan = TaskPlan(store, source, tec, state["id"] if state else "",
-                            owner=name or body["project"], shared=shared)
+                            owner=owner, shared=shared)
             effects, changes = plan.build(op, ids, reason, high)
             plan_hash = digest(dict(op=op, ids=ids, motivo=reason, altos=high, home=str(selected.home),
                                     owner=name, shared=shared, efectos=effects,

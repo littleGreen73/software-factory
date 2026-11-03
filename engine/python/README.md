@@ -143,7 +143,24 @@ Node server/objetos: 50 aprobados (36.64 s).
 CI ec1d321 fallo en el arranque PS de la prueba aislada (507 aprobados,
 49 omitidos). Se adopta el entorno WindowsPowerShell usado por el replay
 legacy y se aislan FACTORY_*; diagnostico stderr completo si vuelve a fallar.
-Reverificacion CI pendiente; no se declara CI verde ni P4 completo.
+Correccion publicada a3584aa, CI Windows 41677429053 APROBADO:
+526 aprobados/49 omitidos (136.27 s), replay 26 (12.04 s).
+Suite local completa de ese bloque: 524 aprobados/51 omitidos (554.04 s).
+Las omisiones adicionales son privilegios symlink, no fallos ocultos.
+
+Diseno tambien conecta POST `/api/design/new` y `/api/design/upload`.
+Cuatro tipos desde plantillas locales, numeros libres (incluidos TEC y waiting),
+riesgo/spec/criterios y propietario compatible con ambos parsers. ProjectName
+de tareas exige ASCII alfanumerico/guion/guion bajo, 1-120 caracteres;
+se rechazan propietarios que el parser legacy truncaria, no se crean tareas ajenas.
+Subidas limitadas a 10 MiB reales, base64 estricto, extensiones allowlist,
+nombre saneado y bytes intactos. Publicacion exclusiva completa reutilizada
+con mutaciones; locks compartidos y marca pendiente bloquean creacion.
+Seleccion design_writes/task_actions/mutations/core_storage/design/api:
+110 aprobados/1 omision symlink Windows (37.86 s), incluidos 25 casos nuevos.
+Cuatro documentos completos contra servidor Node real; limite exacto 10 MiB y
+un byte de mas, duplicados, fallos de publicacion y propietarios no representables.
+No hay backend Node ni cuota; P4 y recuperacion UI siguen incompletos.
 
 ## P3 integrado por PR #25: pipeline nativo
 

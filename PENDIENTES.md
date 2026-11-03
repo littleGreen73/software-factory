@@ -312,7 +312,20 @@ engine\python\tests\test_mutations.py engine\python\tests\test_api.py
 -q --tb=short -x -o faulthandler_timeout=90`: 50 aprobados (26.26 s).
 `node --test --test-timeout=120000 engine\tests\server.test.js
 engine\tests\objetos.test.js`: 50 aprobados (36.64 s), sin cuota/datos reales.
-P4 parcial: faltan interfaz de recuperacion, creacion/material, jobs,
+Correccion publicada a3584aa; CI Windows 41677429053 APROBADO:
+526 aprobados/49 omitidos (136.27 s), replay 26 (12.04 s).
+Suite local completa de ese bloque: 524 aprobados/51 omitidos (554.04 s).
+Decimosexto CERRADO localmente: creacion de propuestas/REQ/spec/tareas desde
+plantillas y subida de material. Publicacion completa exclusiva, bytes intactos,
+nombres libres, numeracion TEC/cola incluyendo waiting, propietario y locks.
+Se exige ProjectName ASCII alfanumerico/guion/guion bajo (1-120), coherente
+con ambos parsers; no se crean notas con propietario truncado.
+Base64 estricto, allowlist, limite exacto de 10 MiB y rechazo un byte por encima.
+Seleccion design_writes/task_actions/mutations/core_storage/design/api:
+110 aprobados/1 omision symlink Windows (37.86 s), 25 casos nuevos incluyendo
+cuatro documentos completos contra Node real, errores y conflictos.
+CI del bloque decimosexto pendiente; no se declara P4 completo.
+P4 parcial: faltan interfaz de recuperacion, partes de estado, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
@@ -344,7 +357,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI local; Documentos/Wiki/Objetos/Actividad/Estado/Desarrollo/watch/fichas/Diseno, planes y acciones transaccionales HTTP | Ultimo bloque: 50 Python y 50 Node aprobados. CI ec1d321 fallo en arranque PS aislado; entorno ajustado y nueva CI pendiente. Faltan recuperacion UI, creacion/material, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, planes/acciones recuperables, creacion Diseno y material | CI a3584aa verde: 526/49 y replay 26. Ultimo bloque: 110 Python/1 omision, incluidos 25 nuevos; CI pendiente. Faltan recuperacion UI, partes, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 
