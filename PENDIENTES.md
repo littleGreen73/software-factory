@@ -59,13 +59,15 @@ spec aprobada/implementada, propiedad, manual/espera y configuracion invalida.
 cola global espera/reutiliza su propietario, FileShare.None PS/Python,
 escritura atomica, pausas, riesgo, logs, reservas/coste desconocido/topes,
 concurrencia entre procesos y recuperacion tras muerte del propietario.
-Main permanece d1b97e2 sin Python. PR y CI remoto pendientes. No hay
+Main permanece d1b97e2 sin Python. PR [#23](https://github.com/littleGreen73/software-factory/pull/23)
+abierto hacia `integracion/python-engine`; resultado remoto en sus checks.
+Commits de implementacion: dba6013 y dd14e6b. No hay
 proveedores ni pipeline Python productivo; no se declara paridad completa.
 
 | Fase | Alcance | Puerta para avanzar/cortar |
 |---|---|---|
 | **P0: cerrado con excepcion** | `engine\python`: inventario exhaustivo de 21 suites PS + 27 Node, entradas/salidas, persistencia y codigos; oracle sintetico + pytest; prototipos venv/embebido y DPAPI ctypes | Cerrado por orden del usuario sin Windows limpio; wheels/paridad nativa en limpio diferidos a P6. No habilita motor Python |
-| **P1: nucleo implementado; PR/CI pendientes** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
+| **P1: nucleo implementado, PR #23 abierto** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados. CI en checks del PR. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | P2: proveedores | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | Fakes locales de todos los adaptadores; no shell arbitrario ni secretos; reserva por llamada, USD desconocido no gratuito |
 | P3: pipeline | Worktrees, spec/build/review/gate/cierre, reviewer independiente, verifier y review-integrity | Replay E2E + fallos/reintentos/timeout; reviewer no puede editar; alto riesgo no se fusiona; aprobar no evita tests |
 | P4: API local | FastAPI en 127.0.0.1, token, Host/Origin, limites/caminos; el dashboard actual consume el backend compatible | Contratos HTTP Node actuales y negativos; sin CORS abierto, no localhost bypass, no exposicion de credenciales |

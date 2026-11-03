@@ -15,8 +15,9 @@ y recibir una orden explicita del usuario. La fase P0 limpia vive en
 `feat/py-p0-contratos`; `feat/py-core` se conserva como historial, sin
 reescritura forzada. P0 cerrado por orden del usuario con Windows limpio,
 wheelhouse y paridad nativa en limpio diferidos a P6 antes del corte.
-P1 implementado y verificado localmente en `feat/py-p1-nucleo`; PR/CI
-pendientes. No habilita el motor Python productivo.
+P1 implementado y verificado localmente en `feat/py-p1-nucleo`;
+PR [#23](https://github.com/littleGreen73/software-factory/pull/23) abierto
+hacia integracion (resultado CI en sus checks). No habilita el motor Python productivo.
 
 `factory_core` contiene modelos Pydantic y seleccion offline compatible con
 las 8 salidas completas `next` del oracle. 42 pruebas de modelos/seleccion
