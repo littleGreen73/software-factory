@@ -75,7 +75,13 @@ compatibles con su runtime (no PATH ni opciones del interprete); endpoints
 HTTPS salvo loopback y sin usuario, query ni fragmento. Guardar no activa
 proveedores ni autoriza gasto. No editar proveedores simultaneamente desde
 los servidores Node y Python: solo los escritores Python comparten este lock.
-Asignacion por rol y guardado de limites nativos aun pendientes.
+La asignacion por rol y el guardado de limites ya tienen endpoints nativos.
+Solo cambian `Providers`, `ProviderFallback` o los limites solicitados: conservan
+comentarios, BOM/CRLF, otros ajustes y copia previa de `factory.psd1`.
+Un motor ocupado o una recuperacion pendiente bloquea el cambio; una edicion
+externa detectada devuelve 409. Asignar no prueba conexiones, ejecuta agentes
+ni modifica `AutoPR`/`PrRemote`. Los limites guardados se aplican al presupuesto
+Python antes de la siguiente llamada; no devuelven cuota ya consumida.
 Solo escucha en 127.0.0.1:5680; todas las llamadas API, incluidas lecturas,
 requieren token y Host/Origin validos. La UI envia ese token solo a rutas
 locales /api/ y rechaza redirecciones. No sustituir aun el servidor Node:

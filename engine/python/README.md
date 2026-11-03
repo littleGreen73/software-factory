@@ -212,8 +212,20 @@ pruebas locales iniciales provider_api/provider_registry/api: 54 aprobadas
 1 omision por privilegio symlink Windows (155.30 s), 29 casos nuevos.
 Node proveedores-store/provconfig: 11 aprobados (137.92 s).
 Concurrencia de 20 aliases, limite exacto 4000, conflicto externo conservado,
-DPAPI real y oraculo completo. CI del bloque pendiente.
-Asignacion por rol y edicion de limites aun pendientes.
+DPAPI real y oraculo completo. Publicado 25194e9, CI 41686639268 aprobado:
+616 aprobados/50 omitidos (167.41 s), replay 26 (13.75 s).
+
+Asignacion y limites nativos: `/api/proveedores/asignar` y `limites`
+editan solo valores literales top-level mediante spans de tokens PSD1.
+Conservan comentarios/otras propiedades, BOM/CRLF y copia previa; comparan
+el contenido antes de reemplazar. Locks global/estado/configuracion, bloqueo
+por recuperacion pendiente y validacion antes de escribir.
+No se cambia AutoPR/PrRemote ni se autoriza gasto al asignar. Los limites
+persistidos se comprueban contra el BudgetLedger real sin llamar a un proveedor.
+Seleccion project_settings/provider_api/configuration/core_storage/api:
+123 aprobados/2 omisiones por privilegio symlink Windows (65.78 s).
+Incluye conflictos externos, concurrencia de ajustes disjuntos, precision
+monetaria y limites exactos. CI de este bloque pendiente.
 
 ## P3 integrado por PR #25: pipeline nativo
 
