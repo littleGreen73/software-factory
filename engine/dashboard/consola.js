@@ -24,7 +24,7 @@ function camposHTML(a) {
 
 // La salida se presenta como panel (por tarea y etapa, estado del motor o documento) y, si no hay formato propio o se pide, como texto en bruto
 function salidaBloque() {
-  const panel = st.raw ? null : salidaHTML(st.jobAction, st.lines);
+  const panel = st.raw ? null : salidaHTML(st.jobAction, st.lines, st.status);
   if (panel) return panel;
   return st.lines.length ? `<pre class="co-raw">${E(st.lines.join('\n'))}</pre>` : '<div class="muted small">La salida aparecerá aquí.</div>';
 }
@@ -38,7 +38,7 @@ function html() {
         ${a ? camposHTML(a) : ''}
         <div class="co-b"><button class="btn sm" type="button" data-co="run" ${corriendo ? 'disabled' : ''}>Ejecutar</button><button class="btn sec sm" type="button" data-co="stop" ${corriendo ? '' : 'disabled'}>Parar</button><button class="btn sec sm" type="button" data-co="clear" ${st.lines.length && !corriendo ? '' : 'disabled'}>Limpiar</button></div>
       </div>
-      ${a ? `<div class="sub co-help">${E(a.ayuda)}${st.lines.length && salidaHTML(st.jobAction, st.lines) ? ` <button class="lnk" type="button" data-co="raw">${st.raw ? 'Ver como panel' : 'Ver salida en bruto'}</button>` : ''}</div>` : ''}
+      ${a ? `<div class="sub co-help">${E(a.ayuda)}${st.lines.length && salidaHTML(st.jobAction, st.lines, st.status) ? ` <button class="lnk" type="button" data-co="raw">${st.raw ? 'Ver como panel' : 'Ver salida en bruto'}</button>` : ''}</div>` : ''}
       <div id="co-out" class="co-out" tabindex="0" aria-live="off">${salidaBloque()}</div>`;
   const tabsCo = `<div class="co-tabs" role="tablist"><button class="btn sec sm${st.vista === 'chat' ? '' : ' on'}" type="button" role="tab" aria-selected="${st.vista !== 'chat'}" data-co="vista:acciones">Acciones</button><button class="btn sec sm${st.vista === 'chat' ? ' on' : ''}" type="button" role="tab" aria-selected="${st.vista === 'chat'}" data-co="vista:chat">Chat con la IA</button></div>`;
   return `<div class="co-head"><b>Consola</b><span class="muted small">${st.vista === 'chat' ? 'conversación sobre el proyecto y su bóveda' : 'acciones de la factory, sin escribir comandos'}</span>${estado}<button class="iconbtn" type="button" data-co="close" aria-label="Cerrar la consola" title="Cerrar la consola">✕</button></div>${tabsCo}<div class="co-body">${st.vista === 'chat' ? chatHTML() : cuerpo}</div>`;

@@ -46,6 +46,18 @@ test('runHTML: una tarea a medias aparece «en marcha» y el PR creado enseña s
   assert.match(pr, /PR creado/); assert.match(pr, /pull\/7/);
 });
 
+test('runHTML: un trabajo parado o fallido no deja la tarea ficticiamente en marcha', () => {
+  const partial = ['== T-4 (riesgo declarado: bajo)', 'build {"ready":true}'];
+  for (const status of ['error', 'parado']) {
+    const html = salidaHTML('run', partial, status);
+    assert.match(html, /Ejecución detenida/);
+    assert.doesNotMatch(html, /en marcha…/);
+    assert.doesNotMatch(html, /Fusionada en la rama principal/);
+  }
+  assert.match(salidaHTML('run', partial, 'running'), /en marcha…/);
+  assert.match(salidaHTML('run', OK, 'ok'), /Fusionada en la rama principal/);
+});
+
 test('el texto del usuario se escapa (nada se interpreta como HTML)', () => {
   assert.ok(!runHTML(['<img src=x onerror=alert(1)>']).includes('<img'));
 });

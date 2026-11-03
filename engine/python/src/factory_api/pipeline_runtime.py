@@ -81,16 +81,20 @@ def execute(payload: dict):
         for _ in range(args["max"]):
             pipeline._check_cancelled()
             state = pipeline.status()
+            resumed = not state.get("none")
             if not state.get("none") and state["status"] != "en curso":
                 pipeline.resume()
             if state.get("none"):
                 selected = pipeline.next()
-                print(json.dumps(selected, ensure_ascii=False), flush=True)
                 if selected["empty"]:
+                    print("next " + json.dumps(selected, ensure_ascii=False), flush=True)
                     return
+                print(f"== {selected['id']} (riesgo declarado: {selected['risk']})", flush=True)
+            if resumed:
+                print(f"== Reanudando {state['id']} en la etapa '{state['nextStage']}' "
+                      f"(estado: {state['status']})", flush=True)
             while True:
                 state = pipeline.status()
-                print(f"Tarea {state['id']} · etapa {state['nextStage']}", flush=True)
                 record = dict(task=state["id"], stage=state["nextStage"], recoveryRequired=True)
                 exclusive_write(checkpoint, json.dumps(record).encode("utf-8"))
                 try:
@@ -99,10 +103,13 @@ def execute(payload: dict):
                     write_json(checkpoint, record | dict(detail=str(error)), backup=True)
                     raise
                 checkpoint.unlink()
-                print(json.dumps(result, ensure_ascii=False), flush=True)
+                print(state["nextStage"] + " " + json.dumps(result, ensure_ascii=False), flush=True)
                 if result.get("paused"):
+                    print(f"PAUSADA en '{state['nextStage']}' por {result['reason']} ({result['status']})", flush=True)
                     raise PipelineRuntimeError("Ejecucion pausada: " + result["reason"])
                 if result.get("blocked") and pipeline.status().get("none"):
+                    print("BLOQUEADA: requiere revision de hallazgos", flush=True)
                     raise PipelineRuntimeError("Tarea bloqueada; revisa hallazgos antes de continuar")
                 if result.get("done"):
+                    print(f"cerrada: riesgo={result['risk']} → {result['result']}", flush=True)
                     break

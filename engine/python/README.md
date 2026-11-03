@@ -344,7 +344,8 @@ aprobados (37.18 s). Node console: 17 aprobados (35.95 s).
 Smoke async 5680: preview200/roles, sin token403, sin confirmacion400;
 worker pausa auth exit2, sin presupuesto ni llamada a proveedor.
 Servidor detenido, fixture retirada y puerto libre.
-Publicado 207674a; CI 41704543810 en curso.
+Publicado 207674a; CI 41704543810 APROBADO:
+783 aprobados/50 omitidos (318.65 s), replay 26 (19.13 s).
 
 Bloque27 CERRADO localmente: /api/diagnostics nativo y autenticado, descubre
 comandos sin ejecutarlos y sin backend PS/Node. Runtime Python real,
@@ -357,6 +358,15 @@ aserciones de esas dos suites, manteniendo 49 suites y los casos anteriores.
 Smoke async 5680: diagnostics200/Python y sin token403; run pausa auth exit2
 sin cuota. Servidor detenido, fixture retirada y puerto libre.
 No acredita aun paridad global ni cierre P4.
+Publicado 97c5c06; CI 41705447857 en curso.
+
+Bloque28 CERRADO localmente: stdout de run nativo sigue el protocolo de tarjetas
+de tareas/etapas existente; pausa, reanudacion y cierre consumidos por el
+parser Node real en pruebas (no como backend). Salida de un job parado/error
+no deja la tarjeta «en marcha» ni fabrica un cierre.
+Node salida 8 aprobados (0.69 s), console 17 (54.13 s);
+pipeline_runtime/console_jobs/contracts: 57 aprobados (331.64 s).
+Inventario ampliado manteniendo los casos anteriores.
 
 ## P3 integrado por PR #25: pipeline nativo
 

@@ -1073,12 +1073,13 @@
     {
       "path": "engine/tests/salida.test.js",
       "kind": "node",
-      "sha256": "ffa687ccf2c53fe02af394d5786ba99b957a0906e971b8b224b36b8b4c1fa030",
+      "sha256": "463d517b104bbdd915f0f657fc80f570de2370efcde2813760ba831f4dd42f11",
       "assertions": [
         "parseRun: la salida de una tarea cerrada se separa en tarea, etapas y cierre",
         "runHTML: se lee en lenguaje claro y no queda JSON en bruto",
         "runHTML: fallos, pausa, bloqueo y avisos de cola",
         "runHTML: una tarea a medias aparece «en marcha» y el PR creado enseña su enlace",
+        "runHTML: un trabajo parado o fallido no deja la tarea ficticiamente en marcha",
         "el texto del usuario se escapa (nada se interpreta como HTML)",
         "estadoHTML y salidaHTML: estado del motor, vacío y acciones sin formato propio",
         "publicar: una fila por tarea, con enlace solo a github.com"

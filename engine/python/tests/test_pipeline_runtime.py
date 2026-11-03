@@ -52,7 +52,22 @@ def runtime(store, console):
                 cancelFile=str(store.home / ".factory" / "console-cancel" / ("a" * 32)))
 
 
-def test_native_runner_reviews_and_tests_but_preserves_high_risk_branch(store, console, runtime, monkeypatch):
+def output_panel(lines, status):
+    module = (ROOT / "engine" / "dashboard" / "salida.js").as_uri()
+    script = f"""
+        import fs from 'node:fs';
+        const {{parseRun,salidaHTML}}=await import({json.dumps(module)});
+        const lines=JSON.parse(fs.readFileSync(0,'utf8'));
+        console.log(JSON.stringify({{...parseRun(lines),
+            html:salidaHTML('run',lines,{json.dumps(status)})}}));
+    """
+    completed = subprocess.run(["node", "--input-type=module", "-e", script],
+                               input=json.dumps(lines).encode("utf-8"), capture_output=True,
+                               check=True, timeout=30)
+    return json.loads(completed.stdout)
+
+
+def test_native_runner_reviews_and_tests_but_preserves_high_risk_branch(store, console, runtime, monkeypatch, capsys):
     calls = []
     def respond(tools, text, invocation):
         calls.append(invocation.role)
@@ -69,6 +84,11 @@ def test_native_runner_reviews_and_tests_but_preserves_high_risk_branch(store, c
     assert not (store.home / ".factory" / "state.json").exists()
     assert (store.vault / "03_Arquitectura_y_Codigo/tasks/done/T-001.md").exists()
     assert not (store.home / ".factory" / "budget.json").exists()
+    parsed = output_panel(capsys.readouterr().out.splitlines(), "ok")
+    assert len(parsed["tareas"]) == 1 and parsed["tareas"][0]["id"] == "T-001"
+    assert [stage["etapa"] for stage in parsed["tareas"][0]["etapas"]] == ["build", "review", "gate", "finish"]
+    assert parsed["tareas"][0]["cierre"] == dict(riesgo="alto", resultado="pr-pendiente")
+    assert "Tests en verde" in parsed["html"] and "en marcha…" not in parsed["html"]
 
 
 def test_runner_rejects_missing_consent_or_stale_prompt_before_agent(store, console, runtime, monkeypatch):
@@ -105,7 +125,7 @@ def test_runner_cancel_channel_must_be_owned_uuid_path(store, console, runtime):
 
 @pytest.mark.parametrize("forbidden", [False, True])
 def test_native_runner_stop_unwinds_integrity_guards_before_reporting_pause(
-        store, console, runtime, monkeypatch, forbidden):
+        store, console, runtime, monkeypatch, forbidden, capsys):
     marker = Path(runtime["cancelFile"])
     def respond(tools, text, call):
         if forbidden:
@@ -122,6 +142,9 @@ def test_native_runner_stop_unwinds_integrity_guards_before_reporting_pause(
     assert state["nextStage"] == ("block" if forbidden else "build") and state["status"] == "pausada"
     assert (store.home / "target" / "source.txt").read_text() == "before"
     assert not (store.vault / "03_Arquitectura_y_Codigo/tasks/done/T-001.md").exists()
+    parsed = output_panel(capsys.readouterr().out.splitlines(), "error")
+    assert parsed["tareas"][0]["pausa"]["motivo"] == "cancelado"
+    assert "Pausada" in parsed["html"] and "en marcha…" not in parsed["html"]
     if forbidden:
         assert state["guardRisk"] == "alto"
     else:
@@ -136,6 +159,10 @@ def test_native_runner_stop_unwinds_integrity_guards_before_reporting_pause(
         pipeline_runtime.execute(runtime)
         assert not (store.home / ".factory" / "state.json").exists()
         assert (store.home / "work" / "T-001" / "source.txt").read_text() == "finished after resume"
+        resumed = output_panel(capsys.readouterr().out.splitlines(), "ok")
+        assert resumed["tareas"][0]["reanuda"] == "build"
+        assert resumed["tareas"][0]["estadoPrevio"] == "pausada"
+        assert "en marcha…" not in resumed["html"]
 
 
 @pytest.mark.parametrize("maximum", [1, 2])
@@ -173,12 +200,15 @@ def test_blocked_task_is_not_reported_as_successful_execution(store, console, ru
 
 
 def test_unexpected_stage_failure_preserves_checkpoint_and_blocks_automatic_resume(
-        store, console, runtime, monkeypatch):
+        store, console, runtime, monkeypatch, capsys):
     def failed(*args):
         raise ProviderFailure("synthetic")
     monkeypatch.setattr(pipeline_runtime, "load_router", lambda *args, **kwargs: FakeRouter(failed))
     with pytest.raises(ProviderFailure):
         pipeline_runtime.execute(runtime)
+    parsed = output_panel(capsys.readouterr().out.splitlines(), "error")
+    assert parsed["tareas"][0]["id"] == "T-001"
+    assert "Ejecución detenida" in parsed["html"] and "en marcha…" not in parsed["html"]
     checkpoint = store.home / ".factory" / "pipeline-step.pending.json"
     original = checkpoint.read_bytes()
     assert json.loads(original) == dict(task="T-001", stage="build", recoveryRequired=True)

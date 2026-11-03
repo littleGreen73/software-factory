@@ -469,7 +469,8 @@ ruta de copia. Recuperacion manual, no desbloqueo automatico ni cambio a PS
 como atajo. Manifiesto durable de Snapshot, recuperacion automatizada y
 guardia equivalente al cambiar de motor siguen antes del corte.
 P4 no cerrada; P5/P6 no iniciados.
-Vigesimosexto publicado 207674a; CI 41704543810 en curso.
+Vigesimosexto publicado 207674a; CI 41704543810 APROBADO:
+783 aprobados/50 omitidos (318.65 s), replay 26 (19.13 s).
 
 Vigesimoseptimo CERRADO localmente: diagnostico nativo autenticado, sin
 PowerShell/Node como backend ni ejecucion de herramientas/proveedores.
@@ -484,7 +485,17 @@ TestCmd exacto (antes solo se mostraba para tests).
 49 suites; tutorial amplía un caso, console conserva sus casos y añade
 asercion TestCmd. Smoke HTTP async 5680: diagnostics200/Python y sin token403,
 run revisado pausa auth exit2 sin cuota. Servidor detenido y puerto libre.
-Falta CI de este bloque, no paridad global.
+Publicado 97c5c06; CI 41705447857 en curso, no paridad global.
+
+Vigesimoctavo CERRADO localmente: salida run Python compatible con el parser real
+del dashboard (tarea/etapa/cierre/pausa/reanudacion), sin backend PS/Node.
+Los tests pasan stdout de pipeline con agentes falsos al parser/renderizador
+Node real; no solo comprueban HTTP. Job parado/error sin cierre muestra
+«Ejecucion detenida», no «en marcha» ni finalizacion inventada.
+Node salida 8 aprobados (0.69 s), console 17 (54.13 s); regresion nativa
+pipeline_runtime/console_jobs/contracts: 57 aprobados (331.64 s).
+Inventario 49 suites, salida conserva previos y agrega
+caso explicito del estado terminal del trabajo. P4 sigue incompleta.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
