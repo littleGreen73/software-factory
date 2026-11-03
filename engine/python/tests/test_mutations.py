@@ -1,6 +1,7 @@
 import os
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -169,14 +170,20 @@ def test_powershell_engine_refuses_pending_native_mutation_in_isolated_copy(tran
     for name in ("VERSION", "package.json"):
         shutil.copy2(ROOT / "engine" / name, transaction.engine / name)
     (transaction.home / "factory.psd1").write_text("@{}")
+    env = {name: value for name, value in os.environ.items() if not name.upper().startswith("FACTORY_")}
+    windows_modules = Path(os.environ["SystemRoot"]) / "System32" / "WindowsPowerShell" / "v1.0" / "Modules"
+    env["PSMODULEPATH"] = str(windows_modules) + os.pathsep + os.environ.get("PSModulePath", "")
+    providers = transaction.engine / "providers.json"
+    providers.write_text("{}")
+    env["FACTORY_PROVIDERS"] = str(providers)
     with transaction.locked():
         record = transaction.start("cerrar", KEY, edits(transaction), {})
     completed = subprocess.run([
         "powershell", "-NoProfile", "-File", str(transaction.engine / "scripts" / "factory.ps1"),
         "-Project", str(transaction.home), "-Stage", "next",
-    ], capture_output=True, timeout=30)
+    ], capture_output=True, timeout=30, env=env)
     assert completed.returncode != 0
-    assert b"Mutacion de tareas pendiente" in completed.stderr
+    assert b"Mutacion de tareas pendiente" in completed.stderr, completed.stderr.decode(errors="replace")
     assert not (transaction.home / ".factory" / "state.json").exists()
     with transaction.locked():
         transaction.apply(record)

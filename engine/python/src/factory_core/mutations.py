@@ -127,7 +127,7 @@ class MutationTransaction:
             raise MutationError("El journal contiene rutas duplicadas")
         return record
 
-    def _marker_owned(self, record: MutationJournal):
+    def owns_marker(self, record: MutationJournal) -> bool:
         if _linked(self.engine / ".factory") or _linked(self.marker):
             raise MutationError("La marca global no puede ser un enlace")
         try:
@@ -135,10 +135,16 @@ class MutationTransaction:
                 raise MutationError("Marca global no valida; conserva para recuperar")
             marker = read_json(self.marker)
         except FileNotFoundError:
-            raise MutationError("Falta la marca global de la mutacion; repite su preparacion") from None
+            return False
         except ValueError:
             raise MutationError("Marca global no valida; conserva para recuperar") from None
-        if marker != dict(transaction=record.transaction, home=record.home):
+        if (not isinstance(marker, dict) or set(marker) != {"transaction", "home"}
+                or not isinstance(marker["home"], str) or not isinstance(marker["transaction"], str)):
+            raise MutationError("Marca global no valida; conserva para recuperar")
+        return marker == dict(transaction=record.transaction, home=record.home)
+
+    def _marker_owned(self, record: MutationJournal):
+        if not self.owns_marker(record):
             raise MutationError("Otra mutacion requiere recuperacion antes de continuar")
 
     def start(self, op: str, key: str, edits: list[FileEdit], result: dict) -> MutationJournal:

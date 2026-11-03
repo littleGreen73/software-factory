@@ -121,8 +121,17 @@ La base de mutaciones Python conserva journal y copias de las notas, sin
 perder BOM/CRLF. Si una accion se interrumpe, la marca de recuperacion bloquea
 la ejecucion de Python y PS de ese motor, incluso en otros proyectos, hasta
 recuperar la misma accion. Los conflictos externos se conservan y se informan.
-Esta base es interna: las acciones HTTP todavia no estan conectadas.
-Todavia faltan acciones/mutaciones y otros endpoints; no sustituye el servidor
+La API experimental conecta `/api/plan`, las seis acciones de tareas y
+`/api/design/handoff`. Los lotes exigen el `planHash` revisado; un cambio devuelve
+409 `PLAN_CAMBIADO` sin escribir. Descartar exige `confirmar: true` y motivo.
+Tareas activas, ajenas o ambiguas se omiten; en bovedas compartidas tambien las
+notas sin propietario. Las nuevas marcas waiting/done/discarded conservan propietario.
+Una peticion interrumpida puede repetirse identica. Si se perdio, consulta
+`GET /api/tareas/recuperacion?project=demo`, revisa sus efectos y envia
+`POST /api/tareas/recuperar` con proyecto, `transaction` y `confirmar: true`.
+No se devuelven los cuerpos de notas ni se fuerza ningun conflicto externo.
+La recuperacion desde la interfaz sigue pendiente.
+Todavia faltan jobs/chat/proveedores y otros endpoints; no sustituye el servidor
 Node productivo ni habilita el corte al motor Python.
 
 ## 1. Qué hace y qué no hace

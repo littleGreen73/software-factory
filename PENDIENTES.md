@@ -297,7 +297,22 @@ proyectos del mismo motor). Guardia PS minima de interoperabilidad Python.
 symlink sin privilegio Windows (22.46 s); incluye PS en copia aislada.
 `powershell -NoProfile -File engine\tests\core.tests.ps1`: Todo OK, agentes
 stub y repositorios sinteticos; no main ni proyectos reales modificados.
-P4 parcial: faltan conectar/validar mutaciones y planHash, jobs,
+CI ec1d321: fallo en arranque PowerShell de la prueba aislada, antes de la
+guarda esperada; 507 aprobados/49 omitidos. Ajustado entorno del hijo como
+en replay legacy (modulos WindowsPowerShell y FACTORY_* aislado), con stderr
+completo para diagnosticar recurrencia. Nueva CI pendiente, no se declara verde.
+Decimoquinto bloque CERRADO localmente: `/api/plan`, seis acciones de tareas,
+handoff y recuperacion HTTP transaccional. Lotes con hash vigente y descarte
+confirmado; conserva BOM/CRLF, omite activas/ajenas/ambiguas y notas sin
+propietario en SharedVault. Las marcas TEC nuevas incluyen propietario.
+Recupera peticion identica o transaccion revisada con confirmacion expresa;
+no muestra cuerpos de notas, fuerza conflictos ni adopta marca de otro proyecto.
+`python -m pytest engine\python\tests\test_task_actions.py
+engine\python\tests\test_mutations.py engine\python\tests\test_api.py
+-q --tb=short -x -o faulthandler_timeout=90`: 50 aprobados (26.26 s).
+`node --test --test-timeout=120000 engine\tests\server.test.js
+engine\tests\objetos.test.js`: 50 aprobados (36.64 s), sin cuota/datos reales.
+P4 parcial: faltan interfaz de recuperacion, creacion/material, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
@@ -329,7 +344,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos/Actividad/Estado/Desarrollo/watch/fichas/Diseno HTTP nativos | CI duodecimo: 481 aprobados/49 omitidos y replay 26; Diseno: 14 nuevos, seleccion conjunta 66 y 24 Node. Faltan mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI local; Documentos/Wiki/Objetos/Actividad/Estado/Desarrollo/watch/fichas/Diseno, planes y acciones transaccionales HTTP | Ultimo bloque: 50 Python y 50 Node aprobados. CI ec1d321 fallo en arranque PS aislado; entorno ajustado y nueva CI pendiente. Faltan recuperacion UI, creacion/material, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 

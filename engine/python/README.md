@@ -124,7 +124,26 @@ impide ejecutar Python y PS mientras la accion esta incompleta. La guardia PS
 es solo interoperabilidad: no activa Python ni cambia configuraciones.
 35 pruebas seleccionadas aprobadas/1 omision symlink Windows (22.46 s),
 incluido PS en copia aislada; suite PS core completa: Todo OK con stubs.
-Todavia no conecta acciones HTTP ni declara completadas las mutaciones.
+Acciones HTTP conectadas: `/api/plan`, seis `/api/tareas/*` y
+`/api/design/handoff`, sin llamar a PS/Node ni agentes. Lotes con planHash
+actual, descarte con confirmacion booleana/motivo, propiedad y tarea activa.
+SharedVault rechaza modificar notas sin propietario; las nuevas marcas de
+TEC incluyen propietario. Notas desaparecidas dan conflicto, no archivo ficticio.
+Recuperacion consultable en GET `/api/tareas/recuperacion?project=demo`;
+POST `/api/tareas/recuperar` exige `project`, `transaction` revisada y
+`confirmar: true`. Reintento original y recuperacion explicita conservan
+conflictos y distinguen la marca de otro proyecto; no exponen cuerpos de notas.
+Interfaz de recuperacion pendiente, API todavia experimental.
+`python -m pytest engine\python\tests\test_task_actions.py
+engine\python\tests\test_mutations.py engine\python\tests\test_api.py
+-q --tb=short -x -o faulthandler_timeout=90`: 50 aprobados (26.26 s).
+Incluye siete previsualizaciones contra Node real, BOM/CRLF, carreras,
+hash obsoleto, scopes y recuperacion tras perder el cuerpo HTTP.
+Node server/objetos: 50 aprobados (36.64 s).
+CI ec1d321 fallo en el arranque PS de la prueba aislada (507 aprobados,
+49 omitidos). Se adopta el entorno WindowsPowerShell usado por el replay
+legacy y se aislan FACTORY_*; diagnostico stderr completo si vuelve a fallar.
+Reverificacion CI pendiente; no se declara CI verde ni P4 completo.
 
 ## P3 integrado por PR #25: pipeline nativo
 
