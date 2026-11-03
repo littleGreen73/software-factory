@@ -72,6 +72,13 @@ pueden modificar archivos o usar red, no son un sandbox. Respeta
 Se serializa con el motor, sin consumir IA ni cambiar state.json, aprobar una
 revision o certificar una puerta del pipeline. No correr tests reales durante
 la migracion sin revisar antes su comando; las comprobaciones usan fixtures.
+El nucleo Python incorpora parada cooperativa entre etapas y durante llamadas
+API/CLI y comandos de tests: detiene la llamada propia y deja salir a las
+guardas de integridad antes de guardar una pausa por `cancelado`. No reinicia
+cuota ni certifica respuestas incompletas. La parada tambien interrumpe la
+espera del cerrojo global o de proyecto, sin apropiarse del proceso ajeno.
+Esto no equivale aun a ofrecer
+«Ejecutar la factory» desde la consola: falta conectar su control de trabajos.
 La configuracion experimental de proveedores ya tiene lectura enmascarada y
 guardar/borrar/proteger nativos, sin subprocess PowerShell para DPAPI.
 Guardar cifra los valores nuevos y los heredados en texto; un valor vacio al

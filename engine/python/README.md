@@ -303,7 +303,23 @@ Seleccion project_commands/console_jobs/chat_runtime: 61 aprobados (117.27 s);
 Node console: 17 aprobados (70.15 s).
 Regresion final project_commands/contracts/api: 37 aprobados (72.29 s).
 Inventario actualizado tras ampliar console con una asercion UI, 49 suites
-y aserciones anteriores conservadas. CI remoto del bloque pendiente.
+y aserciones anteriores conservadas. Publicado 0b35530;
+CI 41699274158 APROBADO: 742 aprobados/50 omitidos (226.90 s),
+replay 26 (12.02 s).
+
+Base de parada cooperativa P3/P4: callback opcional en Invocation y Pipeline,
+sin cambios para llamadas existentes que no lo suministran. Comprueba antes
+de reservar y entre etapas; CLI y gate interrumpen su arbol propio; API
+monitoriza/cancela el await y espera su cierre. No crea watcher residual ni
+fallback por cancelado. La contabilidad conserva intento/coste desconocido.
+La salida de Snapshot mantiene restauracion/riesgo si hubo cambios indebidos,
+y los cambios permitidos incompletos del builder quedan sin commit/avance.
+83 pruebas cancellation/providers/pipeline_repository aprobadas (130.54 s);
+regresion completa pipeline: 32 aprobados (571.89 s).
+La espera de locks global/proyecto tambien admite parada, sin alterar los
+consumidores sin callback ni reintentar TimeoutError del cuerpo.
+Seleccion cancellation/core_storage/runner en desarrollo: 42 aprobados,
+1 omision symlink Windows (85.68 s). No se ofrece run HTTP todavia.
 
 ## P3 integrado por PR #25: pipeline nativo
 

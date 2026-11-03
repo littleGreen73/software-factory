@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import Literal
+from typing import Callable, Literal
 from urllib.parse import urlparse
 
 from pydantic import Field, SecretStr, TypeAdapter, ValidationError, field_validator, model_validator
@@ -114,16 +114,22 @@ class Invocation:
     version: str
     usage_file: Path
     retry: bool = False
+    cancelled: Callable[[], bool] | None = None
 
     def __post_init__(self):
         if self.role not in READ_ROLES:
             raise ValueError("Rol desconocido")
 
     def reserve(self) -> str:
+        self.check_cancelled()
         try:
             return self.ledger.reserve(self.config, self.task)
         except BudgetExceeded as error:
             raise ProviderPaused("presupuesto", str(error)) from error
+
+    def check_cancelled(self):
+        if self.cancelled is not None and self.cancelled():
+            raise ProviderPaused("cancelado", "Parada solicitada; se conserva la etapa para reanudar")
 
     def complete(self, reservation: str, provider: ProviderConfig, start: float,
                  *, cost: float | None = None, input_tokens: int = 0,
@@ -281,6 +287,7 @@ def invoke_cli(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                     try:
                         deadline = start + config.timeout
                         while process.poll() is None:
+                            invocation.check_cancelled()
                             if time.monotonic() >= deadline:
                                 stop_process(process)
                                 raise ProviderPaused("timeout", "CLI supero el tiempo maximo")
@@ -328,6 +335,7 @@ class ProviderRouter:
         self.enabled = enabled
 
     def invoke(self, tools: WorkspaceTools, user_prompt: str, invocation: Invocation) -> str:
+        invocation.check_cancelled()
         if not self.enabled:
             raise ProviderPaused("consentimiento", "Ejecucion de proveedores desactivada")
         if tools.role != invocation.role:
@@ -395,6 +403,7 @@ def make_model(config: ProviderConfig):
 
 async def invoke_api(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                      invocation: Invocation, *, model=None) -> str:
+    invocation.check_cancelled()
     from anyio import ClosedResourceError
     from pydantic_ai import Agent
     from pydantic_ai.exceptions import ModelHTTPError
@@ -435,13 +444,36 @@ async def invoke_api(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
         tools=tools.functions(), retries=1,
     )
     timeout = asyncio.timeout_at(deadline)
+    owner = asyncio.current_task()
+    cancellation_requested = False
+
+    async def watch_cancellation():
+        nonlocal cancellation_requested
+        while True:
+            if invocation.cancelled is not None and invocation.cancelled():
+                cancellation_requested = True
+                owner.cancel()
+                return
+            await asyncio.sleep(0.05)
+
+    watcher = asyncio.create_task(watch_cancellation()) if invocation.cancelled is not None else None
     try:
         async with timeout:
             async with agent:
                 result = await agent.run(prompt, usage_limits=UsageLimits(request_limit=24))
+                invocation.check_cancelled()
                 return result.output
-    except (TimeoutError, ClosedResourceError):
+    except (asyncio.CancelledError, TimeoutError, ClosedResourceError):
+        if cancellation_requested:
+            raise ProviderPaused("cancelado", "Parada solicitada; llamada interrumpida con coste conservador") from None
         # PydanticAI/AnyIO can close graph channels while unwinding our cancellation.
         if timeout.expired():
             raise ProviderPaused("timeout", "Agente API supero el tiempo maximo total") from None
         raise
+    finally:
+        if watcher is not None:
+            watcher.cancel()
+            try:
+                await watcher
+            except asyncio.CancelledError:
+                pass

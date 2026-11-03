@@ -430,7 +430,21 @@ Seleccion project_commands/console_jobs/chat_runtime: 61 aprobados (117.27 s).
 Node console: 17 aprobados (70.15 s), incluye recorrido UI real simulado.
 Regresion final project_commands/contracts/api: 37 aprobados (72.29 s).
 Inventario regenerado: siguen 49 suites, console agrega una asercion UI sin
-retirar las anteriores. CI remoto pendiente; sin IA real ni proyectos reales.
+retirar las anteriores. Publicado 0b35530; CI 41699274158 APROBADO:
+742 aprobados/50 omitidos (226.90 s), replay 26 (12.02 s).
+Sin IA real ni proyectos reales.
+
+Vigesimoquinto CERRADO localmente: base de cancelacion cooperativa en Invocation/Pipeline.
+Reserva comprueba parada antes de gastar; API cancela y espera la llamada,
+CLI/tests detienen su proceso propio. Sin fallback/reintento por cancelado.
+Guardas Snapshot salen normalmente antes de pausar; escritura no autorizada
+restaurada eleva riesgo/bloquea, no certifica una revision cancelada.
+83 pruebas cancellation/providers/pipeline_repository aprobadas (130.54 s).
+Regresion completa pipeline: 32 aprobados (571.89 s).
+Espera cancelable de locks global/proyecto, sin capturar excepciones del cuerpo
+como contencion; reentrada y liberacion verificadas. Seleccion adicional
+cancellation/core_storage/runner en desarrollo: 42 aprobados/1 omision symlink
+(85.68 s). Aun no expone run desde la consola; su conexion es el bloque26.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
