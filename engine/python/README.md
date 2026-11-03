@@ -81,6 +81,11 @@ no se acredita como aprobado. El wrapper identifica la suite al iniciarla,
 conserva stdout/stderr en el temporal pytest y, al agotar el limite en Windows,
 detiene su arbol por PID. No repetir un lote largo sin resultados por fichero.
 
+El primer CI Windows aprobo contratos/DPAPI/venv pero fallo en el replay:
+el entorno heredado no incluia los modulos de Windows PowerShell y no
+resolvia `Import-PowerShellDataFile`. El harness incorpora el directorio
+estandar de modulos Windows antes de los heredados, sin modificar el motor.
+
 ## Empaquetado: dos alternativas, no un venv portable ficticio
 
 1. **Desarrollo con venv normal**: `probe_venv` usa un CPython completo,

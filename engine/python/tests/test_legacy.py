@@ -1,6 +1,7 @@
 import json
 import os
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -22,6 +23,8 @@ def test_legacy_baseline(suite, request, tmp_path):
             del env[name]
     # Node fixtures select their own store; a global override changes their contract.
     if suite["kind"] == "powershell":
+        windows_modules = Path(os.environ["SystemRoot"]) / "System32" / "WindowsPowerShell" / "v1.0" / "Modules"
+        env["PSMODULEPATH"] = str(windows_modules) + os.pathsep + os.environ.get("PSModulePath", "")
         providers = tmp_path / "providers.json"
         providers.write_text("{}", encoding="utf-8")
         env["FACTORY_PROVIDERS"] = str(providers)
