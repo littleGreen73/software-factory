@@ -4,7 +4,7 @@ from fastapi import APIRouter, Request
 
 from .document_index import DocumentIndex
 from .history_index import HistoryIndex
-from .markdown import MarkdownError, MarkdownStore
+from .markdown import MarkdownError, MarkdownStore, local_factory
 
 router = APIRouter()
 CHANGES = re.compile(r"<<<CAMBIO\s+([^>\n]+?)\s*>>>\r?\n([\s\S]*?)\r?\n?<<<FIN>>>")
@@ -21,6 +21,10 @@ def parse_changes(text: str) -> list[dict]:
 
 
 def messages(store: MarkdownStore, page: dict) -> dict:
+    from .chat_apply import load_journal
+    pending = load_journal(local_factory(store.home) / "chat-apply.json")
+    if pending and (pending.complete or pending.id != page["id"]):
+        pending = None
     result, size, applied = [], 0, set(page["applied"])
     for item in page["records"]:
         record, ordinal = item["record"], item["idx"]
@@ -44,6 +48,9 @@ def messages(store: MarkdownStore, page: dict) -> dict:
                     i=number, ruta=change["ruta"], nuevo=change["markdown"], actual=current,
                     version=version, existe=current is not None, error=error,
                     aplicado=f"{ordinal}:{number}" in applied))
+                if pending and (pending.msg, pending.i) == (ordinal, number):
+                    message["cambios"][-1].update(
+                        version=pending.expected, aplicado=False, recuperable=True)
         texts = [message["texto"], *[text for change in message.get("cambios", [])
                                     for text in (change["nuevo"], change["actual"] or "")]]
         size += sum(len(text.encode("utf-16-le")) // 2 for text in texts)
@@ -69,3 +76,9 @@ def conversation(request: Request, project: str, id: str, before: str | None = N
     with DocumentIndex(store) as index:
         page = HistoryIndex(index.db, store.home).conversation(id, before, limit)
     return messages(store, page)
+
+
+@router.post("/api/chat/aplicar")
+def apply(request: Request, body: dict):
+    from .chat_apply import apply_response
+    return apply_response(request, body)

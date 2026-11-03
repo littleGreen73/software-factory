@@ -179,9 +179,9 @@ def test_powershell_engine_refuses_pending_native_mutation_in_isolated_copy(tran
     with transaction.locked():
         record = transaction.start("cerrar", KEY, edits(transaction), {})
     completed = subprocess.run([
-        "powershell", "-NoProfile", "-File", str(transaction.engine / "scripts" / "factory.ps1"),
+        "powershell", "-NoProfile", "-NonInteractive", "-File", str(transaction.engine / "scripts" / "factory.ps1"),
         "-Project", str(transaction.home), "-Stage", "next",
-    ], capture_output=True, timeout=30, env=env)
+    ], capture_output=True, timeout=90, env=env)
     assert completed.returncode != 0
     assert b"Mutacion de tareas pendiente" in completed.stderr, completed.stderr.decode(errors="replace")
     assert not (transaction.home / ".factory" / "state.json").exists()

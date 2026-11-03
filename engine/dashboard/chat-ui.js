@@ -44,7 +44,8 @@ function diffHTML(c) {
 function cambioHTML(m, c) {
   return `<div class="ch-cambio"><div class="ch-cab"><b>${E(c.ruta)}</b> <span class="muted small">${c.existe ? 'modifica un documento' : 'documento nuevo'}</span></div>
     ${c.error ? `<div class="bad small">${E(c.error)}</div>` : diffHTML(c)}
-    <div class="ch-b">${c.aplicado ? '<span class="chip ok">aplicado</span>' : `<button class="btn sm" type="button" data-ch="aplicar" data-msg="${m.idx}" data-i="${c.i}" data-version="${E(c.version)}"${c.error ? ' disabled' : ''}>Aplicar</button> <span class="muted small">Si no pulsas Aplicar, no se toca nada.</span>`}</div></div>`;
+    ${c.recuperable ? '<p class="muted small">Aplicación interrumpida: el documento puede estar guardado. Recuperar completa el registro sin sobrescribir conflictos.</p>' : ''}
+    <div class="ch-b">${c.aplicado ? '<span class="chip ok">aplicado</span>' : `<button class="btn sm" type="button" data-ch="aplicar" data-msg="${m.idx}" data-i="${c.i}" data-version="${E(c.version)}"${c.error ? ' disabled' : ''}>${c.recuperable ? 'Recuperar aplicación' : 'Aplicar'}</button> <span class="muted small">Si no pulsas Aplicar, no se toca nada.</span>`}</div></div>`;
 }
 
 export function chatHTML() {
@@ -126,7 +127,7 @@ export function bindChat(dockEl, getProject, repaint) {
         if (C.proj !== p || C.conv !== conv) return;
         if (older) { C.mensajes = [...r.mensajes, ...C.mensajes]; C.before = r.before; }
         else { C.lista.push(...r.conversaciones); C.listNext = r.nextOffset; }
-        C.error = ''; repintar();
+        C.error = r.pendingBytes ? 'El historial tiene un registro final incompleto; se conserva hasta recuperarlo.' : ''; repintar();
       } catch (err) { if (C.proj === p && C.conv === conv) { C.error = err.message; repintar(); } }
     }
     else if (b.dataset.ch === 'aplicar') {

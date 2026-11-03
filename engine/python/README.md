@@ -225,7 +225,8 @@ persistidos se comprueban contra el BudgetLedger real sin llamar a un proveedor.
 Seleccion project_settings/provider_api/configuration/core_storage/api:
 123 aprobados/2 omisiones por privilegio symlink Windows (65.78 s).
 Incluye conflictos externos, concurrencia de ajustes disjuntos, precision
-monetaria y limites exactos. CI de este bloque pendiente.
+monetaria y limites exactos. Publicado 1213bbc; CI 41687841329 aprobado:
+651 aprobados/50 omitidos (216.16 s), replay 26 (13.34 s).
 
 Historial de chat nativo: `/api/chat/lista` y `/api/chat`. Ingestion incremental
 en tablas compartidas, orden estable por ts/origen y cursores por ordinal
@@ -239,8 +240,25 @@ conversaciones recorridos sin huecos ni duplicados; sin redecodificar fuentes
 sin cambios, aislamiento por proyecto y reconciliacion de borrados/reemplazos.
 Seleccion chat_history/history_index/api/document_index:
 76 aprobados/1 omision de symlink Windows (81.11 s).
-Node chat/history-index: 11 aprobados (6.80 s). CI pendiente.
-Aplicacion recuperable de propuestas y envio al proveedor aun pendientes.
+Node chat/history-index: 11 aprobados (6.80 s). Publicado fc8ee7b,
+CI 41688786887 aprobado: 680 aprobados/50 omitidos (270.63 s),
+replay 26 (15.41 s). Envio al proveedor aun pendiente.
+
+`POST /api/chat/aplicar` usa solo la propuesta persistida, version del diff y
+confirmacion UI. Journal tipado `.factory/chat-apply.json` antes de escribir,
+backup Markdown, publicacion exclusiva para nuevos documentos y un solo evento
+aplicado. Locks global/estado/chat/Markdown, guardas de recuperacion de tareas
+y renombrado. Recupera la misma referencia, incluso con evento parcialmente
+escrito, sin indice SQLite o tras recargar la UI; conflictos se conservan.
+El prefijo del historial se valida con SHA256 completo en bloques de 64 KiB:
+solo se hace al confirmar, no al paginar. No forzar ni borrar journals pendientes.
+Seleccion chat_apply/chat_history/markdown/api/mutations:
+102 aprobados/2 omisiones symlink Windows (100.12 s).
+Node chat/history-index/server: 35 aprobados (17.85 s).
+Dos intentos locales de la guarda PS superaron el timeout de test de 30 s;
+diagnostico aislado: 31.81 s, guarda observada y sin crear estado. Test usa
+ahora -NonInteractive y margen 90 s, sin tocar timeouts del producto.
+Regresion final aprobada incluye esa guarda. CI del bloque pendiente.
 
 ## P3 integrado por PR #25: pipeline nativo
 

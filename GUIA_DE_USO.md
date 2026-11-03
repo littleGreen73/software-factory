@@ -89,7 +89,17 @@ ni modifica documentos. Un registro final incompleto se conserva y se muestra
 como aviso; un registro completo corrupto da error, sin ocultarlo.
 Cada pagina admite hasta 100 mensajes y un contenido conjunto de 4 millones
 de unidades UTF-16; si es demasiado grande, solicita una pagina menor.
-Enviar mensajes y aplicar propuestas desde Python siguen pendientes.
+Aplicar una propuesta desde Python ya funciona tras confirmar en el panel:
+el contenido sale del historial guardado, nunca de lo enviado por el navegador.
+Comprueba la version del diff, conserva copia del documento existente y registra
+el cambio una sola vez. No permite borrar ni escribir fuera de la boveda.
+Si se interrumpe, el boton «Recuperar aplicacion» conserva la referencia original,
+incluso tras recargar; revisa y confirma de nuevo. Solo completa esa operacion:
+si el documento o el historial cambiaron, conserva el conflicto y el journal
+`.factory/chat-apply.json`. No borres ese journal para forzar otra aplicacion.
+Consultar paginas sigue siendo incremental; confirmar una propuesta calcula
+el hash del historial fuente completo, en bloques de memoria acotada, para poder
+detectar cambios externos durante una recuperacion. El envio a la IA sigue pendiente.
 Solo escucha en 127.0.0.1:5680; todas las llamadas API, incluidas lecturas,
 requieren token y Host/Origin validos. La UI envia ese token solo a rutas
 locales /api/ y rechaza redirecciones. No sustituir aun el servidor Node:

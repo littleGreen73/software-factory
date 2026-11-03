@@ -373,6 +373,8 @@ Limites efectivos verificados con BudgetLedger sin llamadas a proveedores.
 Seleccion project_settings/provider_api/configuration/core_storage/api:
 123 aprobados/2 omisiones de symlink Windows (65.78 s). CI pendiente.
 Vigesimo publicado 1213bbc; CI 41687841329 en curso.
+Resultado final APROBADO: 651 aprobados/50 omitidos (216.16 s),
+replay 26 (13.34 s).
 Vigesimoprimero CERRADO localmente: GET chat/lista y chat, paginacion SQL
 estable por origen/ordinal, cinco diffs desde notas actuales sin escribir,
 marcas aplicadas y aviso UI de registro final parcial. Esquema/JSON corruptos
@@ -381,7 +383,19 @@ Oraculo Node de seis respuestas completas; 1201 mensajes/106 conversaciones
 recorridos sin huecos ni duplicados. Pagina maxima 100 y 4 millones UTF-16.
 Seleccion chat_history/history_index/api/document_index: 76 aprobados y
 1 omision symlink Windows (81.11 s). Node chat/history-index: 11 (6.80 s).
-CI pendiente; aplicar propuestas y enviar mensajes aun no implementados.
+Vigesimoprimero publicado fc8ee7b; CI 41688786887 APROBADO:
+680 aprobados/50 omitidos (270.63 s), replay 26 (15.41 s).
+Vigesimosegundo CERRADO localmente: aplicar propuestas desde historial con
+version revisada, backup, journal previo y un solo evento aplicado. UI recupera
+referencia original tras recargar; cuatro puntos de interrupcion, evento parcial,
+documento nuevo, indice borrado y fuente sin salto final. Conflictos externos
+de documento/historial se conservan; no notas fuera de boveda ni contenido del cliente.
+Seleccion chat_apply/chat_history/markdown/api/mutations: 102 aprobados y
+2 omisiones symlink Windows (100.12 s); Node chat/history-index/server: 35 (17.85 s).
+Guarda PS local fallo dos veces por timeout de test 30 s. Diagnostico aislado
+31.81 s con guarda observada y sin estado; margen del test 90 s y NonInteractive,
+sin cambiar limites productivos. Regresion final incluye guarda aprobada.
+CI pendiente; envio de chat al proveedor y ejecuciones de consola aun pendientes.
 P4 parcial: faltan ejecuciones de consola, chat, proveedores/tutorial y paridad HTTP.
 P5/P6 no iniciados.
 
