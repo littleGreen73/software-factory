@@ -170,6 +170,19 @@ engine\python\tests\test_configuration.py -q --tb=short --maxfail=1 --durations=
 -o faulthandler_timeout=90`: 108 aprobados / 1 omitido por symlink Windows,
 18.85 s. Bibliotecas verificadas; no afirmar que /api/estado u objetos ya
 estan conectados a estos modelos. Cero proveedores o proyectos reales.
+Sexto bloque publicado b22b0d3.
+Septimo bloque P4: historial JSONL incremental en la misma documents.sqlite,
+tablas compatibles con Node para consumo, live y ultimas 100 ejecuciones/tarea.
+Append sin duplicados, registro final parcial diferido con aviso, corrupcion
+de linea completa revierte la transaccion; truncar/reemplazar/eliminar fuente
+reconcilia solo cache, sin modificar el JSONL. Coste desconocido sigue contando.
+Tabla auxiliar python_history_stamps detecta reescritura central conservando
+mtime/tamano; no altera las ocho columnas de history_sources que consume Node.
+Seleccion anterior mas test_history_index.py: 127 aprobados / 1 omitido por
+symlink Windows (18.44 s). `node --test --test-timeout=120000
+engine\tests\history-index.test.js`: 4 aprobados. Prueba Node/Python real sobre
+la misma DB; filas corruptas/NaN/Unicode invalido y limite 4 MiB preservados.
+Las bibliotecas aun no estan conectadas al HTTP de consumo/live/chat.
 P4 parcial: faltan agregados/modelos HTTP de dashboard, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 

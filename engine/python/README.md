@@ -45,7 +45,14 @@ extrae un snapshot de SQLite sin releer notas, con scope de boveda compartida;
 metadata invalida o documentos estructurados excesivos provocan error.
 Oraculos Node comparan JSON completo. Seleccion actual de ocho ficheros P4:
 108 aprobados / 1 omitido por symlink Windows, 18.85 s (comando en PENDIENTES).
-Estado/Objetos HTTP aun no conectados; otros endpoints y paridad global pendientes.
+Publicado b22b0d3. Septimo bloque: HistoryIndex incremental compartido con Node,
+consumo SQL, live acotado y ultimas 100 ejecuciones por tarea. Conserva fuentes,
+revierte lineas corruptas, difiere ultimo registro parcial con aviso y detecta
+reescrituras con mtime/tamano conservados mediante tabla auxiliar de change time.
+Prueba real Node/Python sobre la misma base, sin cuota.
+Seleccion de nueve ficheros P4: 127 aprobados/1 omitido por symlink Windows,
+18.44 s; history-index Node: 4 aprobados.
+Estado/Objetos/Actividad HTTP aun no conectados; otros endpoints y paridad pendientes.
 
 ## P3 integrado por PR #25: pipeline nativo
 

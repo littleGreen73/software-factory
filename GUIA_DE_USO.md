@@ -79,7 +79,10 @@ anterior no se pierde esa compatibilidad. Los modelos HTTP agregados del
 dashboard y su paridad siguen pendientes; la API es experimental.
 Las bibliotecas Python ya interpretan el STATUS declarado y calculan la
 trazabilidad de RF/spec/FR/tareas con sus huecos, desde un snapshot SQLite
-consistente. Todavia no sustituyen las vistas Estado/Objetos del servidor Node.
+consistente. Tambien indexan incrementalmente consumo, actividad y ejecuciones:
+un registro final incompleto espera mas bytes; una linea completa corrupta
+no se ignora ni hace avanzar la cache. Los JSONL originales no se modifican.
+Todavia no sustituyen las vistas Estado/Objetos/Actividad del servidor Node.
 
 ## 1. Qué hace y qué no hace
 
