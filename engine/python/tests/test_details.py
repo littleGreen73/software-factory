@@ -11,7 +11,7 @@ from test_objects import store, client
 from test_project_state import target, commit
 
 
-def oracle(store, queries):
+def oracle(store, queries, resource="/api/ficha"):
     module = (ROOT / "engine" / "dashboard" / "server.js").as_uri()
     script = f"""
         const {{createServer}} = await import({json.dumps(module)});
@@ -20,7 +20,7 @@ def oracle(store, queries):
         const port = await app.listen(0), results = [];
         try {{
             for (const query of {json.dumps(queries)}) {{
-                const url = new URL('/api/ficha',`http://127.0.0.1:${{port}}`);
+                const url = new URL({json.dumps(resource)},`http://127.0.0.1:${{port}}`);
                 url.search = new URLSearchParams({{project:'demo',...query}});
                 const response = await fetch(url);
                 if (!response.ok) throw new Error('HTTP '+response.status+': '+await response.text());

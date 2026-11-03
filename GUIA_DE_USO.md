@@ -111,7 +111,14 @@ tienen un limite conjunto de 4 millones de unidades UTF-16, con error explicito
 si se excede. Una ficha de tarea informa del fallo si no puede consultar Git;
 las specs se pueden consultar antes de preparar target. Los resumenes de
 hallazgos corruptos se conservan y se informa del error, no aparecen como vacios.
-Todavia no sustituye Diseno, todas las acciones ni el servidor Node productivo.
+`/api/design` ofrece la lectura nativa de Diseno: fases, etapas, documentos,
+avisos de calidad, dudas, material y tareas por enviar, ordenadas por fase y
+dependencias. `fase=auto` elige la primera fase no cerrada; `fase=SIN-FASE`
+muestra el legado sin fase. `limite` (1-100) y `p_inputs`, `p_specs`, etc.
+paginan cada coleccion por separado; `all=1` solicita la carga completa.
+Funciona sin target Git preparado y no ejecuta agentes ni envia tareas.
+Todavia faltan acciones/mutaciones y otros endpoints; no sustituye el servidor
+Node productivo ni habilita el corte al motor Python.
 
 ## 1. Qué hace y qué no hace
 

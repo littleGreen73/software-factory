@@ -104,7 +104,17 @@ y corrupcion/enlaces con errores explicitos; specs funcionan sin target.
 23 pruebas nuevas aprobadas (81.11 s), regresion snapshot/history/objects
 45 aprobadas (189.52 s), Node objetos/usage 32 aprobadas (277.13 s).
 Incluye JSON HTTP completo contra Node en scope simple/compartido.
-Diseno y demas endpoints/paridad siguen pendientes. No habilitar produccion.
+Duodecimo publicado a631e7b: CI Windows 41671014948 aprobado, 481 passed/49
+skipped (139.11 s), replay 26 passed (14.59 s).
+Decimotercer bloque: /api/design nativo de lectura, colecciones/avisos/dudas,
+material, fases/etapas y siguiente accion, backlog priorizado con ciclos finitos,
+scope compartido y paginacion independiente/all=1. Snapshot SQLite, sin Git,
+estado, consumo, agentes ni escrituras de producto. Notas excesivas y enlaces
+internos se informan explicitamente.
+14 casos nuevos aprobados (15.99 s), JSON HTTP completo contra Node en ambos
+scopes; seleccion design/details/api/records 66 aprobados (54.82 s), Node
+server 24 aprobados (11.38 s). Mutaciones y demas endpoints/paridad pendientes.
+No habilitar produccion.
 
 ## P3 integrado por PR #25: pipeline nativo
 
