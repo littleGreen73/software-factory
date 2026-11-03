@@ -20,6 +20,15 @@ P0 cerrado por decision del usuario con Windows limpio/wheelhouse/paridad
 nativa en limpio diferidos al corte. P1 tiene modelos y seleccion offline;
 no cambia los comandos de uso ni habilita `Engine=py`. Solo la integracion
 Python recibe estos cambios, nunca `main` sin orden explicita.
+El nucleo offline conserva `.factory/state.json` y `.factory/budget.json`.
+Una tarea activa debe reanudarse, no sustituirse con `next`; la pausa conserva
+etapa/ronda y el presupuesto. Los locks comparten exclusividad con PowerShell.
+Esto es una biblioteca de pruebas, no un comando nuevo de produccion.
+P1 verificado localmente: 88 casos nativos (incluidos presupuesto compartido
+con PS y recuperacion al morir un proceso). Lote conjunto P0+P1: 135 aprobados;
+las 48 suites legacy, su replay y el symlink local sin privilegios se omiten
+explicitamente en ese comando. El presupuesto desconocido no se cuenta como
+cero, y reanudar no devuelve cuota. API/CLI/proveedores vendran en P2-P5.
 
 ## 1. Qué hace y qué no hace
 

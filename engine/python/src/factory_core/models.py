@@ -1,5 +1,6 @@
 import math
 import re
+from decimal import Decimal
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -90,15 +91,16 @@ class Configuration(CoreModel):
             r"\s*\+?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\s*", value
         ):
             raise ValueError("Limite no valido")
-        if "Calls" in info.field_name and isinstance(value, int):
-            return value
-        number = float(value)
-        if not math.isfinite(number) or number < 0:
+        exact = Decimal(str(value))
+        if not exact.is_finite() or exact < 0:
             raise ValueError("Limite no valido")
         if "Calls" in info.field_name:
-            if not number.is_integer():
+            if exact != exact.to_integral_value():
                 raise ValueError("El limite de llamadas debe ser entero")
-            return int(number)
+            return int(exact)
+        number = float(exact)
+        if not math.isfinite(number) or (exact > 0 and number == 0):
+            raise ValueError("Limite fuera del rango monetario representable")
         return number
 
 
@@ -119,6 +121,13 @@ class Budget(CoreModel):
     total: Counter = Field(default_factory=Counter)
     tasks: dict[str, Counter] = Field(default_factory=dict)
     pending: dict[str, str] = Field(default_factory=dict)
+
+    @field_validator("version", mode="before")
+    @classmethod
+    def strict_version(cls, value):
+        if type(value) is not int or value != 1:
+            raise ValueError("Version de presupuesto no valida")
+        return value
 
     @model_validator(mode="after")
     def coherent(self):

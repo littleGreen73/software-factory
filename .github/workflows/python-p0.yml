@@ -1,4 +1,4 @@
-name: Python P0 contracts
+name: Python P0 and P1 contracts
 on:
   pull_request:
   workflow_dispatch:
@@ -16,8 +16,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Install test dependency only
-        run: python -m pip install "pytest>=8,<10"
+      - name: Install declared core and test dependencies
+        run: python -m pip install -e ".\engine\python[test]"
       - name: Offline contracts, native DPAPI and venv probes
         run: python -m pytest engine\python --junitxml=p0-contracts.xml
       - name: Replay synthetic production oracle (no providers)

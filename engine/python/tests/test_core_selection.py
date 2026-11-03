@@ -105,6 +105,9 @@ def test_numeric_limit_strings_and_publication_settings_preserved():
     assert config.MaxCallsPerTask == 2 and config.MaxCostUSDPerProject == 10
     assert config.model_dump()["PrRemote"] == "untouched"
     assert config.model_dump()["AutoPR"] is False
+    assert Configuration(MaxCallsPerTask="9007199254740993").MaxCallsPerTask == 9007199254740993
+    with pytest.raises(ValidationError):
+        Configuration(MaxCostUSDPerTask="1e-999")
 
 
 def test_unsafe_task_id_fails_explicitly():

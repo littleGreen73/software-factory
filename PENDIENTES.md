@@ -53,18 +53,24 @@ pasan a P6 antes del corte. P1 se desarrolla en `feat/py-p1-nucleo`.
 Replay exacto de las 8 salidas `next` P0 y lectura de estados legacy sin
 perder metadatos; casos adicionales de fases, dependencias, urgencia,
 spec aprobada/implementada, propiedad, manual/espera y configuracion invalida.
-En curso: persistencia atomica/cola, bitacora y reservas/cuota. No hay
+**P1 cerrado localmente:** `python -m pytest engine\python -q --durations=5`:
+135 aprobados / 50 omitidos explicitamente (48 suites legacy, replay PS sin
+`--legacy`, y symlink local sin privilegios). Incluye 88 tests nativos P1:
+cola global espera/reutiliza su propietario, FileShare.None PS/Python,
+escritura atomica, pausas, riesgo, logs, reservas/coste desconocido/topes,
+concurrencia entre procesos y recuperacion tras muerte del propietario.
+Main permanece d1b97e2 sin Python. PR y CI remoto pendientes. No hay
 proveedores ni pipeline Python productivo; no se declara paridad completa.
 
 | Fase | Alcance | Puerta para avanzar/cortar |
 |---|---|---|
 | **P0: cerrado con excepcion** | `engine\python`: inventario exhaustivo de 21 suites PS + 27 Node, entradas/salidas, persistencia y codigos; oracle sintetico + pytest; prototipos venv/embebido y DPAPI ctypes | Cerrado por orden del usuario sin Windows limpio; wheels/paridad nativa en limpio diferidos a P6. No habilita motor Python |
-| **P1: nucleo (en curso)** | Modelos Pydantic, lectura/configuracion compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Fixtures de contrato + aserciones de core/shared/budget/queue/recovery sin proveedores reales; escritura atomica y exclusion mutua |
+| **P1: nucleo implementado; PR/CI pendientes** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | P2: proveedores | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | Fakes locales de todos los adaptadores; no shell arbitrario ni secretos; reserva por llamada, USD desconocido no gratuito |
 | P3: pipeline | Worktrees, spec/build/review/gate/cierre, reviewer independiente, verifier y review-integrity | Replay E2E + fallos/reintentos/timeout; reviewer no puede editar; alto riesgo no se fusiona; aprobar no evita tests |
 | P4: API local | FastAPI en 127.0.0.1, token, Host/Origin, limites/caminos; el dashboard actual consume el backend compatible | Contratos HTTP Node actuales y negativos; sin CORS abierto, no localhost bypass, no exposicion de credenciales |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
-| P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas | Todas las suites/aserciones portadas, fixtures y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
+| P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 
 **P0 no acredita paridad:** `legacy-suites.json` congela hashes/aserciones y
 pytest ofrece su ejecucion legacy; cada suite sigue `python_parity: pending`.
