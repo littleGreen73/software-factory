@@ -193,8 +193,27 @@ Regresion consola/pipeline/API: 68 aprobados (695.73 s), con los 17 casos
 iniciales de consola; los 19 finales estan en la seleccion de 38.
 Smoke HTTP real en 5680 con demo sintetico: tres workers correctos,
 token/Origin protegidos y run rechazado. Proceso detenido y fixture eliminada.
-CI del bloque pendiente. P4 sigue incompleto: faltan ejecuciones de
+Publicado 2682025; CI 41685314425 aprobado: 587 aprobados/50 omitidos
+(161.27 s), replay 26 aprobados (14.12 s). P4 sigue incompleto: faltan ejecuciones de
 consola/chat/proveedores/tutorial y paridad.
+
+Registro de proveedores nativo: GET `/api/proveedores/config`
+y POST `guardar`, `borrar`, `proteger`. Lecturas enmascaradas, claves DPAPI
+CurrentUser mediante ctypes, sin shell/PowerShell ni llamada de IA.
+Edicion vacia conserva credencial; escrituras serializadas, publicacion atomica
+y comprobacion de cambio externo antes de reemplazar. No generar backups
+plaintext de registros heredados; cifrado fallido conserva el registro original.
+Solo variables de credenciales/endpoint aceptadas por P2, modelos seguros y
+endpoints HTTPS salvo loopback, sin usuario/query/fragmento. Ollama solo local.
+No ejecutar Node y Python como escritores simultaneos de providers.json.
+Oraculo HTTP completo contra Node, con unica adicion intencional de Ollama;
+pruebas locales iniciales provider_api/provider_registry/api: 54 aprobadas
+(27.45 s). Seleccion ampliada de seis ficheros Python: 151 aprobados y
+1 omision por privilegio symlink Windows (155.30 s), 29 casos nuevos.
+Node proveedores-store/provconfig: 11 aprobados (137.92 s).
+Concurrencia de 20 aliases, limite exacto 4000, conflicto externo conservado,
+DPAPI real y oraculo completo. CI del bloque pendiente.
+Asignacion por rol y edicion de limites aun pendientes.
 
 ## P3 integrado por PR #25: pipeline nativo
 

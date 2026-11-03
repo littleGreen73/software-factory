@@ -349,7 +349,20 @@ iniciales de consola. Los 19 finales estan incluidos en la seleccion de 38.
 Smoke HTTP real en 5680: tres workers status/context/prompt correctos,
 token/Origin protegidos y run no disponible rechazado. Cierre del helper de
 prueba devolvio 404 por orden del catchall; se detuvo el proceso propio, se
-verifico puerto libre y se elimino solo su fixture sintetica. CI pendiente.
+verifico puerto libre y se elimino solo su fixture sintetica.
+Decimoctavo publicado 2682025; CI 41685314425 APROBADO:
+587 aprobados/50 omitidos (161.27 s), replay 26 (14.12 s).
+Decimonoveno CERRADO localmente: registro nativo de proveedores (lectura enmascarada,
+guardar/borrar/proteger con DPAPI). Sin llamadas reales; asignacion por
+proyecto y edicion de limites aun pendientes.
+Seleccion inicial provider_api/provider_registry/api: 54 aprobados (27.45 s),
+incluido listado HTTP completo contra Node (Ollama adicional intencional)
+y DPAPI Windows real. Seleccion ampliada provider_api/console_jobs/api y
+los tres ficheros de proveedores: 151 aprobados/1 omision de symlink Windows
+(155.30 s). Node proveedores-store/provconfig: 11 aprobados (137.92 s).
+Incluye limite exacto de 4000 caracteres, concurrencia de 20 aliases,
+conflicto externo durante cifrado, errores sin secretos y preservacion de bytes.
+No se ejecutaron proveedores reales; CI del bloque pendiente.
 P4 parcial: faltan ejecuciones de consola, chat, proveedores/tutorial y paridad HTTP.
 P5/P6 no iniciados.
 
@@ -382,7 +395,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, acciones recuperables, creacion/material, partes y consola readonly | CI 404438f verde: 568/50 y replay 26. Consola/API: 38 aprobados; regresion pipeline: 68 aprobados; smoke HTTP correcto. CI nuevo pendiente. Inventario 49 suites, 48 originales intactas. Faltan ejecuciones/chat/proveedores/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, acciones recuperables, creacion/material, partes, consola readonly y registro DPAPI | CI 2682025 verde: 587/50 y replay 26. Registro: 151/1 y Node 11; CI nuevo pendiente. Inventario 49 suites, 48 originales intactas. Faltan ejecuciones/chat/asignacion/limites/tutorial y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 

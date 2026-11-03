@@ -64,6 +64,18 @@ salida a 4 MB y duracion a 60 s. Reiniciar pierde los trabajos consultables,
 no su registro de inicio/final en `.factory/console.log`, sin argumentos.
 Contexto rechaza enlaces internos y notas mayores de 1.6 MB en vez de
 ignorarlas o leerlas sin limite. Esta misma proteccion se aplica al contexto P3.
+La configuracion experimental de proveedores ya tiene lectura enmascarada y
+guardar/borrar/proteger nativos, sin subprocess PowerShell para DPAPI.
+Guardar cifra los valores nuevos y los heredados en texto; un valor vacio al
+editar conserva el anterior. Un fallo de cifrado no guarda cambios, y una
+edicion externa detectada durante el cifrado devuelve 409 sin sobrescribirla.
+No se devuelven claves al navegador ni se crean backups en texto de ellas.
+Python admite tambien Ollama local y solo variables de credenciales/endpoints
+compatibles con su runtime (no PATH ni opciones del interprete); endpoints
+HTTPS salvo loopback y sin usuario, query ni fragmento. Guardar no activa
+proveedores ni autoriza gasto. No editar proveedores simultaneamente desde
+los servidores Node y Python: solo los escritores Python comparten este lock.
+Asignacion por rol y guardado de limites nativos aun pendientes.
 Solo escucha en 127.0.0.1:5680; todas las llamadas API, incluidas lecturas,
 requieren token y Host/Origin validos. La UI envia ese token solo a rutas
 locales /api/ y rechaza redirecciones. No sustituir aun el servidor Node:
