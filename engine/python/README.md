@@ -27,7 +27,12 @@ resolucion confirmada de dudas a revisar/resueltas con fecha/estado.
 Recuperacion tras fallos parciales y retirada del origen, conflictos externos
 sin sobrescribir y journal invalido conservado. Seleccion actual documentos/
 API/configuracion: 71 aprobados / 1 omitido por symlink Windows, 9.08 s;
-editor Node: 5 aprobados. Modelos de dashboard y otros endpoints aun pendientes.
+editor Node: 5 aprobados. Publicado 1c026e0.
+Cuarto bloque: Wiki, documentos fijos y guias con allowlist, frontmatter
+separado, titulos y dudas; paginacion del visor y limites UTF-16.
+Los errores de lectura no se convierten en documentos vacios. Metadata
+contrastada con Node real: seleccion con test_document_views.py, 79 aprobados/
+1 omitido (symlink Windows), 71.13 s. Modelos y otros endpoints aun pendientes.
 
 ## P3 integrado por PR #25: pipeline nativo
 

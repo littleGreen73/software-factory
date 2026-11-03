@@ -69,6 +69,10 @@ operacion permite reanudarla; nuevas escrituras esperan hasta resolverla.
 Un conflicto externo nunca se sobrescribe: se conservan journal y copias para
 recuperar. Resolver una duda requiere confirmacion expresa y la mueve a
 `revisar/resueltas/`, con fecha/estado y enlaces actualizados.
+Wiki, Bitacora, STATUS y guias ya tienen lecturas nativas. Las paginas del wiki
+se entregan con propiedades separadas del cuerpo, titulos y origen de dudas;
+una carpeta de notas aun no creada se muestra vacia. Si un documento falta,
+no es UTF-8 o excede el limite se informa del error, sin fingir contenido vacio.
 El resto del dashboard y su paridad siguen pendientes; la API es experimental.
 
 ## 1. Qué hace y qué no hace

@@ -2,13 +2,42 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from .document_index import DocumentIndex
-from .markdown import MarkdownStore
+from .document_views import GUIDES, project_document, wiki_group
+from .markdown import MAX_MD, MarkdownError, MarkdownStore, content, linked
 
 router = APIRouter()
 
 
 def store_for(request: Request, project: str) -> MarkdownStore:
     return MarkdownStore(request.app.state.registry.project(project))
+
+
+@router.get("/api/doc")
+def document(request: Request, project: str, doc: str):
+    return project_document(store_for(request, project), doc)
+
+
+@router.get("/api/wiki")
+def wiki(request: Request, project: str, grupo: str):
+    return wiki_group(store_for(request, project), grupo)
+
+
+@router.get("/api/guide")
+def guide(request: Request, doc: str):
+    if doc not in GUIDES:
+        raise MarkdownError(404, "Guia desconocida")
+    name, title = GUIDES[doc]
+    path = request.app.state.engine.parent / name
+    if linked(path):
+        raise MarkdownError(403, "La guia no puede ser un enlace")
+    if path.stat().st_size > MAX_MD * 4:
+        raise MarkdownError(413, "Guia demasiado grande")
+    try:
+        text = path.read_bytes().decode("utf-8-sig")
+    except UnicodeError:
+        raise MarkdownError(400, "La guia no es UTF-8 valido") from None
+    content(text)
+    return dict(titulo=title, markdown=text)
 
 
 @router.get("/api/md")

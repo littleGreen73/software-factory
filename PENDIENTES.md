@@ -135,6 +135,15 @@ Windows), 9.08 s. Incluye recuperacion despues de retirar origen y antes de
 cerrar journal, fallos parciales y conflictos externos de origen/destino/enlaces;
 HTTP verifica version obsoleta y confirmacion booleana estricta.
 Editor Node: 5 aprobados con el comando anterior. No hay cuota ni datos reales.
+Tercer bloque publicado 1c026e0.
+Cuarto bloque P4: lecturas nativas /api/wiki, /api/doc y /api/guide;
+grupos allowlist, frontmatter separado, titulos/descripciones/origen,
+limites UTF-16 sin partir caracteres y maximo 200 paginas del visor.
+Ausencia de una carpeta de notas equivale a grupo vacio; documentos ausentes,
+no UTF-8 o demasiado grandes producen error explicito, no una nota vacia.
+Metadatos comparados con las funciones Node reales sobre fixtures sinteticas.
+Seleccion anterior mas test_document_views.py: 79 aprobados / 1 omitido
+(symlink Windows), 71.13 s. Sin ejecutar Node como backend ni proveedores.
 P4 parcial: faltan modelos de dashboard, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
