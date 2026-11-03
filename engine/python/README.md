@@ -19,6 +19,13 @@ seleccion P1 y proveedores; los conjuntos se solapan y no deben sumarse.
 Ultima seleccion: 8 aprobados en 224.40 s para bootstrap, gate, E2E,
 entradas cambiadas, cuatro JSON oracle e inspeccion no destructiva.
 CI del head final pendiente; no se habilita el motor ni se afirma paridad completa.
+Primer CI P3: 273 aprobados / 49 omisiones / 1 fallo al cancelar el SDK en
+Python 3.12. Deadline unico y tratamiento acotado del cierre de canales
+verificados con 85 pruebas de proveedores aprobadas en 34.96 s:
+`python -m pytest engine\python\tests\test_providers.py
+engine\python\tests\test_provider_registry.py
+engine\python\tests\test_provider_boundaries.py -q --tb=short --maxfail=1
+--durations=5 -o faulthandler_timeout=90`. CI final pendiente.
 Sin API/CLI de produccion todavia. Guardas de publicacion requieren tanto
 AutoPR del proyecto como activacion explicita del llamador; ningun valor
 de proyectos reales se ha cambiado. Riesgo alto nunca se fusiona.

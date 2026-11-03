@@ -90,6 +90,13 @@ de specs. Timeout de API total ademas del individual por request.
 BootstrapCommand vacio por defecto, con timeout/log y sin certificar tests
 si falla. Inspeccion no destructiva; no limpiar huerfanos automaticamente.
 P3 listo localmente para PR; CI final y paridad global pendientes.
+PR [#25](https://github.com/littleGreen73/software-factory/pull/25) abierto
+solo a integracion. Primer CI Python: 273 aprobados / 49 omisiones y 1 fallo
+de timeout en Python 3.12/AnyIO al cancelar canales del SDK. Corregida carrera:
+un unico deadline total y normalizacion de ClosedResourceError solo si
+vence ese deadline. Regresion local de proveedores: 85 aprobados en 34.96 s;
+incluye negativos que no convierten errores prematuros en timeout.
+CI del nuevo head pendiente; no fusionar antes de verde.
 Git usa archivos de salida y desactiva gc/maintenance auto por llamada para
 evitar esperas por tuberias heredadas; no se modifica config de repositorios.
 P4-P6 no iniciados.

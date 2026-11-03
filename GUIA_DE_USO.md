@@ -40,6 +40,8 @@ no interpreta la presencia de credenciales como permiso de gasto.
 Cada llamada de herramientas, retry y fallback cuenta en el presupuesto;
 timeout/auth/cuota son pausas, no respuestas validas. Los roles de revision
 y chat son de lectura. CLI Windows requiere binario nativo (no shims shell).
+El timeout API limita toda la conversacion, incluidos rounds de herramientas;
+un fallo de canal anterior al deadline no se disfraza de timeout.
 Validacion offline conjunta P0-P2: 217 aprobados / 50 omisiones explicitas;
 no habilita `Engine=py` ni acredita Windows limpio/piloto consentido.
 P2 ya integrado con CI verde solo en la rama Python. P3 incorpora worktrees

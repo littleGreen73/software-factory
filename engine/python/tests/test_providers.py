@@ -83,18 +83,51 @@ def test_timeout_leaves_conservative_cost_and_telemetry(setup):
     assert json.loads(invocation.usage_file.read_text())["timedOut"] is True
 
 
+@pytest.mark.parametrize("expire", [True, False])
+def test_sdk_channel_teardown_is_timeout_only_after_owned_deadline(setup, monkeypatch, expire):
+    from anyio import ClosedResourceError
+
+    tools, invocation = setup
+    class ClosingAgent:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def run(self, *args, **kwargs):
+            if expire:
+                try:
+                    await asyncio.sleep(10)
+                except asyncio.CancelledError:
+                    raise ClosedResourceError from None
+            raise ClosedResourceError
+
+    monkeypatch.setattr("pydantic_ai.Agent", ClosingAgent)
+    with pytest.raises(ProviderPaused if expire else ClosedResourceError) as caught:
+        asyncio.run(invoke_api(ProviderConfig(kind="ollama", model="fake", timeout=1),
+                              tools, "synthetic", invocation,
+                              model=FunctionModel(lambda *args: ModelResponse(parts=[TextPart("unused")]))))
+    if expire:
+        assert caught.value.reason == "timeout"
+    assert invocation.ledger.read().total.calls == 0
+
+
 def test_agent_timeout_bounds_all_tool_rounds_not_each_request_only(setup):
     tools, invocation = setup
     calls = 0
     async def fake(messages, info):
         nonlocal calls
         calls += 1
-        await asyncio.sleep(0.65)
+        await asyncio.sleep(0.1 if calls == 1 else 2.95)
         if calls == 1:
             return ModelResponse(parts=[ToolCallPart("read_file", {"path": "source.txt"})])
         return ModelResponse(parts=[TextPart("too late overall")])
     with pytest.raises(ProviderPaused) as caught:
-        asyncio.run(invoke_api(ProviderConfig(kind="ollama", model="fake", timeout=1),
+        asyncio.run(invoke_api(ProviderConfig(kind="ollama", model="fake", timeout=3),
                               tools, "synthetic", invocation, model=FunctionModel(fake)))
     assert caught.value.reason == "timeout" and calls == 2
     rows = [json.loads(line) for line in invocation.usage_file.read_text().splitlines()]
