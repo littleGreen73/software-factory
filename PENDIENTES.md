@@ -69,7 +69,17 @@ contratos tipados. `python -m pytest engine\python -q --tb=short --durations=8
 (48 suites legacy, replay sin --legacy y symlink sin privilegios).
 Incluye 82 casos P2. HTTP simulado y red externa bloqueada en sus pruebas;
 subprocesos CLI falsos. No se acredita piloto real ni paridad global.
-PR/CI P2 pendientes de publicar; P3-P6 no iniciados.
+P2 publicado en 8266725; PR [#24](https://github.com/littleGreen73/software-factory/pull/24)
+fusionado solo hacia integracion en 084cbe1 con CI verde: Python
+41636594642, PS+Node 41636594620 y linkage 41636594861.
+P3 iniciado en `feat/py-p3-pipeline` desde el head P2.
+Primer bloque P3: worktrees idempotentes, huerfanos preservados y fotografia
+de contenido/indice/refs restaurada incluso tras error del agente.
+`python -m pytest engine\python\tests\test_pipeline_repository.py -q --tb=short
+--maxfail=1`: 12 aprobados (93.26 s). Corregido manejo Windows de objetos Git
+de solo lectura. Pipeline/etapas E2E escrito pero validacion en curso;
+no se certifica aun P3 completo, cierre recuperable ni paridad global.
+P4-P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
@@ -98,7 +108,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 |---|---|---|
 | **P0: cerrado con excepcion** | `engine\python`: inventario exhaustivo de 21 suites PS + 27 Node, entradas/salidas, persistencia y codigos; oracle sintetico + pytest; prototipos venv/embebido y DPAPI ctypes | Cerrado por orden del usuario sin Windows limpio; wheels/paridad nativa en limpio diferidos a P6. No habilita motor Python |
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
-| **P2: validado localmente, publicacion pendiente** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas. Fakes locales, sin shell arbitrario ni secretos; reserva por llamada, USD desconocido no gratuito |
+| **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | P3: pipeline | Worktrees, spec/build/review/gate/cierre, reviewer independiente, verifier y review-integrity | Replay E2E + fallos/reintentos/timeout; reviewer no puede editar; alto riesgo no se fusiona; aprobar no evita tests |
 | P4: API local | FastAPI en 127.0.0.1, token, Host/Origin, limites/caminos; el dashboard actual consume el backend compatible | Contratos HTTP Node actuales y negativos; sin CORS abierto, no localhost bypass, no exposicion de credenciales |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |

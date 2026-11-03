@@ -1,5 +1,18 @@
 # P0: contratos y viabilidad Windows
 
+## P3 en desarrollo: pipeline nativo
+
+Primer bloque probado: `Repository` crea/reutiliza el worktree de tarea sin
+borrar huerfanos ni cambiar branches ajenas. Merge local exige base limpia
+e inmutable y HEAD exacto aprobado por la puerta de tests.
+`Snapshot` respalda contenido y metadatos Git, incluidos staged/unstaged,
+ignorados, refs e indice; restaura si reviewer/verifier escribe aun si falla.
+Limite explicito de copia 512 MB; rechaza enlaces y conserva la copia si
+la restauracion falla. No es un sandbox de SO.
+`python -m pytest engine\python\tests\test_pipeline_repository.py -q
+--tb=short --maxfail=1`: 12 aprobados. Etapas nativas en validacion;
+no se habilita el motor ni se afirma paridad completa.
+
 ## P2: proveedores sin cuota real
 
 Dependencia declarada `pydantic-ai-slim[openai,anthropic,google]==1.107.9`;
@@ -38,6 +51,8 @@ Validacion local P0-P2: `python -m pytest engine\python -q --tb=short
 explicitas**, incluidos 82 casos P2. Se omiten 48 suites legacy, replay sin
 `--legacy` y symlink sin privilegio Windows. Pruebas P2 bloquean conexiones
 externas; SDK HTTP usa MockTransport. Esto no sustituye un piloto real.
+PR [#24](https://github.com/littleGreen73/software-factory/pull/24)
+integrado solo en la rama Python (084cbe1) con todos los checks verdes.
 
 Este directorio **no es un motor productivo** y no cambia la configuracion de
 ningun proyecto. Produccion sigue usando `engine\scripts\factory.ps1` y el

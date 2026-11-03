@@ -42,6 +42,11 @@ timeout/auth/cuota son pausas, no respuestas validas. Los roles de revision
 y chat son de lectura. CLI Windows requiere binario nativo (no shims shell).
 Validacion offline conjunta P0-P2: 217 aprobados / 50 omisiones explicitas;
 no habilita `Engine=py` ni acredita Windows limpio/piloto consentido.
+P2 ya integrado con CI verde solo en la rama Python. P3 incorpora worktrees
+recuperables y restauracion del repositorio ante cambios del reviewer.
+Su pipeline aun esta en validacion: los comandos productivos no cambian.
+Si un directorio de trabajo es huerfano o pertenece a otra rama, se conserva
+y se exige recuperacion explicita en vez de borrarlo o adoptarlo.
 
 ## 1. Qué hace y qué no hace
 
