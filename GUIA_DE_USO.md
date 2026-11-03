@@ -86,7 +86,11 @@ La API experimental ya ofrece `/api/objetos` con tareas/specs, etapas,
 coste, gates y filtros/paginas compatibles. Si el estado esta corrupto se
 informa con 503, sin presentarlo como motor inactivo; en bovedas compartidas
 se exige ProjectName para filtrar propiedad. Es solo lectura y no lanza agentes.
-Todavia no sustituye las vistas Estado/Desarrollo/Diseno/Actividad del servidor Node.
+`/api/live` ofrece tambien el resumen nativo de actividad, ultima llamada,
+herramientas y pausa/cuota. Consulta las ultimas 600 entradas y muestra ocho
+acciones recientes; una ultima linea incompleta espera y se avisa, sin perderla.
+La actividad o el estado corruptos se conservan y producen un error explicito.
+Todavia no sustituye las vistas Estado/Desarrollo/Diseno del servidor Node.
 
 ## 1. Qué hace y qué no hace
 

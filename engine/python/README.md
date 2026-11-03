@@ -59,7 +59,13 @@ Modelos completos y trece consultas HTTP coinciden con Node real, con puertos
 efimeros detenidos al terminar. No ejecutar agentes ni certificar cuotas cero.
 Seleccion diez ficheros P4: 143 aprobados/1 omitido por symlink Windows,
 46.04 s; regresion Node objetos/indices/editor: 42 aprobados, 41.19 s.
-Estado/Desarrollo/Diseno/fichas HTTP y otros endpoints/paridad aun pendientes.
+Publicado b6b05bd. Noveno bloque: /api/live nativo, resumen/humanizacion,
+ultima llamada, pausa/cuota, 600 eventos y ocho acciones recientes.
+Once ficheros P4: 154 aprobados/1 omitido por symlink Windows, 32.21 s;
+Node history-index/objetos: 30 aprobados, 32.56 s. Modelos contra Node real.
+Smoke HTTP real 5680 con fixture sintetico: health/objetos/live/indice y
+gates/paginacion 200, sin token/Origin ajeno 403. Servidor async detenido.
+Sin proveedores reales. Estado/Desarrollo/Diseno/fichas y paridad pendientes.
 
 ## P3 integrado por PR #25: pipeline nativo
 

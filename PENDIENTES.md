@@ -198,6 +198,17 @@ Windows, 46.04 s. Regresion `node --test --test-timeout=120000
 engine\tests\objetos.test.js engine\tests\document-index.test.js
 engine\tests\history-index.test.js engine\tests\editor-unico.test.js`:
 42 aprobados en 41.19 s. Sin cuota/proyectos reales; API aun experimental.
+Octavo bloque publicado b6b05bd.
+Noveno bloque P4: /api/live nativo, humanizacion de herramientas, ultima
+llamada, pausas/cuota, 600 eventos acotados y ocho acciones recientes.
+Usa historial incremental; registro parcial espera, corrupcion de actividad
+o estado devuelve 503 y conserva fuentes. Campos ausentes mantienen el JSON
+legacy (no se inventan claves), incluida cuota anterior al ultimo start.
+Once ficheros P4: 154 aprobados/1 omitido por symlink Windows, 32.21 s.
+Regresion Node history-index/objetos: 30 aprobados, 32.56 s.
+Smoke HTTP real en 5680 con fixture demo sintetico fuera de proyectos reales:
+8 tareas/2 specs, gates, paginacion, health/live/indice 200; sin token u
+Origin ajeno 403. Servidor async detenido al acabar; sin agentes/cuota real.
 P4 parcial: faltan Estado/Desarrollo/Diseno/fichas HTTP, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
@@ -230,7 +241,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos HTTP nativos, metadata, STATUS/trazabilidad e historial incremental | Seleccion P4: 143 aprobados/1 omitido. Node relacionado: 42 aprobados. Faltan Estado/Desarrollo/Diseno/fichas, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos/Actividad HTTP nativos, metadata, STATUS/trazabilidad e historial incremental | Seleccion P4: 154 aprobados/1 omitido. Smoke sintetico real 5680, detenido. Faltan Estado/Desarrollo/Diseno/fichas, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 

@@ -15,6 +15,7 @@ from factory_core.storage import read_json
 from .security import LocalSecurity
 from .document_routes import router as document_routes
 from .object_routes import router as object_routes
+from .activity import router as activity_routes
 from .markdown import MarkdownError
 
 STATIC = {
@@ -97,6 +98,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
 
     app.include_router(document_routes)
     app.include_router(object_routes)
+    app.include_router(activity_routes)
 
     @app.get("/{resource:path}")
     @app.post("/{resource:path}")
