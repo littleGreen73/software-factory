@@ -251,7 +251,25 @@ Modelo HTTP completo sin Git contra Node real, con/sin boveda compartida.
 Seleccion development/objects/activity/Estado HTTP/document_index:
 45 aprobados, 203.09 s. `node --test --test-timeout=120000
 engine\tests\server.test.js engine\tests\live.test.js`: 30 aprobados, 70.62 s.
-P4 parcial: faltan Diseno/fichas HTTP, mutaciones, jobs,
+Undecimo publicado a3531a3; CI Windows 41666487774 APROBADO en ese SHA:
+458 aprobados/49 omisiones explicitas (94.39 s), replay 26 (11.80 s).
+Duodecimo bloque CERRADO localmente: /api/ficha nativo para tareas/specs.
+Requisitos FR/RF con definiciones/lineas y referencias ausentes, documentos
+relacionados, resumen, tareas, bitacora, bloqueo y hallazgos de revision.
+Metadata/notas/consumo/ejecuciones en un snapshot SQLite consistente sin
+releer Markdown inalterado; ultimas 100 ejecuciones con total explicito,
+costes desconocidos no gratuitos y notas adicionales limitadas a 4 M UTF-16.
+Commits Git readonly exactos, sin confundir T-001 con T-0010; error explicito
+si Git no esta disponible. Specs no requieren target preparado.
+Corrupcion de hallazgos/mediciones y rutas enlazadas no se ocultan.
+`python -m pytest engine\python\tests\test_details.py -q --tb=short -x
+-o faulthandler_timeout=90`: 23 aprobados, 81.11 s.
+Regresion objects/history_index/document_index: 45 aprobados, 189.52 s.
+`node --test --test-timeout=120000 engine\tests\objetos.test.js
+engine\tests\usage.test.js`: 32 aprobados, 277.13 s.
+Oraculo detecto colision del campo tareas en specs; corregida.
+Fixture de FR ausente corregido: fila TEC duplicada se ignora en ambos motores.
+P4 parcial: faltan Diseno HTTP, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
@@ -283,7 +301,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos/Actividad/Estado/Desarrollo/watch HTTP nativos | CI del decimo: 451 aprobados/49 omitidos y replay 26 aprobados; undecimo: seleccion local 45 aprobados/30 Node. Faltan Diseno/fichas, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos/Actividad/Estado/Desarrollo/watch/fichas HTTP nativos | CI del undecimo: 458 aprobados/49 omitidos y replay 26; fichas: 23 aprobados, regresion 45 y 32 Node. Faltan Diseno, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 

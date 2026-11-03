@@ -168,8 +168,9 @@ class HistoryIndex:
                 self.db.execute("INSERT OR REPLACE INTO python_history_stamps VALUES(?,?)", (source, changed))
                 return dict(pendingBytes=stamp.st_size - committed, inserted=ordinal - start_ordinal)
 
-    def usage(self) -> dict:
-        self.ingest("usage.jsonl")
+    def usage(self, *, refresh: bool = True) -> dict:
+        if refresh:
+            self.ingest("usage.jsonl")
         def number(field):
             return f"coalesce(json_extract(body,'$.{field}'),0)"
         known = """coalesce(json_extract(body,'$.measured'),1)<>0
@@ -205,10 +206,11 @@ class HistoryIndex:
             ORDER BY ordinal DESC LIMIT 600""").fetchall()
         return [json.loads(row[0]) for row in reversed(rows)]
 
-    def task_runs(self, identifier: str) -> dict:
+    def task_runs(self, identifier: str, *, refresh: bool = True) -> dict:
         if not isinstance(identifier, str) or not re.fullmatch(r"T-[0-9]+", identifier):
             raise MarkdownError(400, "Tarea no valida")
-        self.ingest("usage.jsonl")
+        if refresh:
+            self.ingest("usage.jsonl")
         where = "source='usage.jsonl' AND json_extract(body,'$.task')=?"
         total = self.db.execute(f"SELECT count(*) FROM history_events WHERE {where}", (identifier,)).fetchone()[0]
         rows = self.db.execute(f"SELECT body FROM history_events WHERE {where} ORDER BY ordinal DESC LIMIT 100",

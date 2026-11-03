@@ -102,6 +102,15 @@ Con `git=0` la cola funciona aunque target no este preparado. La consulta Git
 explicita falla con error si no esta disponible; no inventa ramas/commits.
 Los logs se muestran como colas acotadas, con elipsis si estan recortados.
 `/api/watch` da una firma opaca que el cliente compara para detectar cambios.
+`/api/ficha?project=demo&kind=task&id=T-001` abre el detalle nativo de una
+tarea; `kind=spec&id=SPEC-001` consulta una spec. Incluye FR/RF con enlaces
+y lineas del editor, documentos/tareas relacionados y, en tareas, las ultimas
+100 ejecuciones con su total, commits exactos, bitacora, bloqueo y hallazgos.
+Los costes desconocidos siguen como desconocidos. Las notas adicionales
+tienen un limite conjunto de 4 millones de unidades UTF-16, con error explicito
+si se excede. Una ficha de tarea informa del fallo si no puede consultar Git;
+las specs se pueden consultar antes de preparar target. Los resumenes de
+hallazgos corruptos se conservan y se informa del error, no aparecen como vacios.
 Todavia no sustituye Diseno, todas las acciones ni el servidor Node productivo.
 
 ## 1. Qué hace y qué no hace

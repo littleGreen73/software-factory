@@ -4,6 +4,7 @@ import re
 import sqlite3
 import stat as file_stat
 import unicodedata
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -172,9 +173,26 @@ class DocumentIndex:
                             (relative, record_kind(relative), value["id"], value.get("proyecto", ""),
                              json.dumps(value, ensure_ascii=False)))
 
-    def project_source(self, *, shared: bool = False, project: str = "", include_parts: bool = False) -> ProjectSource:
+    @contextmanager
+    def snapshot(self):
+        if self.db.in_transaction:
+            yield self
+            return
         with self.db:
             self.db.execute("BEGIN")
+            yield self
+
+    def cached_text(self, relative: str) -> str:
+        _, relative = self.store.path(relative)
+        row = self.db.execute("SELECT body,excluded FROM documents WHERE ruta=?", (relative,)).fetchone()
+        if row is None:
+            return ""
+        if row["excluded"] or not isinstance(row["body"], str):
+            raise MarkdownError(503, "Documento de ficha no disponible; conserva el indice y revisa la nota")
+        return row["body"].removeprefix("\ufeff")
+
+    def project_source(self, *, shared: bool = False, project: str = "", include_parts: bool = False) -> ProjectSource:
+        with self.snapshot():
             return self._project_source(shared=shared, project=project, include_parts=include_parts)
 
     def _project_source(self, *, shared: bool, project: str, include_parts: bool) -> ProjectSource:
@@ -197,8 +215,7 @@ class DocumentIndex:
         return ProjectSource(documents, records.tasks, records.specs, records.excluded_task_ids, records.task_times)
 
     def task_source(self, *, shared: bool = False, project: str = "") -> ProjectSource:
-        with self.db:
-            self.db.execute("BEGIN")
+        with self.snapshot():
             return self._record_source(shared=shared, project=project, include_specs=False)
 
     def _record_source(self, *, shared: bool, project: str, include_specs: bool) -> ProjectSource:

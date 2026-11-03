@@ -94,7 +94,17 @@ Watch opaco estable con change time de archivos/directorios Windows.
 Modelo HTTP completo sin Git contra Node real en ambos scopes.
 Seleccion development/objects/activity/Estado HTTP/document_index:
 45 aprobados, 203.09 s. Node server/live: 30 aprobados, 70.62 s.
-Diseno/fichas y demas endpoints/paridad siguen pendientes. No habilitar produccion.
+Undecimo publicado a3531a3: CI Windows 41666487774 aprobado, 458 passed/49
+skipped (94.39 s), replay 26 passed (11.80 s).
+Duodecimo: /api/ficha nativo task/spec, FR/RF/lineas, docs/tareas, ejecuciones,
+commits exactos, bitacora/bloqueo y hallazgos. Un snapshot SQLite para metadata,
+notas y consumo/ejecuciones, sin releer Markdown; ventana de 100 ejecuciones
+con total y limite de 4 M UTF-16 para notas adicionales. Git readonly acotado
+y corrupcion/enlaces con errores explicitos; specs funcionan sin target.
+23 pruebas nuevas aprobadas (81.11 s), regresion snapshot/history/objects
+45 aprobadas (189.52 s), Node objetos/usage 32 aprobadas (277.13 s).
+Incluye JSON HTTP completo contra Node en scope simple/compartido.
+Diseno y demas endpoints/paridad siguen pendientes. No habilitar produccion.
 
 ## P3 integrado por PR #25: pipeline nativo
 
