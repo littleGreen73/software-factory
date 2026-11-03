@@ -169,7 +169,7 @@ def test_gate_failure_retries_then_blocks_and_timeout_is_real(pipeline):
 ])
 def test_bootstrap_failure_never_executes_or_certifies_tests(pipeline, command, timeout):
     pipeline.config = pipeline.config.model_copy(update={
-        "MaxRounds": 1, "GateTimeoutSec": 1,
+        "MaxRounds": 1, "GateTimeoutSec": 1 if timeout else 30,
         "BootstrapCommand": f'"{sys.executable}" -c "{command}"',
     })
     pipeline.next()

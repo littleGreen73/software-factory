@@ -1,5 +1,5 @@
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .document_views import clean_markdown, truncate
@@ -15,6 +15,7 @@ class ProjectSource:
     tasks: list[dict]
     specs: list[dict]
     excluded_task_ids: frozenset[str]
+    task_times: dict[str, float] = field(default_factory=dict)
 
 
 def record_kind(relative: str) -> str | None:

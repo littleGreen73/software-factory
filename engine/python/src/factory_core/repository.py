@@ -13,7 +13,8 @@ class RepositoryError(RuntimeError):
 
 
 class Repository:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, timeout: float = 120, output_limit: int | None = None):
+        self.timeout, self.output_limit = timeout, output_limit
         self.path = path.resolve(strict=True)
         if Path(self.git("rev-parse", "--show-toplevel").strip()).resolve() != self.path:
             raise RepositoryError("El target debe ser la raiz de un repositorio")
@@ -30,12 +31,14 @@ class Repository:
                     start_new_session=os.name != "nt",
                 )
                 try:
-                    process.wait(timeout=120)
+                    process.wait(timeout=self.timeout)
                 except BaseException:
                     stop_process(process)
                     raise
             if process.returncode:
                 raise RepositoryError(f"Git {args[0]} fallo (codigo {process.returncode})")
+            if self.output_limit is not None and output.stat().st_size > self.output_limit:
+                raise RepositoryError("Salida Git demasiado grande")
             return output.read_text(encoding="utf-8")
 
     def branch(self, cwd: Path | None = None) -> str:

@@ -209,7 +209,34 @@ Regresion Node history-index/objetos: 30 aprobados, 32.56 s.
 Smoke HTTP real en 5680 con fixture demo sintetico fuera de proyectos reales:
 8 tareas/2 specs, gates, paginacion, health/live/indice 200; sin token u
 Origin ajeno 403. Servidor async detenido al acabar; sin agentes/cuota real.
-P4 parcial: faltan Estado/Desarrollo/Diseno/fichas HTTP, mutaciones, jobs,
+Noveno bloque publicado 871081e.
+Decimo bloque P4 CERRADO localmente en su alcance:
+/api/estado nativo con auditoria tecnica, Git readonly, declarado/real,
+partes, resumen, trazabilidad, consumo y objetos. Respuesta HTTP completa
+contrastada con Node real, incluido `rel` de los partes.
+Tiempos de tareas y partes salen del mismo snapshot SQLite, sin releer notas.
+Git acotado a ocho segundos/4 MB por comando, sin refrescar el indice.
+Respeta BaseBranch y conserva compatibilidad main -> master. Si Git falla,
+target no es un repo o falta la base, error explicito (503/409), nunca
+repositorio limpio/progreso vacio ficticio. No hay fetch ni cambios de refs.
+Seleccion State/repository/records/document_index: 53 aprobados, 114.78 s.
+Node estado/objetos/history-index: 40 aprobados, 36.84 s.
+Los partes se incluyen solo en Estado: un parte excesivo produce 503 alli,
+sin bloquear Objetos, que no lo necesita. Epoch 0 se distingue de fecha ausente.
+Primera corrida completa: 280 aprobados/51 omitidos y 1 fallo en P3:
+caso bootstrap exit(7) competia con un limite de 1 segundo. Reproducido
+aisladamente; tres lanzamientos de la misma orden Windows tardaron
+0.768/0.729/0.813 s. La prueba separa ahora salida fallida (30 s) del
+timeout intencional (1 s, sleep 20). Limites productivos sin cambios;
+Reverificacion bootstrap: 2 aprobados/49 deseleccionados, 218.86 s.
+P4 completo antes del aislamiento final: 173 aprobados/1 omitido por symlink
+Windows, 160.95 s. Tras el ultimo ajuste, seleccion State/objetos/indice/records:
+56 aprobados, 229.00 s. Node relacionado: 40 aprobados.
+Git/FS del host ha mostrado demoras largas (incluido wait de 90 s); no se
+han aumentado limites productivos ni detenido procesos ajenos.
+La corrida completa P0-P4 no se da por aprobada: queda contrastar en CI
+Windows, workflow python-p0.yml disponible por dispatch. No paridad global.
+P4 parcial: faltan Desarrollo/Diseno/fichas HTTP, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
@@ -241,7 +268,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos/Actividad HTTP nativos, metadata, STATUS/trazabilidad e historial incremental | Seleccion P4: 154 aprobados/1 omitido. Smoke sintetico real 5680, detenido. Faltan Estado/Desarrollo/Diseno/fichas, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos/Actividad/Estado HTTP nativos; decimo bloque verificado localmente en su alcance | P4 previo al aislamiento final: 173 aprobados/1 omitido; ajuste final: 56 aprobados; 40 Node relacionados. CI completo pendiente. Faltan Desarrollo/Diseno/fichas, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 

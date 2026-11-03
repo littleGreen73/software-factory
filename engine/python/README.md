@@ -65,7 +65,25 @@ Once ficheros P4: 154 aprobados/1 omitido por symlink Windows, 32.21 s;
 Node history-index/objetos: 30 aprobados, 32.56 s. Modelos contra Node real.
 Smoke HTTP real 5680 con fixture sintetico: health/objetos/live/indice y
 gates/paginacion 200, sin token/Origin ajeno 403. Servidor async detenido.
-Sin proveedores reales. Estado/Desarrollo/Diseno/fichas y paridad pendientes.
+Sin proveedores reales. Noveno bloque publicado 871081e.
+Decimo bloque verificado localmente en su alcance:
+/api/estado con auditoria Git readonly, declarado/real, partes, resumen,
+trazabilidad/consumo/objetos. JSON HTTP completo contrastado con Node real.
+Metadata temporal de tareas y partes en el mismo snapshot SQLite.
+Git ocho segundos/4 MB por comando, sin refrescar indice; BaseBranch y
+fallback main/master. Target/Git/base no disponibles: error explicito,
+no resultado vacio/limpio ficticio. Sin fetch ni cambios de refs/remotos.
+Seleccion State/repository/records/document_index: 53 aprobados, 114.78 s;
+Node estado/objetos/history-index: 40 aprobados, 36.84 s.
+P4 antes del aislamiento final: 173 aprobados/1 omitido, 160.95 s; ajuste
+final State/objetos/indice/records: 56 aprobados, 229.00 s. Un parte excesivo
+solo bloquea Estado; epoch 0 no se confunde con fecha ausente.
+Primera corrida P0-P4 detenida en prueba P3 bootstrap exit(7) con limite
+de 1 s; reproducido aislado. Arranque Windows medido 0.729-0.813 s.
+Test separa ahora exit code (30 s) y timeout real (1 s/sleep20), sin cambiar
+limites productivos. Ambos casos aprobados. Demoras Git/FS locales observadas;
+no se declara corrida completa aprobada ni paridad global, CI pendiente.
+Desarrollo/Diseno/fichas y demas endpoints/paridad siguen pendientes.
 
 ## P3 integrado por PR #25: pipeline nativo
 

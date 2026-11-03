@@ -169,27 +169,29 @@ class DocumentIndex:
                             (relative, record_kind(relative), value["id"], value.get("proyecto", ""),
                              json.dumps(value, ensure_ascii=False)))
 
-    def project_source(self, *, shared: bool = False, project: str = "") -> ProjectSource:
+    def project_source(self, *, shared: bool = False, project: str = "", include_parts: bool = False) -> ProjectSource:
         with self.db:
             self.db.execute("BEGIN")
-            return self._project_source(shared=shared, project=project)
+            return self._project_source(shared=shared, project=project, include_parts=include_parts)
 
-    def _project_source(self, *, shared: bool, project: str) -> ProjectSource:
+    def _project_source(self, *, shared: bool, project: str, include_parts: bool) -> ProjectSource:
         documents = {}
         for row in self.db.execute("""SELECT ruta,body,excluded FROM documents
             WHERE ruta='00_STATUS_CLIENTE.md'
                 OR ruta GLOB '02_Requisitos_y_Consultoria/REQ-*.md'
                 OR ruta GLOB '03_Arquitectura_y_Codigo/TEC-*.md'
-            ORDER BY ruta COLLATE BINARY"""):
+                OR (? AND ruta GLOB '03_Arquitectura_y_Codigo/partes/*-parte*.md')
+            ORDER BY ruta COLLATE BINARY""", (include_parts,)):
             if not (row["ruta"] == "00_STATUS_CLIENTE.md" or re.fullmatch(
-                    r"(?:02_Requisitos_y_Consultoria/REQ-|03_Arquitectura_y_Codigo/TEC-)[^/]*\.md",
+                    r"(?:(?:02_Requisitos_y_Consultoria/REQ-|03_Arquitectura_y_Codigo/TEC-)[^/]*"
+                    r"|03_Arquitectura_y_Codigo/partes/[0-9]{4}-[0-9]{2}-[0-9]{2}-parte[^/]*)\.md",
                     row["ruta"])):
                 continue
             if row["excluded"]:
                 raise MarkdownError(503, "Documento estructurado demasiado grande; no se puede calcular el modelo")
             documents[row["ruta"]] = row["body"].removeprefix("\ufeff")
-        tasks, specs = [], []
-        rows = self.db.execute("""SELECT r.ruta,r.kind,r.metadata,d.excluded FROM document_records r
+        tasks, specs, times = [], [], {}
+        rows = self.db.execute("""SELECT r.ruta,r.kind,r.metadata,d.excluded,d.mtime FROM document_records r
             JOIN documents d ON d.ruta=r.ruta
             ORDER BY CASE json_extract(r.metadata,'$.k') WHEN 'pending' THEN 0
                 WHEN 'done' THEN 1 WHEN 'blocked' THEN 2 WHEN 'discarded' THEN 3 ELSE 4 END,
@@ -204,14 +206,19 @@ class DocumentIndex:
             except ValueError:
                 raise MarkdownError(503, "Metadata del indice no valida; conserva la base para diagnostico") from None
             if row["kind"] == "task":
+                if record.get("k") not in ("pending", "done", "blocked", "discarded", "waiting") or not isinstance(
+                    record.get("archivo"), str
+                ):
+                    raise MarkdownError(503, "Metadata de tarea no valida; conserva la base para diagnostico")
                 tasks.append(record)
+                times[f"{record['k']}/{record['archivo']}"] = row["mtime"]
             elif row["kind"] == "spec":
                 specs.append((row["ruta"], record))
         excluded = frozenset(record["id"] for record in tasks
                              if shared and project and record.get("proyecto")
                              and record["proyecto"] != project)
         return ProjectSource(documents, [record for record in tasks if record["id"] not in excluded],
-                             [record for _, record in sorted(specs)], excluded)
+                             [record for _, record in sorted(specs)], excluded, times)
 
     @staticmethod
     def pagination(offset=0, limit=200) -> tuple[int, int]:

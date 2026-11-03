@@ -90,7 +90,14 @@ se exige ProjectName para filtrar propiedad. Es solo lectura y no lanza agentes.
 herramientas y pausa/cuota. Consulta las ultimas 600 entradas y muestra ocho
 acciones recientes; una ultima linea incompleta espera y se avisa, sin perderla.
 La actividad o el estado corruptos se conservan y producen un error explicito.
-Todavia no sustituye las vistas Estado/Desarrollo/Diseno del servidor Node.
+`/api/estado` agrega la auditoria tecnica, partes, consumo, trazabilidad y
+objetos. La auditoria consulta Git local sin modificar el indice ni las ramas;
+respeta BaseBranch (con compatibilidad main/master). Si no hay un target Git
+preparado, falla la consulta o falta la base, se informa con 503/409 en lugar
+de mostrar un repositorio limpio ficticio. No clona ni inicializa al consultar.
+Los partes se leen en el snapshot de Estado; un parte excesivo se informa
+alli sin bloquear la lista de Objetos, que no depende de esos partes.
+Todavia no sustituye Desarrollo/Diseno ni el servidor Node productivo.
 
 ## 1. Qué hace y qué no hace
 
