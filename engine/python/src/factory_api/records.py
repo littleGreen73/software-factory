@@ -1,4 +1,5 @@
 import re
+from dataclasses import dataclass
 from pathlib import Path
 
 from .document_views import clean_markdown, truncate
@@ -6,6 +7,14 @@ from .document_views import clean_markdown, truncate
 TASK_DIRECTORY = "03_Arquitectura_y_Codigo/tasks/"
 SPEC_DIRECTORY = "02_Requisitos_y_Consultoria/specs/"
 TASK_STATES = ("pending", "done", "blocked", "discarded", "waiting")
+
+
+@dataclass(frozen=True)
+class ProjectSource:
+    documents: dict[str, str]
+    tasks: list[dict]
+    specs: list[dict]
+    excluded_task_ids: frozenset[str]
 
 
 def record_kind(relative: str) -> str | None:

@@ -1,5 +1,6 @@
 import os
 import json
+import re
 import sqlite3
 import unicodedata
 from datetime import datetime, timezone
@@ -7,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .markdown import MAX_MD, WIKILINK, MarkdownError, MarkdownStore, linked, local_factory
-from .records import metadata, record_kind
+from .records import ProjectSource, metadata, record_kind
 
 
 def fold(value: str) -> str:
@@ -167,6 +168,50 @@ class DocumentIndex:
             self.db.execute("INSERT OR REPLACE INTO document_records VALUES(?,?,?,?,?)",
                             (relative, record_kind(relative), value["id"], value.get("proyecto", ""),
                              json.dumps(value, ensure_ascii=False)))
+
+    def project_source(self, *, shared: bool = False, project: str = "") -> ProjectSource:
+        with self.db:
+            self.db.execute("BEGIN")
+            return self._project_source(shared=shared, project=project)
+
+    def _project_source(self, *, shared: bool, project: str) -> ProjectSource:
+        documents = {}
+        for row in self.db.execute("""SELECT ruta,body,excluded FROM documents
+            WHERE ruta='00_STATUS_CLIENTE.md'
+                OR ruta GLOB '02_Requisitos_y_Consultoria/REQ-*.md'
+                OR ruta GLOB '03_Arquitectura_y_Codigo/TEC-*.md'
+            ORDER BY ruta COLLATE BINARY"""):
+            if not (row["ruta"] == "00_STATUS_CLIENTE.md" or re.fullmatch(
+                    r"(?:02_Requisitos_y_Consultoria/REQ-|03_Arquitectura_y_Codigo/TEC-)[^/]*\.md",
+                    row["ruta"])):
+                continue
+            if row["excluded"]:
+                raise MarkdownError(503, "Documento estructurado demasiado grande; no se puede calcular el modelo")
+            documents[row["ruta"]] = row["body"].removeprefix("\ufeff")
+        tasks, specs = [], []
+        rows = self.db.execute("""SELECT r.ruta,r.kind,r.metadata,d.excluded FROM document_records r
+            JOIN documents d ON d.ruta=r.ruta
+            ORDER BY CASE json_extract(r.metadata,'$.k') WHEN 'pending' THEN 0
+                WHEN 'done' THEN 1 WHEN 'blocked' THEN 2 WHEN 'discarded' THEN 3 ELSE 4 END,
+                r.ruta COLLATE BINARY""")
+        for row in rows:
+            if row["excluded"]:
+                raise MarkdownError(503, "Documento estructurado demasiado grande; no se puede calcular el modelo")
+            try:
+                record = json.loads(row["metadata"])
+                if not isinstance(record, dict) or not isinstance(record.get("id"), str):
+                    raise ValueError
+            except ValueError:
+                raise MarkdownError(503, "Metadata del indice no valida; conserva la base para diagnostico") from None
+            if row["kind"] == "task":
+                tasks.append(record)
+            elif row["kind"] == "spec":
+                specs.append((row["ruta"], record))
+        excluded = frozenset(record["id"] for record in tasks
+                             if shared and project and record.get("proyecto")
+                             and record["proyecto"] != project)
+        return ProjectSource(documents, [record for record in tasks if record["id"] not in excluded],
+                             [record for _, record in sorted(specs)], excluded)
 
     @staticmethod
     def pagination(offset=0, limit=200) -> tuple[int, int]:

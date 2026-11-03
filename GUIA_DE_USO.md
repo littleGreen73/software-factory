@@ -77,6 +77,9 @@ El indice Python ya genera tambien los registros derivados de tareas y specs
 que consume Node, incluidos los cinco estados de cola; al volver al servidor
 anterior no se pierde esa compatibilidad. Los modelos HTTP agregados del
 dashboard y su paridad siguen pendientes; la API es experimental.
+Las bibliotecas Python ya interpretan el STATUS declarado y calculan la
+trazabilidad de RF/spec/FR/tareas con sus huecos, desde un snapshot SQLite
+consistente. Todavia no sustituyen las vistas Estado/Objetos del servidor Node.
 
 ## 1. Qué hace y qué no hace
 

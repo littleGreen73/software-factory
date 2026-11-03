@@ -39,7 +39,13 @@ metadata ausente sin releer el Markdown inalterado. Oraculo Node verifica
 campos de los cinco estados de cola y documentos estructurados.
 Seleccion Python: 89 aprobados / 1 omitido (symlink Windows), 19.97 s;
 regresion Node document-index/objetos: 33 aprobados, 40.80 s.
-Agregados/modelos HTTP y otros endpoints aun pendientes; no es paridad global.
+Publicado f86baa7. Sexto bloque: parser nativo de STATUS declarado y trazabilidad
+RF/spec/FR/tareas, once tipos de hueco y resumenes por fase. ProjectSource
+extrae un snapshot de SQLite sin releer notas, con scope de boveda compartida;
+metadata invalida o documentos estructurados excesivos provocan error.
+Oraculos Node comparan JSON completo. Seleccion actual de ocho ficheros P4:
+108 aprobados / 1 omitido por symlink Windows, 18.85 s (comando en PENDIENTES).
+Estado/Objetos HTTP aun no conectados; otros endpoints y paridad global pendientes.
 
 ## P3 integrado por PR #25: pipeline nativo
 
