@@ -66,6 +66,10 @@ El lote legacy completo fue detenido, no se acredita como aprobado. Las
 selecciones posteriores de consola (1 aprobada, 62 s) y publicacion local
 (1 aprobada, 204 s) pasan; el wrapper ya no fuerza el fichero de proveedores
 a los tests Node y recoge salida parcial con limpieza del arbol por PID.
+**CI remoto `26c7e20`:** Python P0 contracts (41563037624) aprobado; pasos
+Node y PowerShell de Local engine regression (41563037413) aprobados.
+Se supera la limitacion de no tener regresion legacy remota verificada;
+Windows limpio del paquete y paridad nativa Python siguen pendientes.
 
 **Empaquetado P0:** probado Python 3.14.7 x64 embebido oficial (12.673.909 bytes),
 aislado de Python global, SQLite/TLS y DPAPI, con relocalizacion; venv normal
