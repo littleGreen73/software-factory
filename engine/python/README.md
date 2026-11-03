@@ -32,7 +32,14 @@ Cuarto bloque: Wiki, documentos fijos y guias con allowlist, frontmatter
 separado, titulos y dudas; paginacion del visor y limites UTF-16.
 Los errores de lectura no se convierten en documentos vacios. Metadata
 contrastada con Node real: seleccion con test_document_views.py, 79 aprobados/
-1 omitido (symlink Windows), 71.13 s. Modelos y otros endpoints aun pendientes.
+1 omitido (symlink Windows), 71.13 s. Publicado 9bb9d02.
+Quinto bloque: registros de tareas/specs compatibles con Node en schema 2,
+normalizacion de fases, filas TEC y FR/RF con titulo/linea. La cache reconstruye
+metadata ausente sin releer el Markdown inalterado. Oraculo Node verifica
+campos de los cinco estados de cola y documentos estructurados.
+Seleccion Python: 89 aprobados / 1 omitido (symlink Windows), 19.97 s;
+regresion Node document-index/objetos: 33 aprobados, 40.80 s.
+Agregados/modelos HTTP y otros endpoints aun pendientes; no es paridad global.
 
 ## P3 integrado por PR #25: pipeline nativo
 

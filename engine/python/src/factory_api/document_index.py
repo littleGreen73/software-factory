@@ -1,4 +1,5 @@
 import os
+import json
 import sqlite3
 import unicodedata
 from datetime import datetime, timezone
@@ -6,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from .markdown import MAX_MD, WIKILINK, MarkdownError, MarkdownStore, linked, local_factory
+from .records import metadata, record_kind
 
 
 def fold(value: str) -> str:
@@ -106,6 +108,7 @@ class DocumentIndex:
     def sync(self) -> dict:
         old = {row["ruta"]: row for row in self.db.execute(
             "SELECT ruta,mtime,ctime,bytes FROM documents")}
+        records = {row[0] for row in self.db.execute("SELECT ruta FROM document_records")}
         files = self.store.files()
         updated, deleted = 0, 0
         with self.db:
@@ -118,6 +121,9 @@ class DocumentIndex:
                 if before and (before["mtime"], before["ctime"], before["bytes"]) == (
                     modified, stamp, stat.st_size,
                 ):
+                    if record_kind(relative) and relative not in records:
+                        text = self.db.execute("SELECT body FROM documents WHERE ruta=?", (relative,)).fetchone()[0]
+                        self._record(relative, text)
                     continue
                 excluded = stat.st_size > MAX_MD * 4
                 if excluded:
@@ -142,8 +148,8 @@ class DocumentIndex:
                         target = target[:-3]
                     self.db.execute("INSERT OR IGNORE INTO links VALUES(?,?)",
                                     (relative, fold(target)))
-                # Node rebuilds its richer records when absent, including after rollback.
                 self.db.execute("DELETE FROM document_records WHERE ruta=?", (relative,))
+                self._record(relative, text)
                 updated += 1
             for relative in old.keys() - set(files):
                 for table, field in (("documents", "ruta"), ("documents_fts", "id"),
@@ -154,6 +160,13 @@ class DocumentIndex:
         excluded = self.db.execute("SELECT count(*) FROM documents WHERE excluded=1").fetchone()[0]
         return dict(updated=updated, deleted=deleted, total=len(files),
                     lastSync=self.last_sync, excluded=excluded)
+
+    def _record(self, relative: str, text: str):
+        value = metadata(relative, text)
+        if value is not None:
+            self.db.execute("INSERT OR REPLACE INTO document_records VALUES(?,?,?,?,?)",
+                            (relative, record_kind(relative), value["id"], value.get("proyecto", ""),
+                             json.dumps(value, ensure_ascii=False)))
 
     @staticmethod
     def pagination(offset=0, limit=200) -> tuple[int, int]:

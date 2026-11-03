@@ -84,7 +84,8 @@ def test_existing_node_database_and_return_to_node_remain_compatible(store):
     store.save(task, "id: T-001\ntitulo: After\n", original["version"])
     with DocumentIndex(store) as index:
         index.sync()
-        assert not index.db.execute("SELECT ruta FROM document_records WHERE ruta=?", (task,)).fetchall()
+        row = index.db.execute("SELECT metadata FROM document_records WHERE ruta=?", (task,)).fetchone()
+        assert json.loads(row[0])["titulo"] == "After"
     verify = script.replace("index.db.close();", """
         if (index.list().total !== 3 || index.search('needle').total !== 1) throw Error('rollback mismatch');
         const row = index.db.prepare("SELECT metadata FROM document_records WHERE id=?").get('T-001');

@@ -73,7 +73,10 @@ Wiki, Bitacora, STATUS y guias ya tienen lecturas nativas. Las paginas del wiki
 se entregan con propiedades separadas del cuerpo, titulos y origen de dudas;
 una carpeta de notas aun no creada se muestra vacia. Si un documento falta,
 no es UTF-8 o excede el limite se informa del error, sin fingir contenido vacio.
-El resto del dashboard y su paridad siguen pendientes; la API es experimental.
+El indice Python ya genera tambien los registros derivados de tareas y specs
+que consume Node, incluidos los cinco estados de cola; al volver al servidor
+anterior no se pierde esa compatibilidad. Los modelos HTTP agregados del
+dashboard y su paridad siguen pendientes; la API es experimental.
 
 ## 1. Qué hace y qué no hace
 

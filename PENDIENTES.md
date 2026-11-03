@@ -144,7 +144,17 @@ no UTF-8 o demasiado grandes producen error explicito, no una nota vacia.
 Metadatos comparados con las funciones Node reales sobre fixtures sinteticas.
 Seleccion anterior mas test_document_views.py: 79 aprobados / 1 omitido
 (symlink Windows), 71.13 s. Sin ejecutar Node como backend ni proveedores.
-P4 parcial: faltan modelos de dashboard, mutaciones, jobs,
+Cuarto bloque publicado 9bb9d02.
+Quinto bloque P4: metadata nativa de tareas/specs, fases, filas TEC y titulos/
+lineas de FR/RF. SQLite genera y regenera document_records sin releer notas
+sin cambios; Node consume esos mismos registros al volver, sin cambiar schema.
+Oraculo Node real compara los campos de los cinco estados de cola, specs
+aprobadas/autogeneradas, TEC, FR/RF y normalizacion de fase.
+Seleccion Python con test_records.py: 89 aprobados / 1 omitido por symlink
+Windows, 19.97 s. Regresion `node --test --test-timeout=120000
+engine\tests\document-index.test.js engine\tests\objetos.test.js`:
+33 aprobados en 40.80 s. No acredita aun la paridad de las 48 suites.
+P4 parcial: faltan agregados/modelos HTTP de dashboard, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
