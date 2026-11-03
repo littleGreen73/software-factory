@@ -15,7 +15,7 @@ import { createIndexService } from './index-service.js';
 import * as provStore from './proveedores-store.js';
 import { checkNew, createProject, loadRequired } from './newproject.js';
 import * as tutorialDemo from './tutorial-demo.js';
-import { parseStatus, parseTec, compare, listPartes, parteMarkdown, liveSummary, ficha, ordenPrioridad, esManual, normPhase, docTitle, dudaInfo } from './status-lib.js';
+import { parseStatus, parseTec, compare, listPartes, parteMarkdown, liveSummary, ficha, ordenPrioridad, esManual, normPhase, docTitle, dudaInfo, taskMetadata, traceability, objetos } from './status-lib.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const appVersion = fs.readFileSync(path.join(here, '..', 'VERSION'), 'utf8').trim();
@@ -70,11 +70,78 @@ const GUIDES = { uso: ['GUIA_DE_USO.md', 'Guía de uso'], configuracion: ['GUIA_
 
 const NAME_OK = /^[A-Za-z0-9][A-Za-z0-9_-]{0,40}$/;
 const readAll = p => { try { return fs.readFileSync(p, 'utf8').replace(/^﻿/, ''); } catch { return ''; } };
-const readText = (p, max = 4000) => { const t = readAll(p); return t.length > max ? '…' + t.slice(-max) : t; };
+const readText = (p, max = 4000) => {
+  let fd;
+  try {
+    const size = fs.statSync(p).size, bytes = Math.max(0, Math.ceil(max * 4) + 4);
+    if (size <= bytes) {
+      const text = readAll(p);
+      return text.length > max ? '…' + text.slice(-max) : text;
+    }
+    fd = fs.openSync(p, 'r');
+    const buffer = Buffer.alloc(bytes);
+    fs.readSync(fd, buffer, 0, bytes, size - bytes);
+    return '…' + buffer.toString('utf8').replace(/^﻿/, '').slice(-max);
+  } catch { return ''; }
+  finally { if (fd !== undefined) fs.closeSync(fd); }
+};
 const ls = d => { try { return fs.readdirSync(d); } catch { return []; } };
 const listMd = d => ls(d).filter(f => f.endsWith('.md') && !f.startsWith('_'));
+const WATCH_PATHS = [
+  'factory.psd1', '.factory/state.json', '.factory/logs',
+  'vault/00_STATUS_CLIENTE.md',
+  'vault/03_Arquitectura_y_Codigo/tasks/pending',
+  'vault/03_Arquitectura_y_Codigo/tasks/done',
+  'vault/03_Arquitectura_y_Codigo/tasks/blocked',
+  'vault/03_Arquitectura_y_Codigo/tasks/waiting',
+  'vault/03_Arquitectura_y_Codigo/tasks/discarded',
+];
+function watchSignature(home) {
+  return WATCH_PATHS.map(relative => {
+    try { const stat = fs.statSync(path.join(home, relative)); return `${stat.mtimeMs}:${stat.size}`; }
+    catch (error) { if (error.code === 'ENOENT') return '-'; throw error; }
+  }).join('|');
+}
+function taskRecordsFromFiles(home, config, states = ['pending', 'done', 'blocked', 'discarded', 'waiting']) {
+  const taskRoot = path.join(home, 'vault', '03_Arquitectura_y_Codigo', 'tasks');
+  const shared = /SharedVault\s*=\s*\$true/.test(config);
+  const project = (config.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '';
+  const records = [];
+  for (const state of states) {
+    const dir = path.join(taskRoot, state);
+    let entries;
+    try {
+      if (fs.lstatSync(dir).isSymbolicLink()) continue;
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (error) {
+      if (error.code === 'ENOENT') continue;
+      throw error;
+    }
+    for (const entry of entries.filter(e => e.isFile() && !e.isSymbolicLink() && /\.md$/i.test(e.name) && !e.name.startsWith('_')).sort((a, b) => a.name.localeCompare(b.name, 'en'))) {
+      const file = path.join(dir, entry.name), relative = path.relative(path.join(home, 'vault'), file).split(path.sep).join('/');
+      const size = fs.statSync(file).size;
+      if (size > mdStore.MAX_MD * 4) throw new HttpError(503, `La tarea ${relative} supera el límite indexable; no se puede mostrar una cola completa`);
+      const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
+      if (text.length > mdStore.MAX_MD) throw new HttpError(503, `La tarea ${relative} supera el límite indexable; no se puede mostrar una cola completa`);
+      const record = taskMetadata(entry.name, text, state);
+      if (record) records.push(record);
+    }
+  }
+  const excludedTaskIds = new Set(records.filter(r => shared && r.proyecto && r.proyecto !== project).map(r => r.id));
+  return { records: records.filter(r => !excludedTaskIds.has(r.id)), excludedTaskIds, shared: shared && !!project, project };
+}
+function queueFromFiles(home, config) {
+  const { records, shared, project } = taskRecordsFromFiles(home, config, ['pending', 'done', 'blocked']);
+  const belongs = task => !shared || task.proyecto === project || (!task.proyecto && task.k !== 'pending');
+  const names = state => records.filter(task => task.k === state && belongs(task)).map(task => task.archivo);
+  return {
+    pendientes: names('pending'), hechas: names('done'), bloqueadas: names('blocked'), compartida: shared,
+    sinProyecto: shared ? records.filter(task => task.k === 'pending' && !task.proyecto).map(task => task.archivo) : [],
+    enEspera: records.filter(task => task.k === 'pending' && task.espera && belongs(task)).map(task => task.archivo),
+  };
+}
 const git = (cwd, ...a) => new Promise(resolve => {
-  execFile('git', ['-C', cwd, ...a], { encoding: 'utf8', timeout: 8000, windowsHide: true }, (error, stdout) => {
+  execFile('git', ['-C', cwd, ...a], { encoding: 'utf8', timeout: 1500, windowsHide: true }, (error, stdout) => {
     if (error) {
       console.warn(`No se pudo consultar Git (${a[0]}): ${error.killed ? 'tiempo agotado' : 'comando fallido'}`);
       resolve('');
@@ -132,16 +199,27 @@ export function createServer(opts = {}) {
   const inside = (base, p) => path.resolve(p).startsWith(path.resolve(base) + path.sep);
 
   // ---------- Desarrollo ----------
+  const STATUS_CACHE_MAX_AGE_MS = 10000;
   const statusCache = new Map();
-  async function status(name) {
+  const statusInFlight = new Map();
+  async function status(name, includeGit = true) {
     const home = homeOf(name), config = readAll(path.join(home, 'factory.psd1'));
-    const hit = statusCache.get(name);
-    if (hit && hit.config === config && Date.now() - hit.t < 2000) return hit.v;
-    const v = await statusRaw(name, config);
-    statusCache.set(name, { t: Date.now(), v, config });
-    return v;
+    const cacheKey = `${name}:${includeGit ? 'git' : 'no-git'}`;
+    const signature = watchSignature(home);
+    const hit = statusCache.get(cacheKey);
+    if (hit && hit.config === config && hit.signature === signature && Date.now() - hit.t < STATUS_CACHE_MAX_AGE_MS) return hit.v;
+    const pending = statusInFlight.get(cacheKey);
+    if (pending) return pending;
+    const running = statusRaw(name, config, includeGit).then(v => {
+      statusCache.set(cacheKey, { t: Date.now(), v, config, signature });
+      return v;
+    }).finally(() => {
+      if (statusInFlight.get(cacheKey) === running) statusInFlight.delete(cacheKey);
+    });
+    statusInFlight.set(cacheKey, running);
+    return running;
   }
-  async function statusRaw(name, config) {
+  async function statusRaw(name, config, includeGit) {
     const home = registry()[name];
     if (!home) return { error: 'Proyecto no registrado' };
     const logs = path.join(home, '.factory', 'logs');
@@ -152,10 +230,7 @@ export function createServer(opts = {}) {
       try { state = JSON.parse(stateText); }
       catch { throw new HttpError(503, 'El estado del motor no es JSON válido; recupera state.json antes de consultar Desarrollo'); }
     }
-    const queue = await documentIndex.call(home, 'queue', {
-      shared: /SharedVault\s*=\s*\$true/.test(config),
-      project: (config.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '',
-    });
+    const queue = queueFromFiles(home, config);
     const files = ls(logs).filter(f => /^\d{8}-\d{6}-.+\.log$/.test(f)).sort();
     const steps = files.map(f => {
       const m = f.match(/^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-(.+)\.log$/);
@@ -163,10 +238,12 @@ export function createServer(opts = {}) {
       return { file: f, agent: m[7], hora: `${m[4]}:${m[5]}:${m[6]}`, salida: out, resultado: out.match(/^(SPEC|RESULTADO|VEREDICTO|RIESGO):.*$/gm) || [] };
     });
     const target = path.join(home, 'target');
-    const [branches, commits] = await Promise.all([
-      git(target, 'branch', '--list', 'factory/*'),
-      git(target, 'log', '--all', '--oneline', '-n', '8'),
-    ]);
+    const [branches, commits] = includeGit
+      ? await Promise.all([
+        git(target, 'branch', '--list', 'factory/*'),
+        git(target, 'log', '--all', '--oneline', '-n', '8'),
+      ])
+      : ['', ''];
     let vaultReal = vault; try { vaultReal = fs.realpathSync.native(vault); } catch { /* aún no existe */ }
     return {
       state, steps, vault: vaultReal,
@@ -577,40 +654,49 @@ export function createServer(opts = {}) {
 
   // ---------- Estado: auditoría dual (declarado en el STATUS vs real según Git y tareas) ----------
   const estadoCache = new Map();
+  const estadoInFlight = new Map();
   async function estado(home) {
     const config = readAll(path.join(home, 'factory.psd1'));
-    let hit = estadoCache.get(home);
-    if (hit && hit.config !== config) {
-      await documentIndex.call(home, 'sync');
-      estadoCache.delete(home); hit = null;
-    }
-    if (hit && Date.now() - hit.t < 2000) return hit.v;
-    const vault = path.join(home, 'vault');
-    const status = parseStatus(readAll(path.join(vault, '00_STATUS_CLIENTE.md')));
-    const consumo = await documentIndex.call(home, 'usage');
-    let state = null;
-    const stateText = readAll(path.join(home, '.factory', 'state.json'));
-    if (stateText.trim()) {
-      try { state = JSON.parse(stateText); }
-      catch { throw new HttpError(503, 'El estado del motor no es JSON válido; recupera state.json antes de consultar las tareas'); }
-    }
-    const project = (config.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '';
-    const model = await documentIndex.call(home, 'projectModel', status, consumo, state, { shared: /SharedVault\s*=\s*\$true/.test(config), project });
-    const auditoria = model.auditoria;
-    const comparativa = compare(status, auditoria);
-    const partes = listPartes(vault);
-    const sinAplicar = partes.filter(x => !x.aplicado);
-    const faseActiva = status.faseActiva || status.fases.find(f => f.estado === 'active')?.nombre || '';
-    const resumen = {
-      faseActiva, pct: status.total?.pct ?? auditoria.global.pct, pctTecnico: auditoria.global.pct,
-      horasTec: { hechas: auditoria.global.horasHechas, total: auditoria.global.horasTotal },
-      horasAnotadas: partes.reduce((a, x) => a + x.horas, 0), semaforo: comparativa.semaforo,
-      partesSinAplicar: sinAplicar.length, desactualizado: comparativa.desactualizado, plantilla: status.plantilla,
-    };
-    resumen.huecos = model.traza.resumen.huecos;
-    const v = { status, auditoria, comparativa, partes, resumen, traza: model.traza, consumo, objetos: model.objetos };
-    estadoCache.set(home, { t: Date.now(), v, config });
-    return v;
+    const hit = estadoCache.get(home);
+    if (hit && hit.config === config && Date.now() - hit.t < 2000) return hit.v;
+    const pending = estadoInFlight.get(home);
+    if (pending) return pending;
+    const running = (async () => {
+      if (hit && hit.config !== config) {
+        await documentIndex.call(home, 'sync');
+        estadoCache.delete(home);
+      }
+      const vault = path.join(home, 'vault');
+      const status = parseStatus(readAll(path.join(vault, '00_STATUS_CLIENTE.md')));
+      const consumo = await documentIndex.call(home, 'usage');
+      let state = null;
+      const stateText = readAll(path.join(home, '.factory', 'state.json'));
+      if (stateText.trim()) {
+        try { state = JSON.parse(stateText); }
+        catch { throw new HttpError(503, 'El estado del motor no es JSON válido; recupera state.json antes de consultar las tareas'); }
+      }
+      const project = (config.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '';
+      const model = await documentIndex.call(home, 'projectModel', status, consumo, state, { shared: /SharedVault\s*=\s*\$true/.test(config), project });
+      const auditoria = model.auditoria;
+      const comparativa = compare(status, auditoria);
+      const partes = listPartes(vault);
+      const sinAplicar = partes.filter(x => !x.aplicado);
+      const faseActiva = status.faseActiva || status.fases.find(f => f.estado === 'active')?.nombre || '';
+      const resumen = {
+        faseActiva, pct: status.total?.pct ?? auditoria.global.pct, pctTecnico: auditoria.global.pct,
+        horasTec: { hechas: auditoria.global.horasHechas, total: auditoria.global.horasTotal },
+        horasAnotadas: partes.reduce((a, x) => a + x.horas, 0), semaforo: comparativa.semaforo,
+        partesSinAplicar: sinAplicar.length, desactualizado: comparativa.desactualizado, plantilla: status.plantilla,
+      };
+      resumen.huecos = model.traza.resumen.huecos;
+      const v = { status, auditoria, comparativa, partes, resumen, traza: model.traza, consumo, objetos: model.objetos };
+      estadoCache.set(home, { t: Date.now(), v, config });
+      return v;
+    })().finally(() => {
+      if (estadoInFlight.get(home) === running) estadoInFlight.delete(home);
+    });
+    estadoInFlight.set(home, running);
+    return running;
   }
   async function createParte(home, f) {
     const notas = String(f.notas || '').slice(0, 8000);
@@ -646,11 +732,12 @@ export function createServer(opts = {}) {
           return json(res, 200, { existe: ok, motor: marca?.motor ?? 0, etapas: tutorialDemo.MOTOR, ocupado: tutorialDemo.ocupacion() });
         }
         if (u.pathname === '/api/health') return json(res, 200, { application: 'software-factory-local', version: appVersion, node: process.version });
+        if (u.pathname === '/api/watch') return json(res, 200, { signature: watchSignature(homeOf(u.searchParams.get('project'))) });
         if (u.pathname === '/api/diagnostics') {
           try { return json(res, 200, await diagnostics()); }
           catch { throw new HttpError(503, 'No se pudo completar el diagnóstico de herramientas. Comprueba que PowerShell está disponible y vuelve a intentarlo.'); }
         }
-        if (u.pathname === '/api/status') return json(res, 200, await status(u.searchParams.get('project')));
+        if (u.pathname === '/api/status') return json(res, 200, await status(u.searchParams.get('project'), u.searchParams.get('git') !== '0'));
         if (u.pathname === '/api/console/actions') return json(res, 200, { acciones: consola.actions(NAME_OK.test(u.searchParams.get('project') || '') ? u.searchParams.get('project') : ''), actual: consola.current() });
         if (u.pathname === '/api/chat/lista' || u.pathname === '/api/chat') {
           const h = homeOf(u.searchParams.get('project'));
@@ -680,11 +767,21 @@ export function createServer(opts = {}) {
         }
         if (u.pathname === '/api/console/job') return json(res, 200, consola.poll(u.searchParams.get('id'), u.searchParams.get('desde')));
         if (u.pathname === '/api/objetos') {
-          const nombre = u.searchParams.get('project'), h = homeOf(nombre), e = await estado(h), cfg = readAll(path.join(h, 'factory.psd1'));
-          const yo = (cfg.match(/ProjectName\s*=\s*'([^']*)'/) || [])[1] || '';
-          const o = { ...e.objetos };
-          o.compartida = /SharedVault\s*=\s*\$true/.test(cfg) && !!yo;
-          if (o.compartida) o.tareas = o.tareas.filter(t => !t.proyecto || t.proyecto === yo);   // bóveda compartida: solo las de este proyecto (y las que aún no dicen de quién son, avisadas)
+          const nombre = u.searchParams.get('project'), h = homeOf(nombre), cfg = readAll(path.join(h, 'factory.psd1'));
+          const scope = taskRecordsFromFiles(h, cfg);
+          const status = parseStatus(readAll(path.join(h, 'vault', '00_STATUS_CLIENTE.md')));
+          let state = null;
+          const stateText = readAll(path.join(h, '.factory', 'state.json'));
+          if (stateText.trim()) {
+            try { state = JSON.parse(stateText); }
+            catch { throw new HttpError(503, 'El estado del motor no es JSON válido; recupera state.json antes de consultar las tareas'); }
+          }
+          const consumption = await documentIndex.call(h, 'usage');
+          const source = { taskRecords: () => scope.records, excludedTaskIds: scope.excludedTaskIds };
+          const traza = traceability(h, status, source);
+          const o = objetos(h, traza, consumption, state, source);
+          o.compartida = scope.shared;
+          if (o.compartida) o.tareas = o.tareas.filter(t => !t.proyecto || t.proyecto === scope.project);
           const kind = u.searchParams.get('kind'), all = u.searchParams.get('all') === '1';
           if (!kind) return json(res, 200, realRutas(o, h)); // API existente: respuesta completa para clientes anteriores
           if (!['specs', 'tareas'].includes(kind)) throw new HttpError(400, 'Tipo de objetos no válido');

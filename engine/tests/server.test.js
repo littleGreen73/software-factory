@@ -65,6 +65,18 @@ test('proyecto inexistente o con ../ → 404', async () => {
   assert.equal((await get('/api/design?project=..%2F..')).status, 404);
 });
 
+test('/api/objetos construye la lista desde la bóveda sin ejecutar la auditoría Git', async () => {
+  const dir = vaultPath('03_Arquitectura_y_Codigo', 'tasks', 'pending');
+  const file = path.join(dir, 'T-987654-prueba-dashboard.md');
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(file, 'titulo: "Prueba del dashboard"\n');
+  try {
+    const r = await get('/api/objetos?project=p&kind=tareas&all=1');
+    assert.equal(r.status, 200);
+    assert.equal(r.json.tareas.some(t => t.id === 'T-987654'), true);
+  } finally { fs.rmSync(file, { force: true }); }
+});
+
 test('development status returns indexed queue and rejects corrupt engine state', async () => {
   const fdir = path.join(home, '.factory'), file = path.join(fdir, 'state.json');
   fs.mkdirSync(fdir, { recursive: true });
@@ -294,6 +306,25 @@ test('estáticos: solo la lista blanca y el token se inyecta en index.html', asy
 test('métodos no permitidos', async () => {
   assert.equal((await request('PUT', '/api/design/new', { body: {} })).status, 405);
   assert.equal((await request('DELETE', '/api/status')).status, 405);
+});
+
+test('watch devuelve una firma ligera que cambia con el estado del proyecto', async () => {
+  const file = path.join(home, '.factory', 'state.json');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const previous = fs.existsSync(file) ? fs.readFileSync(file) : null;
+  try {
+    fs.writeFileSync(file, '{"status":"paused"}');
+    const first = await get('/api/watch?project=p');
+    assert.equal(first.status, 200);
+    assert.equal(typeof first.json.signature, 'string');
+    fs.writeFileSync(file, '{"status":"running","id":"T-1"}');
+    const second = await get('/api/watch?project=p');
+    assert.notEqual(second.json.signature, first.json.signature);
+    assert.equal((await get('/api/watch?project=missing')).status, 404);
+  } finally {
+    if (previous) fs.writeFileSync(file, previous);
+    else fs.rmSync(file, { force: true });
+  }
 });
 
 test('health and tutorial resources work without AI credentials', async () => {
