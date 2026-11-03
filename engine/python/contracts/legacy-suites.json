@@ -1,0 +1,1300 @@
+{
+  "schema": 1,
+  "stage_names": [
+    "next",
+    "spec",
+    "build",
+    "review",
+    "gate",
+    "block",
+    "finish",
+    "context",
+    "status",
+    "prompt",
+    "vaultprompt",
+    "ask",
+    "gendoc",
+    "chat",
+    "assist"
+  ],
+  "counts": {
+    "powershell": 21,
+    "node": 27
+  },
+  "suites": [
+    {
+      "path": "engine/tests/ampliacion.test.js",
+      "kind": "node",
+      "sha256": "b7ce16965c5a604b59b33e3f110e09e9744e5d1059b21da3eb4390fed5408702",
+      "assertions": [
+        "docTitle: frontmatter titulo, luego H1, luego nombre",
+        "dudaInfo: título, descripción (primera línea de texto) y origen",
+        "frDetalle y rfDefsDeTexto: id, título corto y línea 1-based; sin título queda vacío",
+        "rfDefiniciones: busca en los REQ (no en la plantilla) y guarda md relativo",
+        "resolver: una ruta absoluta de la bóveda real (vault es unión) se traduce y no da «fuera de la bóveda»",
+        "resolverDuda: exige confirmación, solo revisar/*.md no bloqueadas, marca resuelta y la mueve",
+        "Diseño: sin botones «Abrir», título clicable con ruta relativa, selector con estilo y etapas Siguiente/Bloqueada",
+        "Wiki: chips a 0 atenuados con «+», chip de dudas abre la pestaña Dudas",
+        "visor wiki: frontmatter en chips (fuentes clicables), dudas con resolver y carpeta vacía con «crear»",
+        "Documentos y editor: esDuda, salto a línea y enlace con data-linea",
+        "plantillas y prompt de revisión piden título corto en FR y RF"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\ampliacion.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/api-runner.test.js",
+      "kind": "node",
+      "sha256": "35b29019e6b0c53c88a79579054ca9103c8166566e300715733cae1a444849a5",
+      "assertions": [
+        "direct API adapters use local HTTP fixtures and report tokens without claiming known USD cost",
+        "OpenAI-compatible tool loop executes only allowlisted workspace tools",
+        "workspace tools cannot inspect or stage Git metadata",
+        "API errors are surfaced, credentials stay out of output, and 429 is counted as unknown use",
+        "factory routes a selected API provider through the runner and reserves one budget call"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\api-runner.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/bridge.tests.ps1",
+      "kind": "powershell",
+      "sha256": "ffee9179511d1ba06574a7fb816b2cfd9f141b760a05d6d3347716cfc3c9ade4",
+      "assertions": [
+        "toma la tarea T-1",
+        "devuelve la ruta de la spec",
+        "nextStage = build (sin spec_writer)",
+        "state.spec rellenado",
+        "origen = diseño",
+        "se toma",
+        "salta T-1 y toma T-2",
+        "T-2 sigue el camino normal (spec)",
+        "T-1 no se bloquea: sigue en pending",
+        "sin más tareas: cola vacía",
+        "informa de T-1 esperando",
+        "$flag sigue esperando la spec",
+        "$flag no crea estado de ejecución",
+        "cola vacía con T-1 esperando",
+        "se toma y empieza por spec"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\bridge.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/budget-integration.tests.ps1",
+      "kind": "powershell",
+      "sha256": "830efcf00bcb975422b69563e1bbc83e40bf44eeef83e99307d3b4d60c9b6f86",
+      "assertions": [
+        "el reintento se detiene antes de invocar el proveedor",
+        "reanudar no reinicia el contador",
+        "el fallback comparte el presupuesto",
+        "el chat muestra presupuesto agotado y no invoca otra llamada"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\budget-integration.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/budget.tests.ps1",
+      "kind": "powershell",
+      "sha256": "4b5b3fe797b313a383fadb98021c8a2d9a83649574a507672227c5c681ccbe4d",
+      "assertions": [
+        "reintentos cuentan y el limite persiste",
+        "chat y prompts cuentan contra el limite de proyecto",
+        "coste desconocido no se trata como cero",
+        "reserva y medicion acumuladas",
+        "configuracion invalida se rechaza",
+        "una reserva interrumpida conserva coste desconocido al reiniciar",
+        "dos procesos concurrentes no superan una llamada autorizada",
+        "contador corrupto no reinicia el presupuesto"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\budget.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/chat-context.tests.ps1",
+      "kind": "powershell",
+      "sha256": "8b3222b6fe7f527b5643bbf092f850da799f3ea32449f87be5a0189d7d51934b",
+      "assertions": [
+        "solo los ultimos 13 mensajes y en orden original",
+        "BOM y registro final completo sin salto de linea",
+        "registro parcial produce error, no se descarta",
+        "linea entre bloques de 64 KiB preserva texto completo"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\chat-context.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/chat.test.js",
+      "kind": "node",
+      "sha256": "9139e5e316f8202da2c79cfbdbed25771478b14659022f194ea6f4bf14f9aeaf",
+      "assertions": [
+        "mensajes inválidos y parseo de bloques",
+        "leer muestra el diff base; aplicar solo con petición explícita, una vez, y confinado",
+        "diff por líneas y la acción de chat no aparece en la lista de la consola",
+        "malformed history never shifts a proposal ordinal or hides failures",
+        "indexed proposal selection is bounded and stale histories cannot be applied",
+        "chat read/write reject linked history directories",
+        "append preserves valid unterminated records and refuses a partial tail without changing it"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\chat.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/console.test.js",
+      "kind": "node",
+      "sha256": "a943d60e495a69d4fe347d7a327f93a7f371f5ae20210b5688672685143bb73d",
+      "assertions": [
+        "lista de acciones: solo las cerradas, y «run» avisa de que gasta cuota",
+        "execution preview reads actual configuration without running actions or writing chat",
+        "preview resolves custom model/adapter without secrets and rejects config changes during review",
+        "execution preview distinguishes direct API billing from CLI subscriptions",
+        "server uses the same provider file for configuration, review and child environment",
+        "las acciones construyen sus comandos con argumentos separados (sin shell ni interpolación)",
+        "validación: acción desconocida, proyecto, confirmación de cuota y argumentos",
+        "escribir exige token",
+        "un trabajo termina bien: salida por sondeo incremental y registro en console.log",
+        "un trabajo que falla queda como error con su código",
+        "solo un trabajo a la vez; se puede parar y entonces entra el siguiente",
+        "prompts de la bóveda: la lista sale del disco, sin los ajustes de agentes, y no se acepta otro nombre",
+        "prompts de la bóveda: se lanza con el fichero y la indicación saneada como argumentos separados",
+        "parar sin nada en marcha y trabajo desconocido",
+        "chat: exige confirmar, valida la conversación, guarda el mensaje y lanza la etapa chat sin texto libre en el comando",
+        "publicar: simular no pide confirmación; publicar de verdad sí, y el comando lleva -Publicar solo entonces"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\console.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/contract.tests.ps1",
+      "kind": "powershell",
+      "sha256": "ea8ce9a5d538df7e8179f0706a327d468bbd4e107053fba84d026ff0aeb3260a",
+      "assertions": [
+        "ok = true tras el reintento",
+        "risk = bajo",
+        "ok = false",
+        "no agota vueltas con la primera",
+        "ruta inexistente = blocked",
+        "ruta real = no blocked",
+        "sin marcador = ready false",
+        "con marcador = ready true",
+        "incluye CONVENCIONES",
+        "incluye PRINCIPIOS",
+        "incluye la DEC",
+        "CONVENCIONES va antes que PRINCIPIOS",
+        "excluye la plantilla DEC-00",
+        "excluye la DEC-01 genérica",
+        "misma salida en dos ejecuciones",
+        "respeta el tope de tamaño"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\contract.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/contrast.test.js",
+      "kind": "node",
+      "sha256": "81c784a35b1e243ce6848d7cd686c802cc9870826d90def5e38069283255027c",
+      "assertions": [],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\contrast.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/core.tests.ps1",
+      "kind": "powershell",
+      "sha256": "3c5e6d4167e325a87614844c2ca69ef1edf6e5cb20ed4c4d62f3779827f646cb",
+      "assertions": [
+        "$a lleva prompt-version",
+        "$a lleva la sección de seguridad",
+        "cabecera con versión y hash",
+        "el marcador de versión no llega al agente",
+        "override detectado",
+        "incluye el ajuste del proyecto",
+        "conserva las reglas base (seguridad)",
+        "el hash cambia con el ajuste",
+        "agents.reviewer = versión, hash y modelo",
+        "la ejecución registra la versión del motor",
+        "toma T-1 primero",
+        "ignora _plantilla",
+        "nextStage = spec",
+        "después T-2 con riesgo alto",
+        "cola vacía",
+        "verde: passed",
+        "verde: nextStage = finish",
+        "rojo: passed = false",
+        "rojo: vuelve a build",
+        "rojo con vueltas agotadas: exhausted",
+        "y pasa a block",
+        "timeout = true y passed = false",
+        "cortó mucho antes de que acabara el comando (< 100 s, tardó $([int]$sw.Elapsed.TotalSeconds) s)",
+        "no queda ningún ping huérfano",
+        "ningún ErrorRecord",
+        "el worktree se recreó",
+        "build devuelve ready",
+        "result = merge",
+        "el merge llegó a main",
+        "tarea en done",
+        "bitácora anota versión del motor y agentes",
+        "estado limpio"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\core.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/document-index.test.js",
+      "kind": "node",
+      "sha256": "4de5df5c821a5bd0d5edbb40e5cc2009ca0ec666458af7eb0553568488202c8c",
+      "assertions": [
+        "more than 600 documents and deep folders: paginated, searchable, rebuildable",
+        "external edits, moves, deletion, ambiguous wiki names, Unicode and literal FTS input",
+        "large files are visible, reported and not loaded into searchable text",
+        "worker service isolates projects and releases all connections",
+        "structured task/spec records preserve legacy rules without re-reading Markdown and migrate schema 1",
+        "oversized structured documents cannot silently become an empty task model",
+        "indexed development queue preserves ownership rules and excludes foreign waiting tasks"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\document-index.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/editor-unico.test.js",
+      "kind": "node",
+      "sha256": "25d22ee9926ae3b80e4305d4da0e3ea7c7a2f3c919f21897a9e81872a3c1ba83",
+      "assertions": [
+        "no queda el editor antiguo: sin diálogo, textarea ni Guardar/Cerrar propios",
+        "cada data-md (con o sin línea) llega al mismo abridor con el proyecto actual",
+        "las notas nuevas del wiki y de Diseño usan el mismo punto de entrada",
+        "app.js conecta data-md con la vista Documentos (cierra ficha y panel, activa la pestaña y salta a línea)",
+        "abrirDocumento abre una pestaña por documento, la reutiliza y cambia de proyecto si hace falta"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\editor-unico.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/estado.test.js",
+      "kind": "node",
+      "sha256": "e3203ae277a6504e535d260e0ea7b33c533d8381b109592f594438066a900afa",
+      "assertions": [
+        "normPhase unifica los códigos de fase del STATUS y del TEC",
+        "parseStatus lee cabecera, fases, horas con coma, total, specs, auditoría y secciones",
+        "parseStatus detecta la plantilla sin rellenar y no falla con ficheros vacíos o raros",
+        "auditoría técnica: tareas, horas del TEC y commits por fase",
+        "comparativa: desvío de 20 puntos = aviso, STATUS desactualizado y deadline vencido",
+        "auditoría técnica: reutiliza las consultas git y las renueva al cambiar el repo",
+        "sin TEC usa la cola como una fase",
+        "GET /api/estado devuelve el resumen para la franja",
+        "parte de avance: solo-añadir, numeración, foto técnica y validación",
+        "los partes se listan, suman horas y se reconocen como aplicados"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\estado.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/findings.tests.ps1",
+      "kind": "powershell",
+      "sha256": "c57e5ed77c6af399ab00aa700ac8189793245f29c051ac50a404a863405dd0b3",
+      "assertions": [
+        "ok = false",
+        "resumen en la salida",
+        "json con 1 confirmado",
+        "feedback con el hallazgo y su arreglo",
+        "resumen en el estado",
+        "ok = true",
+        "sin feedback",
+        "veredicto del reviewer registrado",
+        "4 reportados -> 3 únicos",
+        "solo 1 confirmado",
+        "los dudosos bajan a should-fix",
+        "ok = true",
+        "1 refutado, 0 confirmados, verificado",
+        "motivo guardado",
+        "versión del verificador registrada",
+        "ok = false",
+        "confirmado",
+        "ok = false",
+        "feedback con la salida completa",
+        "sin json de hallazgos",
+        "sin resumen",
+        "ok = false y no verificado"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\findings.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/github-workflows.test.js",
+      "kind": "node",
+      "sha256": "fd947dafb56fb64264452fa9e2f87ab216c290125f5f2738abaaf7548a4e9212",
+      "assertions": [
+        "PR linkage accepts real open tracking issues and never mutates GitHub",
+        "PR linkage rejects missing, hidden, foreign, closed or pull-request references",
+        "workflows keep read-only permissions, local fake regression and manual distribution"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\github-workflows.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/guard.tests.ps1",
+      "kind": "powershell",
+      "sha256": "97c46a6dc001016dd3348d683d0bd8431da6b4b796db500b30028851377a6dba",
+      "assertions": [
+        "guard = secretos",
+        "exhausted = true",
+        "ok = false",
+        "nota en revisar/ con el motivo",
+        "guard = rutas-protegidas",
+        "risk = alto",
+        "cierre = pr-pendiente (no merge)",
+        "rama factory/T-9 conservada",
+        "sin guardia",
+        "risk = bajo",
+        "ok = true"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\guard.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/history-index.test.js",
+      "kind": "node",
+      "sha256": "11ee4af0b53e0165e362fcffcb3d24d7e71c44cbaaf69dac9fa528936a481c71",
+      "assertions": [
+        "long chats paginate stable original ordinals and ingest appended messages once",
+        "partial records, malformed committed lines, truncation and replacement",
+        "usage aggregation matches existing contracts and live events stay bounded",
+        "task runs load only the latest hundred and expose the total without dropping source events"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\history-index.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/issue-reference.tests.ps1",
+      "kind": "powershell",
+      "sha256": "3b13273ebf38ad879e33ea6abd41e3885366d5be31399ef3f88976c3ebab839f",
+      "assertions": [],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\issue-reference.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/live.test.js",
+      "kind": "node",
+      "sha256": "fb5a0d78e6f59f9394544570752b7a9ec9e48af9dc27df2b24fbd5f8a3a5f161",
+      "assertions": [
+        "humanizeLive: cada herramienta se dice en español y con el fichero corto",
+        "sin actividad ni tarea: vacío y sin errores",
+        "resumen de la llamada en curso: última acción, herramientas, recientes y cuota",
+        "solo cuenta la última llamada al agente y detecta que terminó",
+        "etapas del motor sin agente (tests) y tarea pausada con su motivo",
+        "GET /api/live devuelve el resumen y 404 con un proyecto desconocido"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\live.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/mdstore.test.js",
+      "kind": "node",
+      "sha256": "849ce39d6f4c746cf3002a3e7a47cc02da163a2cbcc9a7c1d1b686fb562bab52",
+      "assertions": [
+        "solo abre .md dentro de la bóveda",
+        "guardar: copia previa, y conflicto si el fichero cambió fuera",
+        "crear: solo en documentos-ia y sin sobrescribir",
+        "nuevo, backlinks, buscar, duplicar y renombrar con wikilinks"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\mdstore.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/methodology.test.js",
+      "kind": "node",
+      "sha256": "af53dd630d26726404e6e8663bb47a8d970efc6eccdfed0f48543921d5218af0",
+      "assertions": [
+        "ODD and BDD contracts preserve phase outcomes and single-line FR/SC parsing",
+        "discard confirmation: cancel, blank, overlong and declined never authorize writes",
+        "Design selector and chips carry phase; object counters and batch scope exclude other phases",
+        "planTexto resume el plan masivo con aplicadas, omitidas y huella",
+        "hallazgosHTML: resumen, confirmados primero, escape y prompts del reviewer/verificador",
+        "paginación de Specs/Tareas: 50 por página, corrige la página fuera de rango y pinta el pie",
+        "paginación recibida del servidor conserva totales/filtros y Diseño expone páginas por colección"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\methodology.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/nav.test.js",
+      "kind": "node",
+      "sha256": "12ef7d90641a3ed59086bbcc13837e494dade59624cab5e396521a3fe152cb32",
+      "assertions": [
+        "destino valida vista, filtro, id y fase",
+        "goAttrs escapa y idDeTarea extrae",
+        "el tipo de ficha se deriva del identificador y rechaza ids inválidos",
+        "wikilinks, frontmatter y esquema"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\nav.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/newproject.test.js",
+      "kind": "node",
+      "sha256": "61f7cdc364debf8cc172aeb542dde5569195278757f6e5983e5d6caae3b611f3",
+      "assertions": [
+        "nombre: inválido, libre y repetido",
+        "todo nuevo: repo vacío y bóveda de plantilla, sin errores",
+        "repo local válido: rama base y comando npm sin package.json",
+        "repo: carpeta que no es un repo, ruta inexistente, opciones tipo git y transportes peligrosos",
+        "enlazar exige una carpeta local",
+        "bóveda existente: se adopta y se listan solo los elementos que faltan",
+        "el prompt de lecciones propone conocimiento local y deja la promoción general a la persona",
+        "una bóveda no puede pertenecer a dos proyectos",
+        "comando de tests con comilla simple o salto de línea se rechaza",
+        "la comprobación no escribe nada",
+        "POST /api/projects/check pide token y devuelve la comprobación",
+        "POST /api/projects/new con errores devuelve 409 con la comprobación y no crea nada",
+        "wiki: índice, glosario, carpeta de temas y grupo desconocido",
+        "con una bóveda adoptada, las rutas de Abrir/Copiar son las reales (Obsidian no reconoce la unión)",
+        "crear de verdad: adopta la bóveda y el repo, completa lo que falta sin tocar lo existente y registra el proyecto",
+        "bóveda compartida: sin marcarlo se rechaza; marcado, se crea el segundo proyecto y se reparten las tareas"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\newproject.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/objetos.test.js",
+      "kind": "node",
+      "sha256": "a6359548e3823dc25a0bcb0c9be492f35ab3bd2a55861e68873c44e0b713f21c",
+      "assertions": [
+        "tareas: etapa según la cola y el motor (hecha, bloqueada, en curso, en cola, sin enviar)",
+        "tareas: riesgo de la cola, coste del consumo y espera por spec sin aprobar",
+        "specs: etapa del proceso, tareas hechas y coste acumulado",
+        "/api/objetos: páginas, filtros y modo completo explícito sin romper el modo legacy",
+        "tarea pausada: se marca y conserva su etapa",
+        "puerta de fase y «Depende»: una tarea espera si hay una fase anterior abierta o una dependencia sin cerrar; urgente se salta ambas",
+        "proyecto desconocido: 404",
+        "bóveda compartida: solo las tareas de este proyecto (y las que no dicen de quién son)",
+        "ficha de una tarea: ejecuciones, commits exactos, bitácora, bloqueo y fichero",
+        "ficha de una spec: tareas, requisitos con y sin tarea, documentos y fichero",
+        "ficha de una tarea: resumen de hallazgos de la última revisión (o null)",
+        "ficha: identificadores no válidos y registros inexistentes",
+        "orden de prioridad de las tareas por enviar: por fase, sin dependencias primero y ciclos sin colgarse",
+        "descartar exige confirmación booleana y motivo válido antes de mutar el lote; estado corrupto bloquea",
+        "descartar: una tarea pendiente pasa a discarded con su motivo y sale de la cola, de la trazabilidad y de «enviar»",
+        "descartar: una tarea del TEC sin enviar deja una marca (stub) y no vuelve a salir; restaurar la borra",
+        "restaurar: una pendiente descartada vuelve a pending como pendiente y sin la marca",
+        "descartar: no se puede con una tarea hecha, en curso, inexistente o ya descartada; pide token e ids válidos",
+        "restaurar varias a la vez (el botón «Restaurar todas»): las de la cola vuelven y las del TEC se vuelven a ofrecer",
+        "devolver al backlog: una tarea de la cola que viene del TEC vuelve a «Sin enviar» y se vuelve a ofrecer; el fichero se archiva",
+        "poner en espera y reanudar: la tarea sigue en la cola con una marca, cambia de etapa y no cuenta como esperando a la factory",
+        "en espera también las tareas sin enviar: marca en waiting, salen sin marcar al enviar, se reanudan y enviarlas las reanuda",
+        "descartar una tarea sin enviar que estaba en espera borra su marca de espera",
+        "tareas manuales por entorno (🍎 Mac): salen marcadas, sin marcar en «enviar», y al enviarlas el fichero lleva su entorno",
+        "marcar como hecha a mano: pasa a done con cierre manual, cuenta como hecha en su spec y sale de la cola y de «enviar»",
+        "plan con hash (idea adaptada de ericrisco/rsc-harness): la acción masiva exige el plan visto; si el estado cambia, 409 PLAN_CAMBIADO y no se escribe nada"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\objetos.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/offline-package.test.js",
+      "kind": "node",
+      "sha256": "1f1650e02a52dac34882db054f040ca3dedc245a04d68815082798beb8feeba1",
+      "assertions": [
+        "offline package excludes private data, verifies hashes and installs without executing scripts",
+        "engine version file and package metadata must match before distribution",
+        "modified files, unknown files, altered manifests and missing trust digest fail explicitly",
+        "traversal paths and duplicate records are rejected even with a matching manifest digest",
+        "source links and incomplete bundles are refused without modifying destination",
+        "offline uninstall removes only unchanged payload files, preserving private and modified data",
+        "uninstall refuses directory links before deleting any payload file",
+        "detached Ed25519 signature uses a trusted external public key and still verifies payload hashes",
+        "side-by-side offline update preserves local configuration and leaves the previous version intact",
+        "update refuses modified application files and private-data collisions without publishing a destination",
+        "interrupted update removes only its staging copy and retains the original installation",
+        "real portable update starts the installed dashboard with copied fixture registry and MIT notice",
+        "update rejects downgrades and invalid version metadata without publishing a destination"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\offline-package.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/optional-agents.tests.ps1",
+      "kind": "powershell",
+      "sha256": "36fd00774f80d2d9ede79d96e41f38fd60e6a55d4fc8c67540d12b0b27b713ea",
+      "assertions": [
+        "acepta JSON correcto",
+        "rechaza JSON incorrecto",
+        "rechaza texto libre",
+        "rechaza campos extra",
+        "desactivado por defecto",
+        "no invoca agente desactivado",
+        "propuesta no aplicada",
+        "version frontmatter",
+        "modelo base frontmatter",
+        "solo herramientas de lectura",
+        "recibe solicitud y contexto de boveda",
+        "estado del pipeline intacto",
+        "no escribe boveda",
+        "motor rechaza contrato incorrecto",
+        "reutiliza reintento de contrato",
+        "tier no acepta texto",
+        "SemVer rechaza ceros iniciales",
+        "version y tipo deben coincidir"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\optional-agents.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/pilot-e2e.tests.ps1",
+      "kind": "powershell",
+      "sha256": "7935d297190c1b57b7e667a5e63f00b070ac7d7a6922d160e4e0940ec0c37bbc",
+      "assertions": [
+        "run.ps1 termina con código 0",
+        "la primera tarea tomada es T-109 (urgente)",
+        "T-109 en done",
+        "T-101 sigue en la cola",
+        "run.ps1 termina con código 0",
+        "puerta de fase: T-101 (F1) antes que T-100 (F2)",
+        "Depende: T-104 antes que T-103",
+        "spec sin aprobar: T-105 no se toma",
+        "se avisa de la espera por la spec",
+        "$id fusionada en main",
+        "riesgo alto: T-106 cerrada como pr-pendiente",
+        "riesgo alto: T-106 NO se fusiona",
+        "riesgo alto: la rama factory/T-106 queda para revisión",
+        "tests en rojo: T-107 vuelve al builder y se cierra en la vuelta 2",
+        "tests en rojo: queda el log de tests",
+        "vueltas agotadas: T-108 bloqueada",
+        "vueltas agotadas: nota en revisar/ con el motivo",
+        "T-108 no se fusiona",
+        "bitácora con T-101, T-106 y T-107 (vuelta 2)",
+        "tests de main en verde tras las fusiones",
+        "estado limpio al terminar",
+        "T-105 se toma con la spec aprobada (sin spec_writer)",
+        "T-105 fusionada",
+        "pausa: run.ps1 sale con código 2",
+        "pausa: estado pausada en review",
+        "copia y restauración sin errores $(if ($LASTEXITCODE) { $nodeOut.Trim() })",
+        "restaurado: la tarea sigue pausada y apunta a la nueva carpeta",
+        "reanudación: run.ps1 termina con código 0",
+        "reanudación: retoma en review",
+        "reanudación: T-110 fusionada en la copia restaurada",
+        "el original no se toca: T-110 sigue pausada allí",
+        "la copia restaurada conserva la historia (T-101 fusionada)"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\pilot-e2e.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/plegables.test.js",
+      "kind": "node",
+      "sha256": "44a49820897cd19744f157d17c6572a58a1ae0477f99cf31c92b960805c39e4c",
+      "assertions": [
+        "cards expand after collapsing and retain state across counter changes",
+        "keyboard auto-repeat cannot repeatedly collapse and expand a card",
+        "main layout and expanded cards use natural height instead of viewport caps"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\plegables.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/pr.tests.ps1",
+      "kind": "powershell",
+      "sha256": "2b7502568491353c06f474d89d4bdcff565af568dee28cd95abbe5b38f699dbf",
+      "assertions": [
+        "result = pr-creado",
+        "prUrl devuelta",
+        "la rama llegó al remoto",
+        "gh recibió --draft",
+        "gh recibió --base main y --head factory/T-9",
+        "el cuerpo avisa de revisión humana",
+        "la rama local se conserva",
+        "worktree retirado",
+        "bitácora anota el PR",
+        "main NO se tocó (sin merge)",
+        "result = pr-pendiente",
+        "nota: AutoPR desactivado",
+        "nada llegó al remoto",
+        "gh no se llamó",
+        "result = pr-pendiente",
+        "nota: sin remoto",
+        "la tarea se cierra igualmente",
+        "result = pr-pendiente",
+        "nota con el error de gh",
+        "la rama sí está en el remoto",
+        "worktree conservado",
+        "result = merge",
+        "gh no se llamó",
+        "nada se empujó",
+        "merge de riesgo bajo",
+        "el commit apunta a la issue exacta",
+        "el cuerpo del PR apunta a la issue exacta",
+        "sin Closes"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\pr.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/project-backup.test.js",
+      "kind": "node",
+      "sha256": "52c346c8a0d6c25984c0e30e518ef4263bf54b7719c75a170277967d57145256",
+      "assertions": [
+        "offline backup restores sources, histories and budgets, rebuilding the derived index",
+        "restore rejects traversal and linked Git metadata instead of offering an incomplete recovery",
+        "Git inspection is read-only and reports detached HEAD/remotes without exposing URLs",
+        "Git inspection explains external gitdirs and nested repositories without mutating either source",
+        "Git inspection blocks embedded remote credentials, alternates and a non-directory target",
+        "portable worktrees resume at restored paths without changing any source Git pointers",
+        "backup canonicalizes Windows short-name aliases through the native realpath API",
+        "adopted vaults become independent copies and cannot contain the backup destination through a junction",
+        "backup rejects late edits, additions and deletions before publishing any recovery copy",
+        "the final rename retries transient Windows locks and gives up on real errors"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\project-backup.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/provconfig.test.js",
+      "kind": "node",
+      "sha256": "05d3fd7b43250bf872156a677d64f481b8543e79d5b67359e4ca70f4b14a8e5c",
+      "assertions": [
+        "provider configuration warns about Gemini unpaid-tier data use"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\provconfig.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/proveedores-store.test.js",
+      "kind": "node",
+      "sha256": "2f9e0d7ffcf7cc68488296af7f2c83f0471049f53fae57b84304d13e59eaa460",
+      "assertions": [
+        "alta guarda la clave pero listar solo devuelve las 4 últimas cifras",
+        "provider view labels unmeasured USD instead of presenting it as free",
+        "editar con valor vacío conserva la clave anterior",
+        "legacy migration is explicit, encrypted and idempotent; malformed files are not overwritten",
+        "rechaza nombres integrados, adaptadores y variables no válidos",
+        "proveedores API directa exigen su clave y aceptan base URL solo HTTPS salvo localhost",
+        "dos altas simultáneas se guardan en serie sin perder ninguna",
+        "asignar escribe Providers y ProviderFallback en el psd1 sin tocar el resto",
+        "límites de gasto: lee por defecto, guarda conservando comentarios, añade los que faltan y valida",
+        "Configuración muestra el formulario de límites con sus valores"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\proveedores-store.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/providers.tests.ps1",
+      "kind": "powershell",
+      "sha256": "918f744210e1d30ac5d599f658a9c07f230988aca0d96bfe4e8c9dc413164d8f",
+      "assertions": [
+        "review ok",
+        "codex exec --json con el modelo del rol y sandbox de solo lectura",
+        "consumo anotado con proveedor codex, tokens y coste 0",
+        "la actividad en vivo indica el proveedor y las herramientas",
+        "el review termina ok sin pausar",
+        "primero claude (no medido), después codex con el modelo de respaldo",
+        "pausada por cuota",
+        "pausada por cuota tras agotar la cadena",
+        "review ok con el mensaje final de copilot",
+        "copilot -p <fichero> --output-format json --no-ask-user",
+        "Bash(git:*) -> shell(git) y los permisos de Claude no se pasan tal cual",
+        "consumo con proveedor copilot y peticiones premium",
+        "actividad en vivo con el proveedor y la herramienta",
+        "review ok con el proveedor propio",
+        "se ejecuta con el adaptador codex, el modelo del proveedor y su clave",
+        "el consumo se anota con el nombre del proveedor propio",
+        "la clave no queda en el entorno del motor",
+        "credencial cifrada llega al proceso falso",
+        "se restaura el valor previo del entorno",
+        "error accionable sin invocacion ni consumo adicional",
+        "chat usa proveedor configurado",
+        "$stage usa proveedor configurado",
+        "prompt de boveda usa proveedor configurado",
+        "cuatro llamadas al proveedor y modelo configurados",
+        "chat y consultas solo lectura; prompt de boveda permite escribir",
+        "error claro con los proveedores válidos",
+        "error saneado y sin consumo"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\providers.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/publish.tests.ps1",
+      "kind": "powershell",
+      "sha256": "241fb0dcfd581233ee8d9c5ef9d2056614a6c60d83e214070d0b01790ba2dcfa",
+      "assertions": [
+        "dice que es una simulación",
+        "anuncia T-9 sobre main y con Closes #12",
+        "no empuja ninguna rama",
+        "no abre ningún PR",
+        "la rama llegó al remoto",
+        "abre el PR en borrador sobre main",
+        "el cuerpo lleva Closes #12 y el aviso de revisión humana",
+        "la salida da la URL del PR",
+        "main del remoto no se tocó",
+        "issue externa usa referencia cualificada",
+        "referencia externa aparece en resultado",
+        "T-9 sobre main",
+        "T-10 sobre factory/T-9",
+        "T-8 (hecha a mano) ni se menciona",
+        "omite la que ya tiene PR (#7)",
+        "y no empuja su rama",
+        "un remoto que no es GitHub se rechaza con el comando para arreglarlo",
+        "bajo + activo: PR sin --draft",
+        "bajo + activo: activa el auto-merge squash",
+        "alto + activo: sigue en borrador y sin auto-merge",
+        "bajo + apagado (por defecto): borrador y sin auto-merge"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\publish.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/queue.tests.ps1",
+      "kind": "powershell",
+      "sha256": "19ab488fdf7dec7c0ca612e164d31fb867608425f9f88e1b4b26af6b6c4bd4f8",
+      "assertions": [
+        "run.ps1 mantiene la exclusión durante toda la tarea",
+        "las etapas directas del motor también usan la cola",
+        "dos procesos adquieren el lock en serie, sin solaparse",
+        "el lock se libera al terminar cada ejecución",
+        "run.ps1 puede llamar etapas internas mientras mantiene la cola",
+        "run.ps1 restaura el propietario anterior de la cola"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\queue.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/resilience.tests.ps1",
+      "kind": "powershell",
+      "sha256": "ef2159d556729faa9594bd5cabfd58e7bc3417926cc98165dd19cc472ca83bc9",
+      "assertions": [
+        "paused = true",
+        "reason = cuota",
+        "status = pausada",
+        "nextStage = review (se repite esa etapa)",
+        "la vuelta no se gasta (round = 1)",
+        "review ok tras reanudar",
+        "status vuelve a en curso",
+        "nextStage = gate",
+        "reason = auth",
+        "primera vuelta: ready false, no agotada",
+        "nextStage = build (reintento)",
+        "segunda vuelta más: exhausted",
+        "nextStage = block",
+        "tarea movida a tasks/blocked",
+        "ya no está en pending",
+        "estado limpio",
+        "nota en revisar/ con el motivo",
+        "paused por timeout",
+        "status = interrumpida",
+        "cortó a tiempo (< 30 s, tardó $([int]$sw.Elapsed.TotalSeconds) s)"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\resilience.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/review-integrity.tests.ps1",
+      "kind": "powershell",
+      "sha256": "75164e3989a235531d57a71fbc37044c0b366d2a6920797a3f38afb6a5bcf805",
+      "assertions": [
+        "review fails and restores",
+        "status restored",
+        "index restored",
+        "unstaged restored",
+        "untracked restored",
+        "ignored restored",
+        "new file removed",
+        "phase blocked",
+        "commit restored",
+        "branch restored",
+        "verifier fails and restores",
+        "read-only review accepted",
+        "mutation restored even when agent throws",
+        "file replaced with directory is restored",
+        "matching normalized list accepted",
+        "wrong claims rejected",
+        "both differences recorded",
+        "feedback explicit",
+        "corrected claims accepted",
+        "absent claims rejected",
+        "exhausted claims block",
+        "uncommitted changes rejected even with exact claims",
+        "renames declare both source and destination"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\review-integrity.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/reviewer-independence.tests.ps1",
+      "kind": "powershell",
+      "sha256": "3f3b4c673023276aff4b22af3ade553a7ae20ce2c06005b2e5767b7689e36757",
+      "assertions": [
+        "el builder termina",
+        "el feedback previo sí va al builder",
+        "$ag sin $m",
+        "$ag con la spec aprobada",
+        "$ag con el diff real",
+        "$ag con el estado de tests del motor",
+        "$ag sin git log en sus herramientas",
+        "el feedback nuevo vuelve al builder",
+        "diff recortado"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\reviewer-independence.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/salida.test.js",
+      "kind": "node",
+      "sha256": "ffa687ccf2c53fe02af394d5786ba99b957a0906e971b8b224b36b8b4c1fa030",
+      "assertions": [
+        "parseRun: la salida de una tarea cerrada se separa en tarea, etapas y cierre",
+        "runHTML: se lee en lenguaje claro y no queda JSON en bruto",
+        "runHTML: fallos, pausa, bloqueo y avisos de cola",
+        "runHTML: una tarea a medias aparece «en marcha» y el PR creado enseña su enlace",
+        "el texto del usuario se escapa (nada se interpreta como HTML)",
+        "estadoHTML y salidaHTML: estado del motor, vacío y acciones sin formato propio",
+        "publicar: una fila por tarea, con enlace solo a github.com"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\salida.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/server.test.js",
+      "kind": "node",
+      "sha256": "7f744bb658107b871a89a5394f27f999ca083a99e68ba220f1082ce293241600",
+      "assertions": [
+        "Diseño sobre la plantilla vacía: todo vacío y la siguiente acción es la propuesta",
+        "proyecto inexistente o con ../ → 404",
+        "/api/objetos construye la lista desde la bóveda sin ejecutar la auditoría Git",
+        "development status returns indexed queue and rejects corrupt engine state",
+        "escrituras sin token, con token malo, con Origin ajeno o con Host raro → 403",
+        "provider protection requires local authorization and preserves malformed configuration",
+        "subir material: solo añade, no sobrescribe y sanea el nombre",
+        "subir material: extensión no permitida, vacío y más de 10 MB",
+        "nueva propuesta y nuevo requisito desde la plantilla, con número libre",
+        "nueva spec: numeración tras las existentes (también las de la factory), en Borrador y sin el comentario de cabecera",
+        "nueva tarea: número libre en toda la cola, spec solo si es válida y riesgo acotado",
+        "estado de las etapas con documentos reales",
+        "enviar a Desarrollo: crea solo las tareas que faltan, con spec, y no repite",
+        "Diseño por fase: specs aprobadas de F0 no completan F1; TEC compartido, legado y cola permanecen separados",
+        "documentos del proyecto: bitácora, log y STATUS desde la lista blanca",
+        "guía: solo las dos de la lista blanca",
+        "estáticos: solo la lista blanca y el token se inyecta en index.html",
+        "métodos no permitidos",
+        "watch devuelve una firma ligera que cambia con el estado del proyecto",
+        "health and tutorial resources work without AI credentials",
+        "indexed document APIs paginate, search deep documents and reject invalid paths",
+        "chat API paginates history with stable proposal references and requires the reviewed version",
+        "ampliación: Diseño da títulos, rel y avisos; wiki «dudas» por páginas; resolver duda con token y confirmación",
+        "/api/design: pagina las colecciones visibles, informa totales y permite carga completa explícita"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\server.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/shared.tests.ps1",
+      "kind": "powershell",
+      "sha256": "69dfe5daf16148d7d7fe7c5d6a7fcfb18c3c9a901fa8821785c523ebfa97c4f1",
+      "assertions": [
+        "toma T-3 (la suya) y salta la ajena y la que no dice de quién es",
+        "cola vacía",
+        "cuenta la tarea de otro proyecto",
+        "avisa de la tarea sin proyecto",
+        "no queda estado de tarea en curso",
+        "salta la que dice otro proyecto y toma la que no dice ninguno",
+        "toma la primera como antes",
+        "salta la que está en espera y toma la siguiente",
+        "solo con tareas en espera: cola vacía y las nombra",
+        "no deja estado de tarea en curso",
+        "salta la de Mac y toma la de Windows",
+        "solo con tareas de Mac: cola vacía y las nombra como manuales",
+        "F1 abierta: toma T-1",
+        "una tarea en espera de F1 mantiene F1 abierta: T-2 espera",
+        "una bloqueada de F1 frena F2",
+        "F1 hecha o descartada: F2 pasa",
+        "urgente se salta la fase",
+        "hotfix se salta la fase",
+        "sin fase no se bloquea (aunque F1 siga abierta)",
+        "T-5 (sin dependencias) sale antes",
+        "dependencia T-6 sin cerrar: espera",
+        "dependencias hechas/descartadas: pasa"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\shared.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/taskcontext.tests.ps1",
+      "kind": "powershell",
+      "sha256": "6a2b2f3cc35658384426e70818a4f74a6d0fb49032990986a0c607f04474b4de",
+      "assertions": [
+        "el builder ve MARCADOR-DE-TAREA-123",
+        "y también la spec",
+        "el reviewer ve MARCADOR-DE-TAREA-123",
+        "guard = sin-cambios y ok = false",
+        "nextStage = block",
+        "el motivo lo explica",
+        "review ok",
+        "nextStage = gate",
+        "el agente recibe el texto del prompt",
+        "y la indicación de la persona",
+        "y sabe que el repo es de solo lectura",
+        "la salida llega a la consola",
+        "rechaza rutas raras",
+        "rechaza los ajustes de agentes",
+        "rechaza un prompt que no existe",
+        "rechaza con una tarea en curso"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\taskcontext.tests.ps1"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/traza.test.js",
+      "kind": "node",
+      "sha256": "d0b6638bf1e16418df88387a15432be481fb06569524da5a0ec74f5c5c9dea35",
+      "assertions": [
+        "requisitos: se leen del REQ por su definición y no por la tabla de índice",
+        "fases: RF, specs (aprobadas) y tareas (hechas) por fase",
+        "las tareas solo de la cola (con spec:) cuentan en la spec y heredan su fase",
+        "las specs autogeneradas por la factory se cuentan aparte y no generan huecos",
+        "huecos: cada tipo se detecta con su nivel",
+        "los huecos salen ordenados de más a menos grave",
+        "un FR cubierto no aparece como hueco y una spec sin tareas aprobada sí",
+        "proyecto vacío: sin errores",
+        "GET /api/estado incluye la trazabilidad y el número de huecos en el resumen"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\traza.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/tutorial-demo.test.js",
+      "kind": "node",
+      "sha256": "32544b71bda3d18b2e2b85f212759d9226a766e01e5ddf5f49649626a6b26ab9",
+      "assertions": [
+        "sin token no se puede crear ni borrar el demo",
+        "crear: aparta el demo ajeno como respaldo y genera uno limpio registrado",
+        "el demo trae Diseño completo: propuesta, duda, requisitos, specs y backlog con dependencias",
+        "simular exige T-001 en la cola y solo funciona en el demo",
+        "el motor simulado recorre build, review con fallos, corrección, tests reales y cierre con fusión local",
+        "pausa simulada por cuota y reanudación",
+        "el chat sembrado propone un cambio que se aplica sin IA",
+        "regenerar deja el demo limpio otra vez",
+        "borrar elimina la carpeta y el registro; un demo sin marca no se borra"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\tutorial-demo.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/tutorial.test.js",
+      "kind": "node",
+      "sha256": "fb6003a9c8fc3c901096b0e742a4be3852049eff1001a4f64aa32536e106e9b9",
+      "assertions": [
+        "cada paso explica qué es y qué hacer, y tiene comprobación positiva y negativa",
+        "no se avanza sin hacer el paso; evaluar lo marca y recorre todo el tutorial",
+        "el demo nunca se guarda como proyecto al que volver; saltar y pausar conservan el progreso",
+        "el progreso se guarda acotado y normalizado; el antiguo (v1) solo cuenta como ya ofrecido",
+        "diagnostics only discovers commands, never starts a provider or exposes paths"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\tutorial.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/usage.test.js",
+      "kind": "node",
+      "sha256": "a89e945bb5b9d6c8bcc22f3aee7246ccf65b6ce01d7ed4bd492e4cb7688cbbc9",
+      "assertions": [
+        "unknown monetary costs are never displayed as free calls",
+        "totales: suma tokens, coste, reintentos, no medidas y timeouts; ignora líneas rotas y BOM",
+        "por tarea, por agente+modelo y por modelo",
+        "por proveedor: sin campo cuenta como claude y suma peticiones premium",
+        "sin fichero: vacío y sin errores",
+        "GET /api/estado rechaza historial dañado explícitamente y permite recuperar la fuente"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\usage.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
+      "path": "engine/tests/usage.tests.ps1",
+      "kind": "powershell",
+      "sha256": "78b53c7c5ec023a58a95323b8ad5bc69f0eb4c1c18778466b0d2b7f251450d77",
+      "assertions": [
+        "no hay usage.jsonl",
+        "el contrato se cumple con el texto del campo result",
+        "una línea de consumo",
+        "agente reviewer, tarea T-9, no es reintento",
+        "medido = true",
+        "tokens de entrada, salida y caché",
+        "coste y vueltas internas",
+        "modelo configurado",
+        "el review sigue funcionando",
+        "una línea, medido = false",
+        "dos llamadas registradas",
+        "el contrato se cumple con el texto de result",
+        "consumo registrado (medido, 7 de entrada)",
+        "se crea live.jsonl",
+        "evento de inicio y de fin",
+        "herramienta Read con su fichero",
+        "detalle legible, texto y cuota",
+        "los resultados de herramientas no se copian",
+        "todos llevan agente reviewer y tarea T-9"
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-NonInteractive",
+        "-File",
+        "{repo}\\engine\\tests\\usage.tests.ps1"
+      ],
+      "python_parity": "pending"
+    }
+  ],
+  "production": "ps",
+  "python_engine_implemented": false
+}

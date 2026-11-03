@@ -5,3 +5,8 @@ engine/providers.json
 **/.factory/documents.sqlite
 **/.factory/documents.sqlite-journal
 **/.factory/global-run.lock
+**/__pycache__/
+**/.pytest_cache/
+**/*.pyc
+engine/python/.venv/
+engine/python/build/
