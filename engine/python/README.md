@@ -52,7 +52,14 @@ reescrituras con mtime/tamano conservados mediante tabla auxiliar de change time
 Prueba real Node/Python sobre la misma base, sin cuota.
 Seleccion de nueve ficheros P4: 127 aprobados/1 omitido por symlink Windows,
 18.44 s; history-index Node: 4 aprobados.
-Estado/Objetos/Actividad HTTP aun no conectados; otros endpoints y paridad pendientes.
+Publicado 6af85b7. Octavo bloque: /api/objetos nativo con etapas, costes,
+gates, filtros/busqueda/agrupacion/paginas y contadores/acciones. Estado readonly
+validado, corrupcion explicita y SharedVault requiere ProjectName.
+Modelos completos y trece consultas HTTP coinciden con Node real, con puertos
+efimeros detenidos al terminar. No ejecutar agentes ni certificar cuotas cero.
+Seleccion diez ficheros P4: 143 aprobados/1 omitido por symlink Windows,
+46.04 s; regresion Node objetos/indices/editor: 42 aprobados, 41.19 s.
+Estado/Desarrollo/Diseno/fichas HTTP y otros endpoints/paridad aun pendientes.
 
 ## P3 integrado por PR #25: pipeline nativo
 

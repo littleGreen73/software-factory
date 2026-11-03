@@ -82,7 +82,11 @@ trazabilidad de RF/spec/FR/tareas con sus huecos, desde un snapshot SQLite
 consistente. Tambien indexan incrementalmente consumo, actividad y ejecuciones:
 un registro final incompleto espera mas bytes; una linea completa corrupta
 no se ignora ni hace avanzar la cache. Los JSONL originales no se modifican.
-Todavia no sustituyen las vistas Estado/Objetos/Actividad del servidor Node.
+La API experimental ya ofrece `/api/objetos` con tareas/specs, etapas,
+coste, gates y filtros/paginas compatibles. Si el estado esta corrupto se
+informa con 503, sin presentarlo como motor inactivo; en bovedas compartidas
+se exige ProjectName para filtrar propiedad. Es solo lectura y no lanza agentes.
+Todavia no sustituye las vistas Estado/Desarrollo/Diseno/Actividad del servidor Node.
 
 ## 1. Qué hace y qué no hace
 

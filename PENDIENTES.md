@@ -183,7 +183,22 @@ symlink Windows (18.44 s). `node --test --test-timeout=120000
 engine\tests\history-index.test.js`: 4 aprobados. Prueba Node/Python real sobre
 la misma DB; filas corruptas/NaN/Unicode invalido y limite 4 MiB preservados.
 Las bibliotecas aun no estan conectadas al HTTP de consumo/live/chat.
-P4 parcial: faltan agregados/modelos HTTP de dashboard, mutaciones, jobs,
+Septimo bloque publicado 6af85b7.
+Octavo bloque P4: /api/objetos nativo conectado a snapshots/metadatos/consumo;
+etapas de tareas/specs, coste desconocido, pausas, manuales, gates fase/Depende
+y excepcion urgente (no omite aprobar spec). Filtros, busqueda, agrupacion,
+paginacion/contadores/acciones y respuesta completa legacy.
+Estado corrupto bloquea con 503 y se conserva; SharedVault sin ProjectName
+falla con 409 en vez de mostrar tareas ajenas. Lectura sin ejecutar agentes.
+Oraculo compara modelos completos de todas las etapas y pausas, con/sin
+scope compartido. Trece consultas HTTP comparadas con el servidor Node real
+(puerto efimero y detenido), incluidas opciones vacias y pagina fuera de rango.
+Seleccion anterior mas test_objects.py: 143 aprobados / 1 omitido por symlink
+Windows, 46.04 s. Regresion `node --test --test-timeout=120000
+engine\tests\objetos.test.js engine\tests\document-index.test.js
+engine\tests\history-index.test.js engine\tests\editor-unico.test.js`:
+42 aprobados en 41.19 s. Sin cuota/proyectos reales; API aun experimental.
+P4 parcial: faltan Estado/Desarrollo/Diseno/fichas HTTP, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
@@ -215,7 +230,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki nativos, metadata, STATUS declarado y trazabilidad | Seleccion P4: 108 aprobados/1 omitido. Node indice/objetos: 33 aprobados. Faltan agregados HTTP, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos HTTP nativos, metadata, STATUS/trazabilidad e historial incremental | Seleccion P4: 143 aprobados/1 omitido. Node relacionado: 42 aprobados. Faltan Estado/Desarrollo/Diseno/fichas, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 
