@@ -2,6 +2,8 @@ import { E, getJson, postJson, toast } from './ui.js';
 import { DESIGN_STAGES, DEV_STAGES } from './stages.js';
 import { DEMO, PASOS, evaluar, initialProgress, loadProgress, saveProgress, transition } from './tutorial-model.js';
 
+export const diagnosticRuntime = data => data.python ? `Python ${data.python}` : `Node ${data.node}`;
+
 // Tutorial interactivo: un panel guía (no modal) que recorre el panel real sobre el proyecto «demo» que genera él mismo.
 // app = { vista(), proyecto(), seleccionar(nombre), recargar() }
 export function bindTutorial(app) {
@@ -94,7 +96,7 @@ export function bindTutorial(app) {
       const data = await getJson('/api/diagnostics');
       if (mode !== 'diagnostics' || !dialog.open) return;
       diagnosticsResult = data;
-      dialog.querySelector('#tutorial-diagnostics').innerHTML = `<strong>Versión ${E(data.application.version)} · ${E(data.platform)} · Node ${E(data.node)}</strong><ul>${data.tools.map(t => `<li>${E(t.name)}: ${t.available ? 'disponible' : 'no encontrado o no ejecutable'}</li>`).join('')}</ul><details><summary>Revisar todos los datos de la descarga</summary><pre>${E(JSON.stringify(data, null, 2))}</pre></details>`;
+      dialog.querySelector('#tutorial-diagnostics').innerHTML = `<strong>Versión ${E(data.application.version)} · ${E(data.platform)} · ${E(diagnosticRuntime(data))}</strong><ul>${data.tools.map(t => `<li>${E(t.name)}: ${t.available ? 'disponible' : 'no encontrado o no ejecutable'}</li>`).join('')}</ul><details><summary>Revisar todos los datos de la descarga</summary><pre>${E(JSON.stringify(data, null, 2))}</pre></details>`;
       dialog.querySelector('[data-tutorial="export-diagnostics"]').disabled = false;
     } catch (e) {
       if (mode === 'diagnostics' && dialog.open) dialog.querySelector('#tutorial-diagnostics').textContent = `No se pudo obtener el diagnóstico: ${e.message}`;

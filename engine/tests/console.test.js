@@ -86,7 +86,7 @@ test('lista de acciones: solo las cerradas, y «run» avisa de que gasta cuota',
 test('execution preview reads actual configuration without running actions or writing chat', async () => {
   const file = path.join(home, 'factory.psd1'), original = fs.readFileSync(file, 'utf8');
   try {
-    fs.writeFileSync(file, "@{ Provider='codex'; Providers=@{ reviewer='copilot' }; Models=@{ builder='modelo' }; ProviderFallback=@('claude'); MaxCallsPerProject=2; AutoPR=$true; AutoMergeBajo=$true; PrRemote='publicacion'; PrivateValue='secret-not-in-preview' }");
+    fs.writeFileSync(file, "@{ Provider='codex'; Providers=@{ reviewer='copilot' }; Models=@{ builder='modelo' }; ProviderFallback=@('claude'); MaxCallsPerProject=2; AutoPR=$true; AutoMergeBajo=$true; PrRemote='publicacion'; TestCmd='echo review-only'; PrivateValue='secret-not-in-preview' }");
     const r = await post('/api/console/preview', { project: 'p', action: 'run', args: { max: 1 } });
     assert.equal(r.status, 200);
     assert.equal(r.json.providers.builder.provider, 'codex');
@@ -98,6 +98,7 @@ test('execution preview reads actual configuration without running actions or wr
     assert.equal(r.json.config.autoMergeBajo, true);
     assert.doesNotMatch(JSON.stringify(r.json), /secret-not-in-preview|PrivateValue/);
     assert.match(executionReviewText(r.json), /AutoPR: activo/);
+    assert.match(executionReviewText(r.json), /TestCmd: echo review-only/);
     assert.equal((await request('GET', '/api/console/actions')).json.actual, null);
     const chat = await post('/api/console/preview', { project: 'p', action: 'chat', args: { conv: 'preview1', mensaje: 'no escribir' } });
     assert.equal(chat.status, 200);

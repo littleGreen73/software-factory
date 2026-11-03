@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PASOS, TUTORIAL_KEY, ETAPAS_MOTOR, initialProgress, normalizeProgress, transition, evaluar, loadProgress, saveProgress } from '../dashboard/tutorial-model.js';
 import { diagnostics, TOOL_NAMES } from '../dashboard/diagnostics.js';
+import { diagnosticRuntime } from '../dashboard/tutorial.js';
+
+test('diagnostic runtime label reflects Python without changing the existing Node display', () => {
+  assert.equal(diagnosticRuntime({ python: '3.12.10', node: null }), 'Python 3.12.10');
+  assert.equal(diagnosticRuntime({ node: 'v24.0.0' }), 'Node v24.0.0');
+});
 
 // Foto «todo hecho» y cómo debe verse cada paso para darse por cumplido
 const listo = {

@@ -469,6 +469,22 @@ ruta de copia. Recuperacion manual, no desbloqueo automatico ni cambio a PS
 como atajo. Manifiesto durable de Snapshot, recuperacion automatizada y
 guardia equivalente al cambiar de motor siguen antes del corte.
 P4 no cerrada; P5/P6 no iniciados.
+Vigesimosexto publicado 207674a; CI 41704543810 en curso.
+
+Vigesimoseptimo CERRADO localmente: diagnostico nativo autenticado, sin
+PowerShell/Node como backend ni ejecucion de herramientas/proveedores.
+Descubre disponibilidad, runtime Python y metadata/hash de prompts; no
+exporta rutas, secretos ni contenido, ni certifica sesion o cuota.
+Fallo de fuentes explicito 503. Metadata completa contrastada con Node real
+inyectando solo descubrimiento falso; HTTP autentica y no crea subprocess.
+UI muestra Python sin cambiar el fallback Node; confirmacion de run muestra
+TestCmd exacto (antes solo se mostraba para tests).
+33 pruebas diagnostics/api/contracts aprobadas (13.10 s), Node tutorial
+6 (0.41 s) y console 17 (38.86 s) aprobadas. Inventario revisado/regenerado,
+49 suites; tutorial amplía un caso, console conserva sus casos y añade
+asercion TestCmd. Smoke HTTP async 5680: diagnostics200/Python y sin token403,
+run revisado pausa auth exit2 sin cuota. Servidor detenido y puerto libre.
+Falta CI de este bloque, no paridad global.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya

@@ -182,7 +182,7 @@
     {
       "path": "engine/tests/console.test.js",
       "kind": "node",
-      "sha256": "e4df4f6ff9ed775560d938f8781585aee6c9d7b8ab0eff42f2dbb6a8ee3c02e9",
+      "sha256": "50ceb53d2151ccf768593ec8826d2da354b741df751d323327920b6af75c1599",
       "assertions": [
         "configured tests UI sends explicit confirmation after its reviewed preview",
         "lista de acciones: solo las cerradas, y «run» avisa de que gasta cuota",
@@ -1246,8 +1246,9 @@
     {
       "path": "engine/tests/tutorial.test.js",
       "kind": "node",
-      "sha256": "fb6003a9c8fc3c901096b0e742a4be3852049eff1001a4f64aa32536e106e9b9",
+      "sha256": "a3ed95006faa3d6eec94307dc2834a4fb39395091fb65ae869672055f0f6c0b9",
       "assertions": [
+        "diagnostic runtime label reflects Python without changing the existing Node display",
         "cada paso explica qué es y qué hacer, y tiene comprobación positiva y negativa",
         "no se avanza sin hacer el paso; evaluar lo marca y recorre todo el tutorial",
         "el demo nunca se guarda como proyecto al que volver; saltar y pausar conservan el progreso",

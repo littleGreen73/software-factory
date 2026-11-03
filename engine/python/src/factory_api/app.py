@@ -29,6 +29,7 @@ from .console_jobs import ConsoleJobs
 from .console_routes import router as console_routes
 from .provider_routes import router as provider_routes
 from .chat_routes import router as chat_routes
+from .diagnostics import router as diagnostics_routes
 from .markdown import MarkdownError
 
 STATIC = {
@@ -128,6 +129,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     app.include_router(design_writes)
     app.include_router(progress_parts)
     app.include_router(console_routes)
+    app.include_router(diagnostics_routes)
     app.include_router(provider_routes)
     app.include_router(chat_routes)
 

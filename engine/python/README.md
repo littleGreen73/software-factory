@@ -344,6 +344,19 @@ aprobados (37.18 s). Node console: 17 aprobados (35.95 s).
 Smoke async 5680: preview200/roles, sin token403, sin confirmacion400;
 worker pausa auth exit2, sin presupuesto ni llamada a proveedor.
 Servidor detenido, fixture retirada y puerto libre.
+Publicado 207674a; CI 41704543810 en curso.
+
+Bloque27 CERRADO localmente: /api/diagnostics nativo y autenticado, descubre
+comandos sin ejecutarlos y sin backend PS/Node. Runtime Python real,
+metadata/hash de prompts compatible con Node; sin rutas/secretos/contenido
+ni comprobacion de sesion/cuota. Errores de fuente explicitos 503.
+UI distingue Python/Node y muestra TestCmd tambien al confirmar run.
+33 pruebas diagnostics/api/contracts aprobadas (13.10 s); Node tutorial
+6 (0.41 s), console 17 (38.86 s). Inventario actualizado tras ampliar
+aserciones de esas dos suites, manteniendo 49 suites y los casos anteriores.
+Smoke async 5680: diagnostics200/Python y sin token403; run pausa auth exit2
+sin cuota. Servidor detenido, fixture retirada y puerto libre.
+No acredita aun paridad global ni cierre P4.
 
 ## P3 integrado por PR #25: pipeline nativo
 

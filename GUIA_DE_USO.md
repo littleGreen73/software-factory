@@ -95,6 +95,12 @@ Python bloquea nuevas ejecuciones: conserva la marca y las copias temporales,
 revisa/restaura la integridad y no cambies al motor PS como atajo. Una
 restauracion fallida conserva su ruta de copia en esa marca y en la salida.
 No se elimina automaticamente ni se declara recuperada la tarea.
+«Diagnostico local» ya tiene API Python nativa: descubre herramientas en
+PATH sin ejecutar proveedores ni PowerShell y muestra Python como runtime
+real. No comprueba inicio de sesion ni cuota ni exporta rutas, credenciales
+o contenido de prompts; solo sus versiones y hashes. Un prompt ilegible o
+excesivo produce un error visible. La confirmacion de `run` muestra tambien
+el TestCmd exacto, como la accion de tests.
 La configuracion experimental de proveedores ya tiene lectura enmascarada y
 guardar/borrar/proteger nativos, sin subprocess PowerShell para DPAPI.
 Guardar cifra los valores nuevos y los heredados en texto; un valor vacio al
