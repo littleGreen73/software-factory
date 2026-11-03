@@ -1,8 +1,10 @@
+import asyncio
 import logging
 import re
 import secrets
 import sqlite3
 import sys
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -23,6 +25,8 @@ from .design_routes import router as design_routes
 from .task_routes import router as task_routes
 from .design_writes import router as design_writes
 from .progress_parts import router as progress_parts
+from .console_jobs import ConsoleJobs
+from .console_routes import router as console_routes
 from .markdown import MarkdownError
 
 STATIC = {
@@ -50,10 +54,18 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
         read_json(engine / "package.json").get("version") != version
     ):
         raise ConfigurationError("Version de motor inconsistente")
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(app):
+        try:
+            yield
+        finally:
+            await asyncio.to_thread(app.state.console.close)
+
+    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.state.token = token
     app.state.registry = ProjectRegistry(registry_file or engine / "projects.json")
     app.state.engine, app.state.version = engine, version
+    app.state.console = ConsoleJobs()
     app.add_middleware(LocalSecurity, token=token, port=port, max_body=max_body)
 
     @app.exception_handler(HTTPException)
@@ -113,6 +125,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     app.include_router(task_routes)
     app.include_router(design_writes)
     app.include_router(progress_parts)
+    app.include_router(console_routes)
 
     @app.get("/{resource:path}")
     @app.post("/{resource:path}")

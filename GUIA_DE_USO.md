@@ -55,6 +55,15 @@ Si un directorio de trabajo es huerfano o pertenece a otra rama, se conserva
 y se exige recuperacion explicita en vez de borrarlo o adoptarlo.
 P4 tiene una API experimental con arranque explicito
 `python -m factory_api --experimental --registry <registro-de-pruebas.json>`.
+Su consola nativa experimental ofrece solo Estado, Contexto y
+Prompt de agente (lectura, sin llamada de IA). No ofrece acciones de ejecucion
+hasta conectar y verificar su runtime. Permite un trabajo a la vez, sondeo
+incremental y Parar; al cerrar el servidor se termina su worker propio.
+Retiene 20 trabajos en memoria, 2000 lineas de 500 unidades UTF-16 y limita
+salida a 4 MB y duracion a 60 s. Reiniciar pierde los trabajos consultables,
+no su registro de inicio/final en `.factory/console.log`, sin argumentos.
+Contexto rechaza enlaces internos y notas mayores de 1.6 MB en vez de
+ignorarlas o leerlas sin limite. Esta misma proteccion se aplica al contexto P3.
 Solo escucha en 127.0.0.1:5680; todas las llamadas API, incluidas lecturas,
 requieren token y Host/Origin validos. La UI envia ese token solo a rutas
 locales /api/ y rechaza redirecciones. No sustituir aun el servidor Node:

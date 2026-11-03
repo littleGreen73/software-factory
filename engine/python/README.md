@@ -175,7 +175,26 @@ Node recovery/methodology/server: 38 aprobados (9.35 s); revalidacion final de
 recovery/methodology: 14 aprobados (0.20 s). Inventario actual: 49 suites
 (21 PS + 28 Node); las 48 entradas originales permanecen identicas, la nueva
 suite de recuperacion se incorpora explicitamente con paridad pendiente.
-P4 sigue incompleto: faltan jobs/consola/chat/proveedores/tutorial y paridad.
+Bloque publicado 404438f, CI Windows 41680634755 aprobado:
+568 aprobados/50 omitidos (169.66 s), replay 26 aprobados (14.34 s).
+
+Consola nativa experimental: `/api/console/actions`, `preview`, `start`,
+`job` y `stop` ejecutan solo status/context/prompt mediante un
+subproceso Python propio; no wrappers PS/Node ni proveedores. Un trabajo
+simultaneo, 20 retenidos en memoria, timeout 60 s, 2000 lineas de 500 unidades
+UTF-16 y 4 MB de salida. El cierre de FastAPI termina el worker propio.
+`actions.actual` informa del trabajo activo. El historial en memoria no
+sobrevive al reinicio; `console.log` conserva
+inicio/final sin argumentos ni cuerpos. IDs desconocidos dan 404 explicito.
+El contexto compartido con P3 conserva saltos normalizados y exclusiones;
+rechaza enlaces internos y notas mayores de 1.6 MB, sin omitirlas en silencio.
+Seleccion consola/API: 38 aprobados (28.44 s), incluidos 19 casos nuevos.
+Regresion consola/pipeline/API: 68 aprobados (695.73 s), con los 17 casos
+iniciales de consola; los 19 finales estan en la seleccion de 38.
+Smoke HTTP real en 5680 con demo sintetico: tres workers correctos,
+token/Origin protegidos y run rechazado. Proceso detenido y fixture eliminada.
+CI del bloque pendiente. P4 sigue incompleto: faltan ejecuciones de
+consola/chat/proveedores/tutorial y paridad.
 
 ## P3 integrado por PR #25: pipeline nativo
 

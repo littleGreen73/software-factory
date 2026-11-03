@@ -25,6 +25,7 @@ from .results import parse_result
 from .selection import SPECS, TASKS
 from .storage import append_text, atomic_write, confined, read_json, write_json
 from .tools import MAX_FILE, SENSITIVE, WorkspaceTools
+from .context import context_pack
 
 SECRET = re.compile(
     r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|"
@@ -71,28 +72,7 @@ class Pipeline(Core):
         return confined(self.logs, state.id + suffix)
 
     def _context(self) -> str:
-        paths = ["03_Arquitectura_y_Codigo/CONVENCIONES.md",
-                 "02_Requisitos_y_Consultoria/PRINCIPIOS.md", "wiki/glosario.md"]
-        architecture = confined(self.vault, "03_Arquitectura_y_Codigo")
-        if architecture.is_dir():
-            paths.extend(str(path.relative_to(self.vault))
-                         for path in sorted(architecture.glob("DEC-*.md"))
-                         if not path.name.startswith("DEC-00")
-                         and path.stem not in self.config.ContextExclude)
-        parts = []
-        room = self.config.MaxContextChars
-        for relative in paths:
-            path = confined(self.vault, relative)
-            if not path.is_file():
-                continue
-            text = path.read_text(encoding="utf-8-sig")
-            part = f"\n=== {relative} ===\n{text}"
-            if len(part) > room:
-                parts.append(part[:room] + "\n[contexto recortado]")
-                break
-            parts.append(part)
-            room -= len(part)
-        return "".join(parts)
+        return context_pack(self.vault, self.config)
 
     def _task_spec(self, state: State, task_path: Path | None = None) -> str:
         if not state.spec:
