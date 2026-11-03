@@ -79,3 +79,12 @@ def test_corrupt_registry_does_not_disappear_as_empty(tmp_path):
     path.write_text("{broken")
     with pytest.raises(ValueError):
         ProjectRegistry(path).entries()
+
+
+def test_typed_configuration_errors_do_not_echo_private_values(tmp_path):
+    path = tmp_path / "factory.psd1"
+    path.write_text("@{ AgentTimeoutSec = 'private-invalid-value' }")
+    with pytest.raises(ConfigurationError) as caught:
+        load_configuration(path)
+    assert "private-invalid-value" not in str(caught.value)
+    assert "tipos y limites" in str(caught.value)

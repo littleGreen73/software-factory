@@ -58,7 +58,11 @@ P4 tiene una API experimental con arranque explicito
 Solo escucha en 127.0.0.1:5680; todas las llamadas API, incluidas lecturas,
 requieren token y Host/Origin validos. La UI envia ese token solo a rutas
 locales /api/ y rechaza redirecciones. No sustituir aun el servidor Node:
-solo esta probado el bloque de seguridad/configuracion; faltan endpoints.
+estan probados seguridad/configuracion y los endpoints de lectura, guardado,
+creacion/duplicado e indice de Documentos. Conserva BOM/CRLF y versiones del
+editor; guarda copia previa y rechaza cambios externos con 409. El indice
+SQLite sigue siendo derivado: una base corrupta se conserva para diagnostico,
+no se reinicia silenciosamente. Renombrado y otros endpoints siguen pendientes.
 
 ## 1. Qué hace y qué no hace
 

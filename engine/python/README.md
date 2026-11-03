@@ -14,6 +14,15 @@ funcionales y paridad HTTP. Produccion sigue en PS/Node.
 Bloque base: 123 pruebas Python aprobadas (38 P4 + 85 proveedores), 5 Node
 del editor y smoke HTTP real contra registro vacio, servidor detenido.
 Documentacion de comandos/resultados en PENDIENTES.md.
+Segundo bloque: Markdown nativo con versiones compatibles/BOM/CRLF,
+copias previas, conflicto 409, creacion exclusiva y duplicado. SQLite schema 2
+compatible con Node, FTS/paginacion SQL, enlaces y reconciliacion incremental;
+change time nativo Windows detecta modificaciones con mtime/tamano conservados.
+La prueba Python/Node abre la misma base y verifica reconstruccion de metadata
+de tareas. No reiniciar indices corruptos/versiones nuevas; error visible 503.
+Ultima seleccion documentos/API/configuracion: 61 aprobados / 1 omitido por
+privilegio symlink Windows, 17.46 s. Comando completo en PENDIENTES.md.
+Renombrado/dudas, modelos de dashboard y el resto de endpoints aun pendientes.
 
 ## P3 integrado por PR #25: pipeline nativo
 

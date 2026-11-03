@@ -111,7 +111,20 @@ engine\python\tests\test_provider_boundaries.py -q --tb=short --maxfail=1
 `node --test --test-timeout=120000 engine\tests\editor-unico.test.js`:
 5 aprobados. Smoke real del servidor en 5680 con registro sintetico vacio:
 token valido 200 y ausente/Origin ajeno 403; detenido al terminar.
-P4 parcial: faltan endpoints funcionales/indice/modelos, mutaciones, jobs,
+Segundo bloque P4: Documentos nativo (leer/guardar/nuevo/crear/duplicar)
+con versiones SHA1 compatibles, BOM/CRLF preservados, limite UTF-16 como JS,
+backups identificados y conflicto 409. Indice SQLite schema 2 compartido con
+Node: reconciliacion incremental, FTS, paginacion SQL, resolver/backlinks y
+deteccion de cambios externos aun conservando mtime/tamano en Windows.
+Se invalida metadata derivada modificada para que Node la regenere al volver;
+la prueba abre la misma base en ambos motores y comprueba titulo actualizado.
+Una base corrupta/nueva no se borra ni reinicia; API devuelve 503 explicito.
+`python -m pytest engine\python\tests\test_markdown.py
+engine\python\tests\test_document_index.py engine\python\tests\test_api.py
+engine\python\tests\test_configuration.py -q --tb=short --maxfail=1
+--durations=5 -o faulthandler_timeout=90`: 61 aprobados / 1 omitido
+(privilegio symlink Windows), 17.46 s. Sin proyectos/proveedores reales.
+P4 parcial: faltan renombrado/dudas, modelos de dashboard, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan

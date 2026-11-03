@@ -3,6 +3,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic import ValidationError
+
 from .models import Configuration
 from .storage import read_json
 
@@ -142,7 +144,10 @@ def load_configuration(path: Path) -> Configuration:
     for key in ("Providers", "Models", "ProviderModels"):
         if isinstance(values.get(key), dict):
             values[key] = {name.casefold(): value for name, value in values[key].items()}
-    return Configuration.model_validate(values)
+    try:
+        return Configuration.model_validate(values)
+    except ValidationError:
+        raise ConfigurationError("Configuracion no valida; revisa sus tipos y limites") from None
 
 
 @dataclass(frozen=True)

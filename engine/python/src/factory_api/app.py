@@ -1,6 +1,7 @@
 import logging
 import re
 import secrets
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -12,6 +13,8 @@ from starlette.exceptions import HTTPException
 from factory_core.configuration import ConfigurationError, ProjectRegistry
 from factory_core.storage import read_json
 from .security import LocalSecurity
+from .document_routes import router as document_routes
+from .markdown import MarkdownError
 
 STATIC = {
     name: ("text/css" if name.endswith(".css") else "text/javascript")
@@ -56,6 +59,20 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     async def config_error(request: Request, error: ConfigurationError):
         return JSONResponse({"error": str(error)}, status_code=409)
 
+    @app.exception_handler(MarkdownError)
+    async def markdown_error(request: Request, error: MarkdownError):
+        return JSONResponse({"error": str(error)}, status_code=error.status)
+
+    @app.exception_handler(FileNotFoundError)
+    async def missing(request: Request, error: FileNotFoundError):
+        return JSONResponse({"error": "No existe el recurso solicitado"}, status_code=404)
+
+    @app.exception_handler(sqlite3.DatabaseError)
+    async def database_error(request: Request, error: sqlite3.DatabaseError):
+        logger.error("Indice local no disponible (%s)", type(error).__name__)
+        return JSONResponse({"error": "Indice no disponible; conserva la base para diagnostico"},
+                            status_code=503)
+
     @app.exception_handler(Exception)
     async def internal_error(request: Request, error: Exception):
         logger.error("Fallo interno API (%s); no se incluyen datos de la solicitud", type(error).__name__)
@@ -76,6 +93,8 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     def index():
         text = (engine / "dashboard" / "index.html").read_text(encoding="utf-8")
         return HTMLResponse(text.replace("__TOKEN__", token))
+
+    app.include_router(document_routes)
 
     @app.get("/{resource:path}")
     @app.post("/{resource:path}")
