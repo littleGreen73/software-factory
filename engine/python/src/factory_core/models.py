@@ -87,6 +87,21 @@ class Configuration(CoreModel):
     Models: dict[str, str] = Field(default_factory=dict)
     ProviderModels: dict[str, str] = Field(default_factory=dict)
     AgentTimeoutSec: Annotated[int, Field(strict=True, ge=1, le=3600)] = 900
+    BaseBranch: str = Field(default="main", min_length=1)
+    TestCmd: str = Field(default="", max_length=10000)
+    BootstrapCommand: str = Field(default="", max_length=10000)
+    GateTimeoutSec: Annotated[int, Field(strict=True, ge=1, le=3600)] = 300
+    VerifyFindings: bool = False
+    DiffMatchesClaims: bool = True
+    MaxContextChars: Annotated[int, Field(strict=True, ge=1000, le=200000)] = 12000
+    MaxDiffChars: Annotated[int, Field(strict=True, ge=1000, le=1000000)] = 40000
+    ContextExclude: list[str] = Field(default_factory=lambda: ["DEC-01-Backlog-en-GitHub"])
+    ProtectedPaths: list[str] = Field(default_factory=lambda: [
+        ".github/*", ".env*", "package-lock.json", "factory.psd1",
+    ])
+    AutoPR: bool = False
+    PrRemote: str = "origin"
+    PrDraft: bool = True
 
     @field_validator("MaxCallsPerProject", "MaxCallsPerTask",
                      "MaxCostUSDPerProject", "MaxCostUSDPerTask", mode="before")

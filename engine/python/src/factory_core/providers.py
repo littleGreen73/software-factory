@@ -395,18 +395,22 @@ def make_model(config: ProviderConfig):
 
 async def invoke_api(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                      invocation: Invocation, *, model=None) -> str:
+    from anyio import ClosedResourceError
     from pydantic_ai import Agent
     from pydantic_ai.exceptions import ModelHTTPError
     from pydantic_ai.models.wrapper import WrapperModel
     from pydantic_ai.usage import UsageLimits
 
+    deadline = asyncio.get_running_loop().time() + config.timeout
+
     class AccountedModel(WrapperModel):
         async def request(self, messages, model_settings, model_request_parameters):
+            if asyncio.get_running_loop().time() >= deadline:
+                raise ProviderPaused("timeout", "Agente API supero el tiempo maximo total")
             reservation = invocation.reserve()
             start = time.monotonic()
             try:
-                async with asyncio.timeout(config.timeout):
-                    response = await super().request(messages, model_settings, model_request_parameters)
+                response = await super().request(messages, model_settings, model_request_parameters)
             except Exception as error:
                 invocation.complete(reservation, config, start, timed_out=isinstance(error, TimeoutError))
                 if isinstance(error, TimeoutError):
@@ -417,7 +421,8 @@ async def invoke_api(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                         raise ProviderPaused(reason, "API requiere cuota o autenticacion") from None
                 raise ProviderFailure("Fallo de API; detalle remoto omitido para proteger credenciales") from None
             except asyncio.CancelledError:
-                invocation.complete(reservation, config, start)
+                invocation.complete(reservation, config, start,
+                                    timed_out=asyncio.get_running_loop().time() >= deadline)
                 raise
             invocation.complete(reservation, config, start,
                                 input_tokens=response.usage.input_tokens,
@@ -429,6 +434,14 @@ async def invoke_api(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
         output_type=str, instructions=invocation.prompt.text,
         tools=tools.functions(), retries=1,
     )
-    async with agent:
-        result = await agent.run(prompt, usage_limits=UsageLimits(request_limit=24))
-        return result.output
+    timeout = asyncio.timeout_at(deadline)
+    try:
+        async with timeout:
+            async with agent:
+                result = await agent.run(prompt, usage_limits=UsageLimits(request_limit=24))
+                return result.output
+    except (TimeoutError, ClosedResourceError):
+        # PydanticAI/AnyIO can close graph channels while unwinding our cancellation.
+        if timeout.expired():
+            raise ProviderPaused("timeout", "Agente API supero el tiempo maximo total") from None
+        raise

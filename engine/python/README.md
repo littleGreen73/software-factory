@@ -1,4 +1,45 @@
-# P0: contratos y viabilidad Windows
+# Migracion Python: contratos, nucleo y pipeline
+
+## P3 implementado localmente: pipeline nativo
+
+Primer bloque probado: `Repository` crea/reutiliza el worktree de tarea sin
+borrar huerfanos ni cambiar branches ajenas. Merge local exige base limpia
+e inmutable y HEAD exacto aprobado por la puerta de tests.
+`Snapshot` respalda contenido y metadatos Git, incluidos staged/unstaged,
+ignorados, refs e indice; restaura si reviewer/verifier escribe aun si falla.
+Limite explicito de copia 512 MB; rechaza enlaces y conserva la copia si
+la restauracion falla. No es un sandbox de SO.
+`python -m pytest engine\python\tests\test_pipeline_repository.py -q
+--tb=short --maxfail=1`: 12 aprobados en el primer bloque.
+La revision ampliada de pipeline/repositorio/publicacion paso 48 pruebas;
+13 regresiones focalizadas posteriores aprobaron timeout total, cuatro JSON
+oracle, restauracion archivo/directorio, guardas Git y publicacion por SHA.
+Otras 129 pruebas aprobaron recuperacion de cierre en cuatro puntos,
+seleccion P1 y proveedores; los conjuntos se solapan y no deben sumarse.
+Ultima seleccion: 8 aprobados en 224.40 s para bootstrap, gate, E2E,
+entradas cambiadas, cuatro JSON oracle e inspeccion no destructiva.
+CI del head final pendiente; no se habilita el motor ni se afirma paridad completa.
+Primer CI P3: 273 aprobados / 49 omisiones / 1 fallo al cancelar el SDK en
+Python 3.12. Deadline unico y tratamiento acotado del cierre de canales
+verificados con 85 pruebas de proveedores aprobadas en 34.96 s:
+`python -m pytest engine\python\tests\test_providers.py
+engine\python\tests\test_provider_registry.py
+engine\python\tests\test_provider_boundaries.py -q --tb=short --maxfail=1
+--durations=5 -o faulthandler_timeout=90`. CI final pendiente.
+Sin API/CLI de produccion todavia. Guardas de publicacion requieren tanto
+AutoPR del proyecto como activacion explicita del llamador; ningun valor
+de proyectos reales se ha cambiado. Riesgo alto nunca se fusiona.
+
+`BootstrapCommand` es opcional, vacio por defecto y configurado por la persona,
+no por el agente. Se ejecuta dentro del worktree antes de `TestCmd`, con
+`GateTimeoutSec` y limite de salida por comando, y log separado
+`<id>-bootstrap.log`. Un fallo/timeout impide ejecutar o certificar tests.
+Cambios de HEAD, contenido versionado o entradas de revision invalidan el gate.
+`Repository.inspect_worktrees` informa registrados, ausentes, incompatibles
+y huerfanos sin borrar/adoptar/prunar: la limpieza destructiva queda excluida.
+El journal reanuda merge, auditoria, movimiento y retirada de estado sin
+duplicar ni sobrescribir tareas. Una recuperacion legacy invalida review/gate
+no demostrados. Los worktrees se conservan para inspeccion.
 
 ## P2: proveedores sin cuota real
 
@@ -38,6 +79,8 @@ Validacion local P0-P2: `python -m pytest engine\python -q --tb=short
 explicitas**, incluidos 82 casos P2. Se omiten 48 suites legacy, replay sin
 `--legacy` y symlink sin privilegio Windows. Pruebas P2 bloquean conexiones
 externas; SDK HTTP usa MockTransport. Esto no sustituye un piloto real.
+PR [#24](https://github.com/littleGreen73/software-factory/pull/24)
+integrado solo en la rama Python (084cbe1) con todos los checks verdes.
 
 Este directorio **no es un motor productivo** y no cambia la configuracion de
 ningun proyecto. Produccion sigue usando `engine\scripts\factory.ps1` y el
