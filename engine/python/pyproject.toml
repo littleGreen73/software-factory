@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "factory-parity-p0"
+version = "0.0.1"
+description = "Offline parity contracts and Windows feasibility probes; not a production engine"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra"
+markers = [
+  "legacy: executes an existing legacy suite with local fakes (explicit --legacy)",
+  "windows: requires Windows DPAPI or Windows runtime",
+]
