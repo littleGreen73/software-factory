@@ -82,8 +82,19 @@ Primera corrida P0-P4 detenida en prueba P3 bootstrap exit(7) con limite
 de 1 s; reproducido aislado. Arranque Windows medido 0.729-0.813 s.
 Test separa ahora exit code (30 s) y timeout real (1 s/sleep20), sin cambiar
 limites productivos. Ambos casos aprobados. Demoras Git/FS locales observadas;
-no se declara corrida completa aprobada ni paridad global, CI pendiente.
-Desarrollo/Diseno/fichas y demas endpoints/paridad siguen pendientes.
+el limite de esta corrida local queda registrado, sin paridad global.
+Decimo bloque publicado 5c7fa69; CI Windows 41662253748 aprobado en ese SHA:
+451 aprobados/49 omisiones explicitas, 78.48 s; replay sintetico separado
+26 aprobados, 9.47 s. No equivale a paridad de las 48 suites ni a Windows
+limpio del usuario.
+Undecimo bloque: /api/status y /api/watch nativos. Cola scoped sin depender
+de requisitos/specs, estado raw validado, logs/bitacora/registro con tail
+UTF-16 acotado y seguro, tests nativos; Git readonly acotado o git=0 sin repo.
+Watch opaco estable con change time de archivos/directorios Windows.
+Modelo HTTP completo sin Git contra Node real en ambos scopes.
+Seleccion development/objects/activity/Estado HTTP/document_index:
+45 aprobados, 203.09 s. Node server/live: 30 aprobados, 70.62 s.
+Diseno/fichas y demas endpoints/paridad siguen pendientes. No habilitar produccion.
 
 ## P3 integrado por PR #25: pipeline nativo
 

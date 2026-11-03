@@ -2,6 +2,7 @@ import os
 import json
 import re
 import sqlite3
+import stat as file_stat
 import unicodedata
 from datetime import datetime, timezone
 from functools import lru_cache
@@ -47,7 +48,9 @@ def change_time(path: Path, stat: os.stat_result) -> float:
 
     # Windows os.stat().st_ctime is historically creation time, not change time.
     kernel, basic_info = windows_file_info()
-    handle = kernel.CreateFileW(str(path), 0x80, 7, None, 3, 0x80, None)
+    # FILE_FLAG_BACKUP_SEMANTICS is required to read directory metadata on Windows.
+    flags = 0x80 | (0x02000000 if file_stat.S_ISDIR(stat.st_mode) else 0)
+    handle = kernel.CreateFileW(str(path), 0x80, 7, None, 3, flags, None)
     if handle == ctypes.c_void_p(-1).value:
         raise ctypes.WinError(ctypes.get_last_error())
     try:
@@ -190,12 +193,22 @@ class DocumentIndex:
             if row["excluded"]:
                 raise MarkdownError(503, "Documento estructurado demasiado grande; no se puede calcular el modelo")
             documents[row["ruta"]] = row["body"].removeprefix("\ufeff")
+        records = self._record_source(shared=shared, project=project, include_specs=True)
+        return ProjectSource(documents, records.tasks, records.specs, records.excluded_task_ids, records.task_times)
+
+    def task_source(self, *, shared: bool = False, project: str = "") -> ProjectSource:
+        with self.db:
+            self.db.execute("BEGIN")
+            return self._record_source(shared=shared, project=project, include_specs=False)
+
+    def _record_source(self, *, shared: bool, project: str, include_specs: bool) -> ProjectSource:
         tasks, specs, times = [], [], {}
         rows = self.db.execute("""SELECT r.ruta,r.kind,r.metadata,d.excluded,d.mtime FROM document_records r
             JOIN documents d ON d.ruta=r.ruta
+            WHERE r.kind='task' OR (? AND r.kind='spec')
             ORDER BY CASE json_extract(r.metadata,'$.k') WHEN 'pending' THEN 0
                 WHEN 'done' THEN 1 WHEN 'blocked' THEN 2 WHEN 'discarded' THEN 3 ELSE 4 END,
-                r.ruta COLLATE BINARY""")
+                r.ruta COLLATE BINARY""", (include_specs,))
         for row in rows:
             if row["excluded"]:
                 raise MarkdownError(503, "Documento estructurado demasiado grande; no se puede calcular el modelo")
@@ -217,7 +230,7 @@ class DocumentIndex:
         excluded = frozenset(record["id"] for record in tasks
                              if shared and project and record.get("proyecto")
                              and record["proyecto"] != project)
-        return ProjectSource(documents, [record for record in tasks if record["id"] not in excluded],
+        return ProjectSource({}, [record for record in tasks if record["id"] not in excluded],
                              [record for _, record in sorted(specs)], excluded, times)
 
     @staticmethod

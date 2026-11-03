@@ -1,6 +1,7 @@
 import math
 import re
 import subprocess
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -10,9 +11,16 @@ from .markdown import MarkdownError
 from .records import ProjectSource, norm_phase, tec_records
 
 
-def git_snapshot(target: Path, base_branch: str = "main") -> dict:
+@contextmanager
+def read_repository(target: Path):
     try:
-        repo = Repository(target, timeout=8, output_limit=4_000_000)
+        yield Repository(target, timeout=8, output_limit=4_000_000)
+    except (RepositoryError, OSError, subprocess.TimeoutExpired):
+        raise MarkdownError(503, "No se pudo auditar Git; conserva target y revisa su disponibilidad") from None
+
+
+def git_snapshot(target: Path, base_branch: str = "main") -> dict:
+    with read_repository(target) as repo:
         branches = repo.git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines()
         base = base_branch
         if base not in branches:
@@ -23,8 +31,6 @@ def git_snapshot(target: Path, base_branch: str = "main") -> dict:
         return dict(log=repo.git("log", "--all", "--format=%h|%cI|%s", "-n", "1000").strip(),
                     ramas=repo.git("branch", "--list", "factory/*", "--no-merged", base).strip(),
                     status=repo.git("--no-optional-locks", "status", "--porcelain").strip())
-    except (RepositoryError, OSError, subprocess.TimeoutExpired):
-        raise MarkdownError(503, "No se pudo auditar Git; conserva target y revisa su disponibilidad") from None
 
 
 def _iso(value: datetime) -> str:

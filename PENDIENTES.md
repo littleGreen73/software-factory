@@ -234,9 +234,24 @@ Windows, 160.95 s. Tras el ultimo ajuste, seleccion State/objetos/indice/records
 56 aprobados, 229.00 s. Node relacionado: 40 aprobados.
 Git/FS del host ha mostrado demoras largas (incluido wait de 90 s); no se
 han aumentado limites productivos ni detenido procesos ajenos.
-La corrida completa P0-P4 no se da por aprobada: queda contrastar en CI
-Windows, workflow python-p0.yml disponible por dispatch. No paridad global.
-P4 parcial: faltan Desarrollo/Diseno/fichas HTTP, mutaciones, jobs,
+Decimo bloque publicado 5c7fa69. CI Windows completo nativo APROBADO:
+41662253748, head 5c7fa69ccfa43e3d0a2077e0e3f0941ed956927a.
+451 aprobados/49 omitidos (48 legacy sin --legacy y replay diferido), 78.48 s;
+replay sintetico separado: 26 aprobados, 9.47 s. No proveedores reales.
+No se declara paridad de las 48 suites legacy ni Windows limpio de usuario.
+Undecimo bloque CERRADO localmente: /api/status y /api/watch nativos.
+Cola con propiedad compartida/sinProyecto/enEspera; metadata aislada de
+requisitos/specs que esta vista no necesita. Estado raw validado sin inventar
+campos; logs/bitacora/registro con cola UTF-16 acotada y sin surrogate partido.
+Watch opaco/estable con change time (tambien directorios Windows), detecta
+configuracion reescrita conservando mtime/tamano. Rutas internas enlazadas
+rechazadas. Git local solo lectura, ocho segundos/4 MB por comando, errores
+explicitos; git=0 funciona antes de preparar target. Muestra tests nativos.
+Modelo HTTP completo sin Git contra Node real, con/sin boveda compartida.
+Seleccion development/objects/activity/Estado HTTP/document_index:
+45 aprobados, 203.09 s. `node --test --test-timeout=120000
+engine\tests\server.test.js engine\tests\live.test.js`: 30 aprobados, 70.62 s.
+P4 parcial: faltan Diseno/fichas HTTP, mutaciones, jobs,
 chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
@@ -268,7 +283,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos/Actividad/Estado HTTP nativos; decimo bloque verificado localmente en su alcance | P4 previo al aislamiento final: 173 aprobados/1 omitido; ajuste final: 56 aprobados; 40 Node relacionados. CI completo pendiente. Faltan Desarrollo/Diseno/fichas, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin; Documentos/Wiki/Objetos/Actividad/Estado/Desarrollo/watch HTTP nativos | CI del decimo: 451 aprobados/49 omitidos y replay 26 aprobados; undecimo: seleccion local 45 aprobados/30 Node. Faltan Diseno/fichas, mutaciones, jobs/chat/proveedores/tutorial y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 

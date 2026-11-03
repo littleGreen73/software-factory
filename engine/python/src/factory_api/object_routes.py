@@ -34,7 +34,9 @@ def read_state(home: Path) -> dict | None:
         return None
     try:
         value = read_json(path)
-        return DisplayState.model_validate(value).model_dump() if value is not None else None
+        if value is not None:
+            DisplayState.model_validate(value)
+        return value
     except FileNotFoundError:
         return None
     except ValueError:

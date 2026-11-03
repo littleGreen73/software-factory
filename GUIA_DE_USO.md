@@ -97,7 +97,12 @@ preparado, falla la consulta o falta la base, se informa con 503/409 en lugar
 de mostrar un repositorio limpio ficticio. No clona ni inicializa al consultar.
 Los partes se leen en el snapshot de Estado; un parte excesivo se informa
 alli sin bloquear la lista de Objetos, que no depende de esos partes.
-Todavia no sustituye Desarrollo/Diseno ni el servidor Node productivo.
+`/api/status` ofrece Desarrollo (cola, estado, logs, tests y ramas/commits).
+Con `git=0` la cola funciona aunque target no este preparado. La consulta Git
+explicita falla con error si no esta disponible; no inventa ramas/commits.
+Los logs se muestran como colas acotadas, con elipsis si estan recortados.
+`/api/watch` da una firma opaca que el cliente compara para detectar cambios.
+Todavia no sustituye Diseno, todas las acciones ni el servidor Node productivo.
 
 ## 1. Qué hace y qué no hace
 
