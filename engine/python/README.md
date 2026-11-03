@@ -1,6 +1,21 @@
 # Migracion Python: contratos, nucleo y pipeline
 
-## P3 implementado localmente: pipeline nativo
+## P4 en desarrollo: API local
+
+Base experimental en `factory_api`: 127.0.0.1, token aleatorio por arranque,
+Host/Origin exactos incluso para HTML, sin CORS abierto, JSON estricto y
+limites de cuerpo. Los GET tambien requieren token; UI usa rutas locales
+y rechaza redirecciones. Registro y configuracion PSD1 se leen nativamente
+como literales; nunca se evalua PowerShell ni se interpolan variables.
+
+`python -m factory_api --experimental --registry <registro-de-pruebas.json>`
+arranca en 5680. No sustituir el servidor productivo: faltan endpoints
+funcionales y paridad HTTP. Produccion sigue en PS/Node.
+Bloque base: 123 pruebas Python aprobadas (38 P4 + 85 proveedores), 5 Node
+del editor y smoke HTTP real contra registro vacio, servidor detenido.
+Documentacion de comandos/resultados en PENDIENTES.md.
+
+## P3 integrado por PR #25: pipeline nativo
 
 Primer bloque probado: `Repository` crea/reutiliza el worktree de tarea sin
 borrar huerfanos ni cambiar branches ajenas. Merge local exige base limpia
@@ -18,14 +33,17 @@ Otras 129 pruebas aprobaron recuperacion de cierre en cuatro puntos,
 seleccion P1 y proveedores; los conjuntos se solapan y no deben sumarse.
 Ultima seleccion: 8 aprobados en 224.40 s para bootstrap, gate, E2E,
 entradas cambiadas, cuatro JSON oracle e inspeccion no destructiva.
-CI del head final pendiente; no se habilita el motor ni se afirma paridad completa.
+CI del head final 8897b7f aprobado; no se habilita el motor ni se afirma paridad completa.
 Primer CI P3: 273 aprobados / 49 omisiones / 1 fallo al cancelar el SDK en
 Python 3.12. Deadline unico y tratamiento acotado del cierre de canales
 verificados con 85 pruebas de proveedores aprobadas en 34.96 s:
 `python -m pytest engine\python\tests\test_providers.py
 engine\python\tests\test_provider_registry.py
 engine\python\tests\test_provider_boundaries.py -q --tb=short --maxfail=1
---durations=5 -o faulthandler_timeout=90`. CI final pendiente.
+--durations=5 -o faulthandler_timeout=90`.
+PR #25 integrado solo a integracion (b26caaa3), con CI verde:
+Python 41645129627 (276 aprobados/49 omisiones y replay 26 aprobados),
+PS+Node 41645129569 y linkage 41645129894.
 Sin API/CLI de produccion todavia. Guardas de publicacion requieren tanto
 AutoPR del proyecto como activacion explicita del llamador; ningun valor
 de proyectos reales se ha cambiado. Riesgo alto nunca se fusiona.

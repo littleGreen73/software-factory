@@ -39,15 +39,19 @@ export function ring(pct, size, cls) {
 }
 
 const token = () => document.querySelector('meta[name="factory-token"]')?.content || '';
+const apiUrl = url => {
+  if (typeof url !== 'string' || !url.startsWith('/api/')) throw new Error('Solo se permiten rutas locales de la API');
+  return url;
+};
 
 export async function getJson(url) {
-  const r = await fetch(url, { cache: 'no-store' });
+  const r = await fetch(apiUrl(url), { cache: 'no-store', redirect: 'error', headers: { 'x-factory-token': token() } });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
 export async function postJson(url, body) {
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-factory-token': token() }, body: JSON.stringify(body) });
+  const r = await fetch(apiUrl(url), { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-factory-token': token() }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status, data: j });
   return j;

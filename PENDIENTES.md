@@ -32,7 +32,7 @@ verificador, independencia del revisor, cola global, agentes opcionales.
 
 **Decision vigente (2026-11-03):** el usuario reactiva la migracion a Python
 FastAPI + PydanticAI, anulando su aparcado anterior. P0 cerrado con excepcion
-autorizada; P1/P2 integrados solo en la rama Python y P3 verificado localmente.
+autorizada; P1-P3 integrados solo en la rama Python y P4 en desarrollo.
 PS+Node permanece en produccion hasta demostrar
 paridad. Se conserva la boveda Markdown y se previenen cambios de estado
 ficticios (`approve` no equivale a completar). Sin n8n ni codigo del ZIP Gemini.
@@ -89,17 +89,30 @@ solo el HEAD aprobado. Guards protegen Git/target del builder y el ambito
 de specs. Timeout de API total ademas del individual por request.
 BootstrapCommand vacio por defecto, con timeout/log y sin certificar tests
 si falla. Inspeccion no destructiva; no limpiar huerfanos automaticamente.
-P3 listo localmente para PR; CI final y paridad global pendientes.
-PR [#25](https://github.com/littleGreen73/software-factory/pull/25) abierto
-solo a integracion. Primer CI Python: 273 aprobados / 49 omisiones y 1 fallo
+PR [#25](https://github.com/littleGreen73/software-factory/pull/25) fusionado
+solo a integracion (b26caaa3). Primer CI Python: 273 aprobados / 49 omisiones y 1 fallo
 de timeout en Python 3.12/AnyIO al cancelar canales del SDK. Corregida carrera:
 un unico deadline total y normalizacion de ClosedResourceError solo si
 vence ese deadline. Regresion local de proveedores: 85 aprobados en 34.96 s;
 incluye negativos que no convierten errores prematuros en timeout.
-CI del nuevo head pendiente; no fusionar antes de verde.
+CI final del head 8897b7f aprobado: Python 41645129627 (276 aprobados /
+49 omisiones y replay 26 aprobados), PS+Node 41645129569 y linkage 41645129894.
 Git usa archivos de salida y desactiva gc/maintenance auto por llamada para
 evitar esperas por tuberias heredadas; no se modifica config de repositorios.
-P4-P6 no iniciados.
+P4 activo en `feat/py-p4-api`: base FastAPI/configuracion literal PSD1/registro
+sin ejecutar PS; token en GET/POST, Host/Origin exactos, JSON estricto,
+limites de entrada y allowlist estatica. UI autentica lecturas y bloquea URLs
+externas/redirecciones para no enviar token fuera.
+`python -m pytest engine\python\tests\test_configuration.py
+engine\python\tests\test_api.py engine\python\tests\test_providers.py
+engine\python\tests\test_provider_registry.py
+engine\python\tests\test_provider_boundaries.py -q --tb=short --maxfail=1
+--durations=5`: 123 aprobados en 33.23 s (38 P4 + 85 proveedores).
+`node --test --test-timeout=120000 engine\tests\editor-unico.test.js`:
+5 aprobados. Smoke real del servidor en 5680 con registro sintetico vacio:
+token valido 200 y ausente/Origin ajeno 403; detenido al terminar.
+P4 parcial: faltan endpoints funcionales/indice/modelos, mutaciones, jobs,
+chat, proveedores/tutorial y paridad HTTP. P5/P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
@@ -129,8 +142,8 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P0: cerrado con excepcion** | `engine\python`: inventario exhaustivo de 21 suites PS + 27 Node, entradas/salidas, persistencia y codigos; oracle sintetico + pytest; prototipos venv/embebido y DPAPI ctypes | Cerrado por orden del usuario sin Windows limpio; wheels/paridad nativa en limpio diferidos a P6. No habilita motor Python |
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
-| **P3: verificado localmente** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | Revisiones 48/13/129/8 aprobadas (solapadas); CI final pendiente. Alto riesgo no se fusiona; aprobar no evita tests. Huerfanos preservados |
-| P4: API local | FastAPI en 127.0.0.1, token, Host/Origin, limites/caminos; el dashboard actual consume el backend compatible | Contratos HTTP Node actuales y negativos; sin CORS abierto, no localhost bypass, no exposicion de credenciales |
+| **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
+| **P4: en desarrollo** | FastAPI en 127.0.0.1, token, Host/Origin, limites/caminos; el dashboard actual consume el backend compatible | Base API/configuracion: 38 casos aprobados; 123 con proveedores. Smoke HTTP real sin proyectos. Faltan endpoints funcionales y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 
