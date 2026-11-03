@@ -1,6 +1,45 @@
 # P0: contratos y viabilidad Windows
 
-Este directorio **no es un motor Python** y no cambia la configuracion de
+## P2: proveedores sin cuota real
+
+Dependencia declarada `pydantic-ai-slim[openai,anthropic,google]==1.107.9`;
+no se reutiliza el esqueleto Gemini. `ProviderRouter` esta desactivado por
+defecto. La activacion es una decision explicita del llamador, no la deteccion
+de una clave/CLI instalado. Pruebas exclusivamente FunctionModel/MockTransport
+y subprocesos Python falsos.
+
+Los adaptadores OpenAI/DeepSeek/Ollama, Anthropic y Google usan PydanticAI;
+cada request del modelo (incluidos rounds de herramientas/reintentos) reserva
+cuota ANTES de llamar. SDK sin retries ocultos: OpenAI/Anthropic max_retries=0,
+Google attempts=1. USD no medido se conserva desconocido. Las credenciales
+se descifran DPAPI CurrentUser justo para construir el cliente, sin modificar
+`os.environ`, ni serializar secretos a prompts/logs. Endpoints HTTPS salvo
+loopback; Ollama solo local; sin credenciales en URLs.
+
+CLI Claude/Codex/Copilot: subprocesos sin shell, salida JSON estructurada
+obligatoria, limite de salida/tiempo y parada del arbol por PID. Los shims
+Windows `.cmd/.bat/.ps1` se rechazan explicitamente; usar binario nativo
+validado o mantener PS hasta disponer de adaptador seguro. No es sandbox
+de SO: la integridad del repositorio requiere la capa P3.
+
+Herramientas Python: paths confinados sin enlaces/credenciales, maximo 200 KB
+por fichero y salida limitada. Solo builder/spec_writer escriben (spec_writer
+solo specs); reviewer/verifier/chat/asesores leen. No se ofrece shell,
+publicacion, git log, cambios de refs ni ejecucion de comandos del modelo.
+El motor P3 ejecutara los tests configurados, no el agente.
+
+Los marcadores legacy se convierten en resultados Pydantic; un resultado
+invalido reintenta una sola vez (reserva adicional) y falla explicitamente.
+Fallback solo por cuota/autenticacion; timeout o fallo no se disfraza de exito.
+P2 no cambia dashboard, proyecto registrado ni selector productivo.
+
+Validacion local P0-P2: `python -m pytest engine\python -q --tb=short
+--durations=8 -o faulthandler_timeout=90`, **217 aprobados / 50 omisiones
+explicitas**, incluidos 82 casos P2. Se omiten 48 suites legacy, replay sin
+`--legacy` y symlink sin privilegio Windows. Pruebas P2 bloquean conexiones
+externas; SDK HTTP usa MockTransport. Esto no sustituye un piloto real.
+
+Este directorio **no es un motor productivo** y no cambia la configuracion de
 ningun proyecto. Produccion sigue usando `engine\scripts\factory.ps1` y el
 dashboard Node. La arquitectura destino aprobada es FastAPI + PydanticAI +
 boveda Markdown + CLI, con Ollama y notificaciones opt-in; sin n8n.
@@ -16,8 +55,8 @@ y recibir una orden explicita del usuario. La fase P0 limpia vive en
 reescritura forzada. P0 cerrado por orden del usuario con Windows limpio,
 wheelhouse y paridad nativa en limpio diferidos a P6 antes del corte.
 P1 implementado y verificado localmente en `feat/py-p1-nucleo`;
-PR [#23](https://github.com/littleGreen73/software-factory/pull/23) abierto
-hacia integracion (resultado CI en sus checks). No habilita el motor Python productivo.
+PR [#23](https://github.com/littleGreen73/software-factory/pull/23) fusionado
+solo hacia integracion con CI verde (b4add1e). No habilita el motor Python productivo.
 
 `factory_core` contiene modelos Pydantic y seleccion offline compatible con
 las 8 salidas completas `next` del oracle. 42 pruebas de modelos/seleccion

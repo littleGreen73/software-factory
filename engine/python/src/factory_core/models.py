@@ -80,6 +80,13 @@ class Configuration(CoreModel):
     MaxCallsPerTask: CounterInt = 0
     MaxCostUSDPerProject: Amount = 0.0
     MaxCostUSDPerTask: Amount = 0.0
+    Provider: str = "claude"
+    Providers: dict[str, str] = Field(default_factory=dict)
+    ProviderFallback: list[str] = Field(default_factory=list)
+    Model: str | None = None
+    Models: dict[str, str] = Field(default_factory=dict)
+    ProviderModels: dict[str, str] = Field(default_factory=dict)
+    AgentTimeoutSec: Annotated[int, Field(strict=True, ge=1, le=3600)] = 900
 
     @field_validator("MaxCallsPerProject", "MaxCallsPerTask",
                      "MaxCostUSDPerProject", "MaxCostUSDPerTask", mode="before")

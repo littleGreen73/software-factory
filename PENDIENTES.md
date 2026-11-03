@@ -41,6 +41,36 @@ LangWatch; multiusuario/backend central. n8n no forma parte del destino ligero.
 
 ### Migracion strangler P0-P6 (orden vigente)
 
+**Orden automatica vigente:** implementar P2-P6 consecutivas sin preguntas,
+cada fase con rama/PR a integracion. Fusion de fases permitida solo con CI
+verde. Nunca main. P1 #23 fusionado en integracion (b4add1e); P2 en
+`feat/py-p2-proveedores`. Cero llamadas reales; se usan dobles locales.
+Los bloqueos humanos se documentan sin certificar paridad inexistente.
+
+### Requiere usuario
+
+- Antes de corte: VM/equipo Windows limpio, wheelhouse offline y paridad
+  nativa en limpio. Diferidos de P0, no se sustituyen por CI Windows.
+- Antes de activar cuota real: consentimiento de piloto y presupuesto.
+  Los adaptadores Python permanecen desactivados por defecto.
+- Distribucion: identidad/custodia de firma, canal/rotacion y condiciones
+  legales/licencias. No generar identidades ni aceptar contratos por el usuario.
+- CLI Windows: preferir ejecutables nativos; shims `.cmd/.bat/.ps1` no se
+  ejecutan automaticamente desde Python (evita shell ambiguo). Mantener PS
+  productivo hasta validar una distribucion CLI segura, sin modificar remotos.
+
+### Estado de fases automaticas
+
+P2 implementado y validado localmente: PydanticAI con contabilidad por cada
+request (incluidos rounds de herramientas y formato), adaptadores
+API/CLI/Ollama, registro DPAPI, allowlist por rol, prompts versionados y
+contratos tipados. `python -m pytest engine\python -q --tb=short --durations=8
+-o faulthandler_timeout=90`: 217 aprobados / 50 omitidos explicitamente
+(48 suites legacy, replay sin --legacy y symlink sin privilegios).
+Incluye 82 casos P2. HTTP simulado y red externa bloqueada en sus pruebas;
+subprocesos CLI falsos. No se acredita piloto real ni paridad global.
+PR/CI P2 pendientes de publicar; P3-P6 no iniciados.
+
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
 integrados. Nunca fusionar esta integracion en main hasta completar el motor
@@ -60,15 +90,15 @@ cola global espera/reutiliza su propietario, FileShare.None PS/Python,
 escritura atomica, pausas, riesgo, logs, reservas/coste desconocido/topes,
 concurrencia entre procesos y recuperacion tras muerte del propietario.
 Main permanece d1b97e2 sin Python. PR [#23](https://github.com/littleGreen73/software-factory/pull/23)
-abierto hacia `integracion/python-engine`; resultado remoto en sus checks.
+fusionado hacia `integracion/python-engine` con CI verde (b4add1e).
 Commits de implementacion: dba6013 y dd14e6b. No hay
 proveedores ni pipeline Python productivo; no se declara paridad completa.
 
 | Fase | Alcance | Puerta para avanzar/cortar |
 |---|---|---|
 | **P0: cerrado con excepcion** | `engine\python`: inventario exhaustivo de 21 suites PS + 27 Node, entradas/salidas, persistencia y codigos; oracle sintetico + pytest; prototipos venv/embebido y DPAPI ctypes | Cerrado por orden del usuario sin Windows limpio; wheels/paridad nativa en limpio diferidos a P6. No habilita motor Python |
-| **P1: nucleo implementado, PR #23 abierto** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados. CI en checks del PR. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
-| P2: proveedores | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | Fakes locales de todos los adaptadores; no shell arbitrario ni secretos; reserva por llamada, USD desconocido no gratuito |
+| **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
+| **P2: validado localmente, publicacion pendiente** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas. Fakes locales, sin shell arbitrario ni secretos; reserva por llamada, USD desconocido no gratuito |
 | P3: pipeline | Worktrees, spec/build/review/gate/cierre, reviewer independiente, verifier y review-integrity | Replay E2E + fallos/reintentos/timeout; reviewer no puede editar; alto riesgo no se fusiona; aprobar no evita tests |
 | P4: API local | FastAPI en 127.0.0.1, token, Host/Origin, limites/caminos; el dashboard actual consume el backend compatible | Contratos HTTP Node actuales y negativos; sin CORS abierto, no localhost bypass, no exposicion de credenciales |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
