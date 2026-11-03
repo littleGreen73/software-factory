@@ -29,6 +29,19 @@ con PS y recuperacion al morir un proceso). Lote conjunto P0+P1: 135 aprobados;
 las 48 suites legacy, su replay y el symlink local sin privilegios se omiten
 explicitamente en ese comando. El presupuesto desconocido no se cuenta como
 cero, y reanudar no devuelve cuota. API/CLI/proveedores vendran en P2-P5.
+La orden actual autoriza implementar automaticamente P2-P6 e integrar sus
+PR solo en `integracion/python-engine` con CI verde. P1 ya esta integrado;
+el motor PS sigue productivo. No hay consentimiento para proveedores reales
+ni para un corte a main. Pendientes humanos: `PENDIENTES.md`, Requiere usuario.
+P2 implementa una biblioteca de proveedores PydanticAI (OpenAI, Anthropic,
+Google, DeepSeek y Ollama local) y CLI, todavia sin conectar al dashboard.
+Se activa solo explicitamente, con modelos declarados y registro DPAPI;
+no interpreta la presencia de credenciales como permiso de gasto.
+Cada llamada de herramientas, retry y fallback cuenta en el presupuesto;
+timeout/auth/cuota son pausas, no respuestas validas. Los roles de revision
+y chat son de lectura. CLI Windows requiere binario nativo (no shims shell).
+Validacion offline conjunta P0-P2: 217 aprobados / 50 omisiones explicitas;
+no habilita `Engine=py` ni acredita Windows limpio/piloto consentido.
 
 ## 1. Qué hace y qué no hace
 

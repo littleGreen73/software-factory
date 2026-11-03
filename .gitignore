@@ -10,3 +10,4 @@ engine/providers.json
 **/*.pyc
 engine/python/.venv/
 engine/python/build/
+engine/python/src/*.egg-info/

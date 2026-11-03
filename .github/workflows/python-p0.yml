@@ -1,4 +1,4 @@
-name: Python P0 and P1 contracts
+name: Python migration contracts
 on:
   pull_request:
   workflow_dispatch:
