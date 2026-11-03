@@ -9,13 +9,17 @@ de Estado ejecuta sus lecturas Git en paralelo dentro del worker y conserva
 la caché de 30 s. Un cambio de archivos sin `git add` puede tardar hasta ese
 límite en reflejarse. Las mediciones en `demo` no certifican los demás proyectos.
 
-**Migracion aprobada (P0, 2026-11-03):** se prepara un nucleo Python con
+**Migracion aprobada (P1, 2026-11-03):** se prepara un nucleo Python con
 FastAPI/PydanticAI, conservando el motor PowerShell y el dashboard actuales
 hasta superar la paridad. `engine\python` contiene contratos y prototipos
 offline, no un motor alternativo: no cambies `factory.psd1` ni intentes
 `Engine=py` todavia. Pruebas, riesgos y empaquetado Windows en
 [P0: contratos y viabilidad](engine/python/README.md); fases P1-P6 en
-[PENDIENTES.md](PENDIENTES.md). No se han usado proveedores reales en P0.
+[PENDIENTES.md](PENDIENTES.md). No se han usado proveedores reales en P0/P1.
+P0 cerrado por decision del usuario con Windows limpio/wheelhouse/paridad
+nativa en limpio diferidos al corte. P1 tiene modelos y seleccion offline;
+no cambia los comandos de uso ni habilita `Engine=py`. Solo la integracion
+Python recibe estos cambios, nunca `main` sin orden explicita.
 
 ## 1. Qué hace y qué no hace
 

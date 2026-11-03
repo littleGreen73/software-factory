@@ -13,7 +13,15 @@ desde main despues de integrar F5 y rendimiento. Sus PR nunca apuntan a
 main. No fusionar la integracion en main hasta completar el motor Python
 y recibir una orden explicita del usuario. La fase P0 limpia vive en
 `feat/py-p0-contratos`; `feat/py-core` se conserva como historial, sin
-reescritura forzada. Windows limpio sigue pendiente y P1 no se inicia.
+reescritura forzada. P0 cerrado por orden del usuario con Windows limpio,
+wheelhouse y paridad nativa en limpio diferidos a P6 antes del corte.
+P1 en curso en `feat/py-p1-nucleo`; no habilita el motor Python productivo.
+
+`factory_core` contiene modelos Pydantic y seleccion offline compatible con
+las 8 salidas completas `next` del oracle. 42 pruebas de modelos/seleccion
+aprobadas. Lectura de estado conserva metadatos PS; claves Markdown son
+case-insensitive como `-match` de PowerShell. IDs que puedan escapar de
+directorios fallan explicitamente. Proveedores, pipeline y API vendran despues.
 
 ## Contrato verificable
 
