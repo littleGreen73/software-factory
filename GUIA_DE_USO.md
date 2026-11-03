@@ -9,7 +9,7 @@ de Estado ejecuta sus lecturas Git en paralelo dentro del worker y conserva
 la caché de 30 s. Un cambio de archivos sin `git add` puede tardar hasta ese
 límite en reflejarse. Las mediciones en `demo` no certifican los demás proyectos.
 
-**Migracion aprobada (P1, 2026-11-03):** se prepara un nucleo Python con
+**Migracion aprobada (P1/P2 integrados; P3 verificado localmente):** se prepara un nucleo Python con
 FastAPI/PydanticAI, conservando el motor PowerShell y el dashboard actuales
 hasta superar la paridad. `engine\python` contiene contratos y prototipos
 offline, no un motor alternativo: no cambies `factory.psd1` ni intentes
@@ -44,7 +44,10 @@ Validacion offline conjunta P0-P2: 217 aprobados / 50 omisiones explicitas;
 no habilita `Engine=py` ni acredita Windows limpio/piloto consentido.
 P2 ya integrado con CI verde solo en la rama Python. P3 incorpora worktrees
 recuperables y restauracion del repositorio ante cambios del reviewer.
-Su pipeline aun esta en validacion: los comandos productivos no cambian.
+Su pipeline nativo ya tiene E2E offline y recuperacion de cierre comprobados;
+CI final y paridad global pendientes. Los comandos productivos no cambian.
+BootstrapCommand opcional y vacio por defecto prepara dependencias antes de
+TestCmd: si falla o vence el timeout, no se ejecutan ni certifican tests.
 Si un directorio de trabajo es huerfano o pertenece a otra rama, se conserva
 y se exige recuperacion explicita en vez de borrarlo o adoptarlo.
 

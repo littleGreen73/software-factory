@@ -4,6 +4,7 @@ import shutil
 import stat
 import tempfile
 from pathlib import Path
+from typing import Callable
 
 
 class IntegrityViolation(RuntimeError):
@@ -43,12 +44,14 @@ def _signature(path: Path) -> tuple[str, int]:
 class Snapshot:
     """Private backup of explicit managed roots, including Git refs/index/objects."""
 
-    def __init__(self, roots: list[Path], *, max_bytes: int = 512_000_000):
+    def __init__(self, roots: list[Path], *, max_bytes: int = 512_000_000,
+                 allow_file: Callable[[Path], bool] | None = None):
         unique = sorted({path.resolve(strict=True) for path in roots}, key=lambda path: len(path.parts))
         self.roots = [path for path in unique if not any(path != other and path.is_relative_to(other)
                                                        for other in unique)]
         self.backup = Path(tempfile.mkdtemp(prefix="factory-py-integrity-"))
         self.entries = []
+        self.allow_file = allow_file
         size = 0
         try:
             for index, root in enumerate(self.roots):
@@ -69,7 +72,10 @@ class Snapshot:
 
     def changed(self) -> bool:
         try:
-            return any({path.relative_to(root): _signature(path) for path in _files(root)} != entries
+            return any({path.relative_to(root): _signature(path) for path in _files(root)
+                        if self.allow_file is None or not self.allow_file(path)}
+                       != {relative: signature for relative, signature in entries.items()
+                           if self.allow_file is None or not self.allow_file(root / relative)}
                        for root, entries in zip(self.roots, self.entries))
         except (IntegrityViolation, FileNotFoundError):
             return True
@@ -95,6 +101,10 @@ class Snapshot:
                             if not _linked(path):
                                 path.chmod(path.stat().st_mode | stat.S_IWRITE)
                             path.unlink()
+                for directory, _, _ in os.walk(root, topdown=False, followlinks=False):
+                    path = Path(directory)
+                    if path != root and not any(path.iterdir()):
+                        path.rmdir()
                 for relative, (_, mode) in entries.items():
                     target = root / relative
                     target.parent.mkdir(parents=True, exist_ok=True)
@@ -106,7 +116,11 @@ class Snapshot:
                     path = Path(directory)
                     if path != root and not any(path.iterdir()):
                         path.rmdir()
-            if self.changed():
+            allowed = self.allow_file
+            self.allow_file = None
+            changed = self.changed()
+            self.allow_file = allowed
+            if changed:
                 raise IntegrityViolation("La fotografia restaurada no coincide")
         except (OSError, IntegrityViolation) as error:
             raise RestoreFailure(f"Restauracion incompleta; conservar copia en {self.backup}") from error
@@ -125,7 +139,7 @@ class Snapshot:
         return self
 
     def __exit__(self, kind, value, traceback):
-        if self.changed():
+        if self.changed() or kind is not None and issubclass(kind, IntegrityViolation):
             self.restore()
             self.close()
             raise IntegrityViolation("El agente modifico archivos o metadatos Git; fotografia restaurada") from value

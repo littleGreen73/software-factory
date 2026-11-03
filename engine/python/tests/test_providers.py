@@ -83,6 +83,25 @@ def test_timeout_leaves_conservative_cost_and_telemetry(setup):
     assert json.loads(invocation.usage_file.read_text())["timedOut"] is True
 
 
+def test_agent_timeout_bounds_all_tool_rounds_not_each_request_only(setup):
+    tools, invocation = setup
+    calls = 0
+    async def fake(messages, info):
+        nonlocal calls
+        calls += 1
+        await asyncio.sleep(0.65)
+        if calls == 1:
+            return ModelResponse(parts=[ToolCallPart("read_file", {"path": "source.txt"})])
+        return ModelResponse(parts=[TextPart("too late overall")])
+    with pytest.raises(ProviderPaused) as caught:
+        asyncio.run(invoke_api(ProviderConfig(kind="ollama", model="fake", timeout=1),
+                              tools, "synthetic", invocation, model=FunctionModel(fake)))
+    assert caught.value.reason == "timeout" and calls == 2
+    rows = [json.loads(line) for line in invocation.usage_file.read_text().splitlines()]
+    assert [row["timedOut"] for row in rows] == [False, True]
+    assert invocation.ledger.read().total.calls == 2
+
+
 def test_network_execution_opt_in_and_role_consistency(setup):
     tools, invocation = setup
     router = ProviderRouter([ProviderConfig(kind="ollama", model="fake")])

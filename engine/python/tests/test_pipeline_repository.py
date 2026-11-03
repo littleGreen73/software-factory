@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from factory_core.integrity import IntegrityViolation, Snapshot
+from factory_core.integrity import IntegrityViolation, RestoreFailure, Snapshot
 from factory_core.repository import Repository, RepositoryError
 
 
@@ -57,6 +57,18 @@ def test_native_commit_and_merge_guards(repository, tmp_path):
     repo.merge("T-1", "main", reviewed, base)
     assert (repo.path / "source.txt").read_text() == "implemented"
     assert repo.head() != base
+
+
+def test_inspect_reports_orphans_without_removing_user_files(repository, tmp_path):
+    work = tmp_path / "work"
+    registered, _ = repository.ensure_worktree(work, "T-1", "main")
+    orphan = work / "T-2"
+    orphan.mkdir()
+    (orphan / "user-file").write_text("preserve")
+    report = repository.inspect_worktrees(work)
+    assert {row["status"] for row in report} == {"registrado", "huerfano"}
+    assert {row["path"] for row in report} == {str(registered), str(orphan.resolve())}
+    assert (orphan / "user-file").read_text() == "preserve"
 
 
 def test_merge_refuses_dirty_or_advanced_base(repository, tmp_path):
@@ -120,3 +132,35 @@ def test_snapshot_size_limit_preserves_original(repository):
     with pytest.raises(IntegrityViolation, match="demasiado grande"):
         Snapshot([repository.path], max_bytes=1)
     assert (repository.path / "source.txt").read_text() == "base"
+
+
+def test_failed_restoration_preserves_backup_and_never_claims_success(tmp_path, monkeypatch):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    file = root / "source"
+    file.write_text("before")
+    snapshot = Snapshot([root])
+    file.write_text("after")
+    def denied(*args):
+        raise PermissionError("synthetic restore failure")
+    monkeypatch.setattr("factory_core.integrity.shutil.copy2", denied)
+    with pytest.raises(RestoreFailure, match="conservar copia"):
+        snapshot.restore()
+    assert snapshot.backup.is_dir() and file.read_text() == "after"
+    monkeypatch.undo()
+    snapshot.restore()
+    snapshot.close()
+    assert file.read_text() == "before"
+
+
+def test_snapshot_restores_file_replaced_by_directory(tmp_path):
+    root = tmp_path / "workspace"
+    root.mkdir()
+    file = root / "source"
+    file.write_text("before")
+    with pytest.raises(IntegrityViolation, match="restaurada"):
+        with Snapshot([root]):
+            file.unlink()
+            file.mkdir()
+            (file / "extra").write_text("bad")
+    assert file.read_text() == "before"

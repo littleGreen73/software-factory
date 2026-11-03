@@ -9,6 +9,7 @@ from .models import CoreModel, Risk
 class BuildResult(CoreModel):
     ready: bool
     files: list[str] = Field(default_factory=list)
+    files_declared: bool = False
 
 
 class ReviewResult(CoreModel):
@@ -31,9 +32,12 @@ def parse_result(role: Literal["spec_writer", "builder", "reviewer", "verifier"]
         results = re.findall(r"(?m)^RESULTADO:\s*(LISTO|BLOQUEADO)\s*$", text)
         if len(results) != 1:
             raise ValueError("Builder sin RESULTADO valido")
-        files = re.search(r"(?m)^FICHEROS:\s*([^\r\n]+)", text)
-        paths = [item.strip().strip("`") for item in files[1].split(",")] if files else []
-        return BuildResult(ready=results[0] == "LISTO", files=paths)
+        files = re.findall(r"(?m)^\s*FICHEROS:[ \t]*([^\r\n]*)", text)
+        paths = []
+        if files and not re.fullmatch(r"\(?ninguno\)?", files[-1].strip(), re.I):
+            paths = [item.strip().strip("`\"'").replace("\\", "/").removeprefix("./")
+                     for item in re.split("[,;]", files[-1]) if item.strip()]
+        return BuildResult(ready=results[0] == "LISTO", files=paths, files_declared=bool(files))
     if role == "verifier":
         if not re.search(r"(?m)^VERIFICACION:\s*HECHA\s*$", text):
             raise ValueError("Verificador sin marcador final")

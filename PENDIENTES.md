@@ -32,7 +32,8 @@ verificador, independencia del revisor, cola global, agentes opcionales.
 
 **Decision vigente (2026-11-03):** el usuario reactiva la migracion a Python
 FastAPI + PydanticAI, anulando su aparcado anterior. P0 cerrado con excepcion
-autorizada y P1 iniciado; PS+Node permanece en produccion hasta demostrar
+autorizada; P1/P2 integrados solo en la rama Python y P3 verificado localmente.
+PS+Node permanece en produccion hasta demostrar
 paridad. Se conserva la boveda Markdown y se previenen cambios de estado
 ficticios (`approve` no equivale a completar). Sin n8n ni codigo del ZIP Gemini.
 
@@ -43,8 +44,8 @@ LangWatch; multiusuario/backend central. n8n no forma parte del destino ligero.
 
 **Orden automatica vigente:** implementar P2-P6 consecutivas sin preguntas,
 cada fase con rama/PR a integracion. Fusion de fases permitida solo con CI
-verde. Nunca main. P1 #23 fusionado en integracion (b4add1e); P2 en
-`feat/py-p2-proveedores`. Cero llamadas reales; se usan dobles locales.
+verde. Nunca main. P1 #23 y P2 #24 fusionados en integracion;
+rama actual `feat/py-p3-pipeline`. Cero llamadas reales; se usan dobles locales.
 Los bloqueos humanos se documentan sin certificar paridad inexistente.
 
 ### Requiere usuario
@@ -77,8 +78,20 @@ Primer bloque P3: worktrees idempotentes, huerfanos preservados y fotografia
 de contenido/indice/refs restaurada incluso tras error del agente.
 `python -m pytest engine\python\tests\test_pipeline_repository.py -q --tb=short
 --maxfail=1`: 12 aprobados (93.26 s). Corregido manejo Windows de objetos Git
-de solo lectura. Pipeline/etapas E2E escrito pero validacion en curso;
-no se certifica aun P3 completo, cierre recuperable ni paridad global.
+de solo lectura. Revision ampliada: 48 aprobados en 877.87 s (intermedia);
+13 regresiones posteriores aprobadas en 120.67 s. Recuperacion final en
+cuatro puntos, seleccion P1 y proveedores: 129 aprobados en 231.08 s.
+Ultima seleccion: 8 aprobados en 224.40 s para bootstrap opt-in, gate,
+E2E, cambios de entradas, JSON oracle e inspeccion de huerfanos.
+Conjuntos solapados: no sumar como pruebas distintas.
+El journal conserva tareas y auditoria ante fallo de cierre; publica/mezcla
+solo el HEAD aprobado. Guards protegen Git/target del builder y el ambito
+de specs. Timeout de API total ademas del individual por request.
+BootstrapCommand vacio por defecto, con timeout/log y sin certificar tests
+si falla. Inspeccion no destructiva; no limpiar huerfanos automaticamente.
+P3 listo localmente para PR; CI final y paridad global pendientes.
+Git usa archivos de salida y desactiva gc/maintenance auto por llamada para
+evitar esperas por tuberias heredadas; no se modifica config de repositorios.
 P4-P6 no iniciados.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
@@ -109,7 +122,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P0: cerrado con excepcion** | `engine\python`: inventario exhaustivo de 21 suites PS + 27 Node, entradas/salidas, persistencia y codigos; oracle sintetico + pytest; prototipos venv/embebido y DPAPI ctypes | Cerrado por orden del usuario sin Windows limpio; wheels/paridad nativa en limpio diferidos a P6. No habilita motor Python |
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
-| P3: pipeline | Worktrees, spec/build/review/gate/cierre, reviewer independiente, verifier y review-integrity | Replay E2E + fallos/reintentos/timeout; reviewer no puede editar; alto riesgo no se fusiona; aprobar no evita tests |
+| **P3: verificado localmente** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | Revisiones 48/13/129/8 aprobadas (solapadas); CI final pendiente. Alto riesgo no se fusiona; aprobar no evita tests. Huerfanos preservados |
 | P4: API local | FastAPI en 127.0.0.1, token, Host/Origin, limites/caminos; el dashboard actual consume el backend compatible | Contratos HTTP Node actuales y negativos; sin CORS abierto, no localhost bypass, no exposicion de credenciales |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |

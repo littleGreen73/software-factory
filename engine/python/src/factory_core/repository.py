@@ -1,7 +1,10 @@
+import os
 import re
 import subprocess
+import tempfile
 from pathlib import Path
 
+from .providers import stop_process
 from .storage import confined
 
 
@@ -12,18 +15,28 @@ class RepositoryError(RuntimeError):
 class Repository:
     def __init__(self, path: Path):
         self.path = path.resolve(strict=True)
-        if self.git("rev-parse", "--show-toplevel").strip() != self.path.as_posix():
+        if Path(self.git("rev-parse", "--show-toplevel").strip()).resolve() != self.path:
             raise RepositoryError("El target debe ser la raiz de un repositorio")
 
     def git(self, *args: str, cwd: Path | None = None) -> str:
-        result = subprocess.run(
-            ["git", "--no-pager", "--literal-pathspecs", "-c", "core.fsmonitor=false",
-             "-c", "core.hooksPath=", *args],
-            cwd=cwd or self.path, capture_output=True, timeout=120, check=False,
-        )
-        if result.returncode:
-            raise RepositoryError(f"Git {args[0]} fallo (codigo {result.returncode})")
-        return result.stdout.decode("utf-8", errors="strict")
+        # File-backed output avoids inherited pipe handles from Git maintenance/helpers.
+        with tempfile.TemporaryDirectory(prefix="factory-py-git-") as directory:
+            output, error = Path(directory) / "stdout", Path(directory) / "stderr"
+            with output.open("wb") as stdout, error.open("wb") as stderr:
+                process = subprocess.Popen(
+                    ["git", "--no-pager", "--literal-pathspecs", "-c", "core.fsmonitor=false",
+                     "-c", "core.hooksPath=", "-c", "gc.auto=0", "-c", "maintenance.auto=false", *args],
+                    cwd=cwd or self.path, stdout=stdout, stderr=stderr,
+                    start_new_session=os.name != "nt",
+                )
+                try:
+                    process.wait(timeout=120)
+                except BaseException:
+                    stop_process(process)
+                    raise
+            if process.returncode:
+                raise RepositoryError(f"Git {args[0]} fallo (codigo {process.returncode})")
+            return output.read_text(encoding="utf-8")
 
     def branch(self, cwd: Path | None = None) -> str:
         return self.git("symbolic-ref", "--short", "HEAD", cwd=cwd).strip()
@@ -74,6 +87,24 @@ class Repository:
             self.git("worktree", "add", "-b", branch, str(path), base)
         return path, self.git("merge-base", base, branch).strip()
 
+    def inspect_worktrees(self, work: Path) -> list[dict[str, str]]:
+        """Report owned-directory orphans without adopting, pruning or deleting them."""
+        entries = self.worktrees()
+        root = work.resolve()
+        paths = {path for path in entries if path.parent == root}
+        if work.is_dir():
+            paths.update(path.resolve() for path in work.iterdir())
+        result = []
+        for path in sorted(paths):
+            entry = entries.get(path)
+            status = ("huerfano" if entry is None else
+                      "ausente" if not path.is_dir() else
+                      "incompatible" if entry.get("branch") != "refs/heads/factory/" + path.name else
+                      "registrado")
+            result.append(dict(path=str(path), status=status,
+                               branch=entry.get("branch", "") if entry else ""))
+        return result
+
     def changed_files(self, worktree: Path, base_commit: str) -> list[str]:
         return [name for name in self.git(
             "diff", "--no-ext-diff", "--no-textconv", "--no-renames", "--name-only", "-z",
@@ -88,7 +119,8 @@ class Repository:
         if self.branch(worktree) != self.task_branch(task):
             raise RepositoryError("Builder cambio la rama de trabajo")
         for path in paths:
-            confined(worktree, path)
+            if confined(worktree, path).is_dir():
+                raise RepositoryError("FICHEROS debe declarar archivos, no directorios")
         if paths:
             self.git("add", "--all", "--", *paths, cwd=worktree)
         if self.git("diff", "--cached", "--name-only", cwd=worktree).strip():
@@ -104,4 +136,4 @@ class Repository:
             raise RepositoryError("La rama cambio despues de la puerta de tests")
         if self.head() != base_commit:
             raise RepositoryError("La base cambio: revisar y ejecutar tests de nuevo")
-        self.git("-c", "commit.gpgsign=false", "merge", "--no-ff", branch, "-m", f"factory: {task}")
+        self.git("-c", "commit.gpgsign=false", "merge", "--no-ff", approved_head, "-m", f"factory: {task}")
