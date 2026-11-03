@@ -41,6 +41,13 @@ LangWatch; multiusuario/backend central. n8n no forma parte del destino ligero.
 
 ### Migracion strangler P0-P6 (orden vigente)
 
+**Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
+a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
+integrados. Nunca fusionar esta integracion en main hasta completar el motor
+Python y recibir orden explicita del usuario. P0 se reconstruye en
+`feat/py-p0-contratos`; `feat/py-core` queda preservada como historial.
+Windows limpio pendiente; no iniciar P1 por esta reorganizacion.
+
 | Fase | Alcance | Puerta para avanzar/cortar |
 |---|---|---|
 | **P0: contrato y viabilidad (actual)** | `engine\python`: inventario exhaustivo de 21 suites PS + 27 Node, entradas/salidas, persistencia y codigos; oracle sintetico + pytest; prototipos venv/embebido y DPAPI ctypes | Prototipos locales verificados; falta certificar Windows limpio, wheels del stack y paridad nativa. No habilita motor Python |

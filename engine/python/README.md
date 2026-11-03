@@ -6,6 +6,15 @@ dashboard Node. La arquitectura destino aprobada es FastAPI + PydanticAI +
 boveda Markdown + CLI, con Ollama y notificaciones opt-in; sin n8n.
 No se ha copiado codigo del ZIP de Gemini.
 
+## Ramas de la migracion
+
+Las fases P0-P6 se integran solo en `integracion/python-engine`, creada
+desde main despues de integrar F5 y rendimiento. Sus PR nunca apuntan a
+main. No fusionar la integracion en main hasta completar el motor Python
+y recibir una orden explicita del usuario. La fase P0 limpia vive en
+`feat/py-p0-contratos`; `feat/py-core` se conserva como historial, sin
+reescritura forzada. Windows limpio sigue pendiente y P1 no se inicia.
+
 ## Contrato verificable
 
 - `contracts\pipeline.json`: etapas, variantes JSON, codigos de salida,
