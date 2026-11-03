@@ -14,6 +14,16 @@ const inside = (parent, child) => {
   const rel = path.relative(parent, child);
   return rel === '' || (!path.isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${path.sep}`));
 };
+// Antivirus/indexers briefly lock freshly copied files on Windows; retry the final rename a few times.
+export function renameWithRetry(from, to, { attempts = 8, delayMs = 250, rename = fs.renameSync } = {}) {
+  for (let i = 1; ; i++) {
+    try { return rename(from, to); }
+    catch (error) {
+      if (i >= attempts || !['EPERM', 'EBUSY', 'EACCES'].includes(error.code) || fs.existsSync(to)) throw error;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs * i);
+    }
+  }
+}
 const cache = rel => /^\.factory\/documents\.sqlite(?:-journal|-wal|-shm)?$/.test(rel) || rel === '.factory/budget.lock';
 function rewrite(file, text) {
   // Windows denies "w" on hidden Git pointer files; update the existing handle instead.
@@ -225,7 +235,7 @@ export function backupProject(home, destination, { offline = false } = {}) {
       const source = finalSources.members[i].abs, entry = entries[i];
       if (fs.statSync(source).size !== entry.bytes || hash(source) !== entry.sha256) throw new Error('El proyecto cambió durante la copia; detén todos sus escritores y repite');
     }
-    fs.renameSync(staging, dest); success = true;
+    renameWithRetry(staging, dest); success = true;
     return { destination: dest, files: entries.length, warnings: inspection.findings.filter(f => f.severity === 'warning') };
   } finally { if (!success) fs.rmSync(staging, { recursive: true, force: true }); }
 }
@@ -278,7 +288,7 @@ export function restoreProject(backup, destination, { offline = false } = {}) {
       }
       rewrite(stateFile, JSON.stringify(state, null, 2));
     }
-    fs.renameSync(staging, dest); success = true;
+    renameWithRetry(staging, dest); success = true;
     return { destination: dest, files: manifest.entries.length, registerManually: true };
   } finally { if (!success) fs.rmSync(staging, { recursive: true, force: true }); }
 }

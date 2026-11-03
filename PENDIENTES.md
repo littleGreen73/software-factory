@@ -23,7 +23,8 @@ Plan de fases detallado: F0–F5 cierran v1.0; F6–F9 son backlog posterior y n
 | Paquete portable, firma Ed25519, actualización lado a lado | `offline-package.mjs` | `offline-package.test.js`; `GUIA_DISTRIBUCION.md` | F3 parcial: matriz y protocolo documentados; falta ensayo en Windows limpio y ejecutar/archivar candidato exacto; identidad, canal y custodia reales 🧑 |
 | CI | Workflows que descubren tests nuevos | `.github\workflows` | F3: evidencia del commit candidato |
 | Legal, privacidad, soporte | `GUIA_CONFIGURACION.md` (mapa de datos, términos, soporte y retención actual); `GUIA_DE_USO.md` (diagnóstico local) | `diagnostics.js`, `provconfig.test.js` | F4 parcial: revisión profesional, contrato OpenAI (403; datos API y términos DeepSeek ya verificados), titularidad del trabajo con cuenta corporativa y aprobación de plazos de retención 🧑 |
-| Piloto y liberación | — | — | F5 🧑 |
+| Piloto y liberación | F5.2 simulación E2E; F5.3 una tarea real con Claude CLI | `pilot-e2e.tests.ps1`; tarea T-901 en el proyecto demo | F5.3 con los demás proveedores; F5.4 publicación/pausa real; F5.1 piloto consentido; F5.5 decisión final |
+| **Fase final: decisiones del titular** | — | — | Ver «Fase final» abajo 🧑 |
 
 **No volver a implementar** (resueltos aunque figuren abajo como pendientes): formulario de límites, adaptadores
 Copilot/Codex, `Models.vault_prompt`, paginación, filtro de dudas, chat/editor, tutorial, firma/actualización,
@@ -33,6 +34,26 @@ verificador, independencia del revisor, cola global, agentes opcionales.
 injection y LangWatch; multiusuario/backend central. n8n queda solo como backlog opcional (F9.2).
 
 **Fuera de este backlog:** tareas y PR del proyecto Hodie; las referencias antiguas a PR #2/#5 no son estado remoto vigente.
+
+### Fase final: decisiones del titular (no requieren código)
+Decisión del usuario (2026-11-02): todo lo de F4 que es responsabilidad suya y no implementación queda como fase final, después de F5.
+1. Revisión profesional de avisos, condiciones/EULA y privacidad.
+2. Contrato de OpenAI (Services Agreement / Terms of Use, inaccesibles por HTTP 403) y validación de modalidad/uso comercial de cada proveedor y suscripción.
+3. Confirmar que el trabajo hecho con la cuenta corporativa no pertenece al empleador y revisar titularidad de salidas de las herramientas de IA usadas.
+4. Aprobar plazos de retención/archivado por categoría (luego se implementan en F9.7).
+5. Identidad, custodia y canal de firma reales (F3.5) y ensayo en Windows limpio (F3.2), cuando haya VM o equipo.
+
+### F5.2: simulación de punta a punta sin cuota (2026-11-02)
+- `engine\tests\pilot-e2e.tests.ps1` crea un proyecto temporal desde `engine\regression\seed` y ejecuta `run.ps1` con spec_writer, builder y reviewer simulados (sin IA, sin cuota, sin remotos). Resultado: «Todo OK» (36 comprobaciones).
+- Cubre: tarea urgente que se salta la puerta de fase; puerta de fase F1→F2; «Depende»; espera por spec en Borrador y ejecución tras aprobarla; riesgo alto → `pr-pendiente` sin fusionar; tests en rojo con reintento y bloqueo tras 3 vueltas (nota en `revisar/`); bitácora; `main` en verde; pausa por cuota (exit 2), copia offline, restauración en otra carpeta y reanudación.
+- Fallo real encontrado: el renombrado final de copia/restauración podía fallar con EPERM/EBUSY en Windows (antivirus). `project-backup.js` reintenta ahora hasta 8 veces con espera creciente (test nuevo en `project-backup.test.js`).
+- Duración: 7–21 min según la carga del equipo; la CI la descubre sola (`local-regression.yml`, límite 45 min).
+- No sustituye al piloto real (F5.1) ni a las pruebas con proveedores reales (F5.3/F5.4).
+- Decisión del usuario (2026-11-02): autorizar una única tarea pequeña con Claude CLI en el proyecto `demo`; no usar Hodie ni publicar. Se implementó T-901 contra SPEC-001 aprobada, con tope temporal de 3 llamadas por tarea (configuración restaurada al terminar). Dos llamadas reales con `claude-sonnet-5-5`, coste reportado $0.14450; revisión de riesgo bajo, puerta `npm test` en verde y merge solo local en `target/main`. La prueba del archivo dio 5/5. La bóveda conserva la tarea cerrada y la bitácora/log generados; no se hizo commit ni push en el proyecto demo.
+- F5.3 queda parcial: falta repetir una tarea corta por cada otro proveedor/modelo que se decida validar; no se amplía esta autorización a más cuota.
+- `providers.tests.ps1` y `pr.tests.ps1` pasan con CLIs/`gh` falsos y un remoto Git local temporal; verifican fallback/pausa por cuota, límites de publicación, rama conservada y PR en borrador. No contactan proveedores ni GitHub, ni prueban una publicación real.
+- Candidato local instalable: `software-factory-0.2.0-beta.1-windows-portable.zip`, 116 archivos, construido desde `a7409809c942a83cf27437d86a20c0d88aa43438`; verificación del ZIP extraído e instalación en un destino nuevo pasaron. SHA-256 del ZIP: `e63c74e5e8ca7a263cf73ace9063f4e0b13c0e7cc0144dd14e3f0c46601db68e`. Adjunto en el chat. Es beta sin Authenticode ni firma Ed25519 confiable; no certifica Windows limpio ni es una release.
+- F5.4 (publicación/pausa real), F5.1 (piloto consentido) y F5.5 (decisión final) siguen pendientes. No se ha autorizado publicar en un remoto ni liberar; F5.5 depende también de las puertas humanas de F3/F4.
 
 ### F3 parcial: instalacion, recuperacion y distribucion verificables (2026-11-02)
 - Publicada la matriz de compatibilidad conocida y el protocolo para ensayar en Windows limpio en `GUIA_DISTRIBUCION.md`; `GUIA_CONFIGURACION.md` enlaza la base local observada.

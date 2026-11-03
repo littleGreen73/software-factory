@@ -5,7 +5,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { backupProject, restoreProject, inspectProjectGit } from '../dashboard/project-backup.js';
+import { backupProject, restoreProject, inspectProjectGit, renameWithRetry } from '../dashboard/project-backup.js';
 import { DocumentIndex } from '../dashboard/document-index.js';
 import { HistoryIndex } from '../dashboard/history-index.js';
 
@@ -252,4 +252,17 @@ test('backup rejects late edits, additions and deletions before publishing any r
     assert.ok(!fs.readdirSync(root).some(name => name.startsWith(`${change}-backup.partial-`)));
     assert.equal(fs.readFileSync(last, 'utf8'), 'Last');
   }
+});
+
+test('the final rename retries transient Windows locks and gives up on real errors', () => {
+  const fail = codes => { let n = 0; return { calls: () => n, rename: () => { const code = codes[n++]; if (code) throw Object.assign(new Error(code), { code }); } }; };
+  const busy = fail(['EPERM', 'EBUSY']);
+  renameWithRetry('a', path.join(os.tmpdir(), 'no-existe-' + process.pid), { delayMs: 1, rename: busy.rename });
+  assert.equal(busy.calls(), 3);
+  const missing = fail(['ENOENT']);
+  assert.throws(() => renameWithRetry('a', 'b', { delayMs: 1, rename: missing.rename }), { code: 'ENOENT' });
+  assert.equal(missing.calls(), 1);
+  const locked = fail(Array(8).fill('EPERM'));
+  assert.throws(() => renameWithRetry('a', path.join(os.tmpdir(), 'no-existe-' + process.pid), { attempts: 3, delayMs: 1, rename: locked.rename }), { code: 'EPERM' });
+  assert.equal(locked.calls(), 3);
 });
