@@ -23,6 +23,7 @@ def test_token_bootstraps_only_through_host_validated_html(client):
     response = client.get("/")
     assert response.status_code == 200 and TOKEN in response.text
     assert "__TOKEN__" not in response.text
+    assert '<html data-factory-engine="py"' in response.text
     assert response.headers["cache-control"] == "no-store"
     assert response.headers["x-frame-options"] == "DENY"
     assert client.get("/api/health").status_code == 403

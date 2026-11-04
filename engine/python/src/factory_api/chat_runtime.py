@@ -127,6 +127,8 @@ def append_message(path: Path, role: str, text: str, expected):
 
 def invoke_assistant(payload: dict, config, user_prompt: str) -> str:
     home, engine, vault = (Path(payload[key]) for key in ("home", "engine", "vault"))
+    from .tutorial_demo import reject_real_execution
+    reject_real_execution(home)
     config = chat_configuration(config)
     router = load_router(config, "chat", engine / "providers.json", enabled=True)
     prompt = load_prompt(engine, vault, "chat")

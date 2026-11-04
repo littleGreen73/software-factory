@@ -349,6 +349,21 @@ No se copian a las bóvedas existentes ni se cambia su configuración sin permis
 En el primer inicio se ofrece **Aprender con la demo** o **Continuar sin tutorial**. El tutorial es **interactivo**: genera un proyecto real llamado siempre `demo` (con su bóveda, propuesta, una duda, requisitos, SPEC, TEC con tareas y dependencias, y una conversación de chat preparada). Un panel lateral te guía en 14 pasos sobre los elementos reales del panel (Diseño → resolver la duda → aprobar la SPEC-002 → enviar F1 a Desarrollo → abrir la ficha de T-002 → simular el motor → editar un documento → aplicar un cambio del chat → pausa y reanudación). Cada paso se comprueba solo y resalta dónde mirar; puedes ir atrás, saltar un paso o minimizar el panel.
 
 - El proyecto `demo` **solo existe durante el tutorial**: no aparece en la aplicación hasta que lo generas y, al terminar (o con **Borrar el proyecto demo** en Configuración general), se elimina y vuelves al proyecto que tenías.
+
+**Excepción del servidor Python experimental:** al terminar o regenerar, el
+demo propio se **retira conservando un respaldo completo** en
+`demo.retirado-<uuid>` dentro de la raíz de proyectos; la interfaz muestra la
+ruta. Ya no aparece registrado, pero conserva tus notas de práctica.
+Un demo ajeno o creado por el servidor Node no se mueve, borra ni adopta
+automáticamente: se informa del conflicto. No cambies el registro o las
+carpetas para sortearlo. Una retirada interrumpida admite reintento; una etapa
+de simulación interrumpida queda bloqueada y puedes regenerar el demo propio
+con respaldo. Conserva las marcas y journals si el conflicto persiste.
+Las etapas usan código de ejemplo y tests Node locales, no proveedores de
+IA; run/chat/ask/gendoc reales se bloquean sobre el demo. La propuesta
+sembrada del chat se aplica únicamente mediante el botón habitual, con diff
+revisado y copia del documento anterior. El motor productivo Node mantiene
+su comportamiento anterior; Python sigue siendo experimental.
 - El motor se **simula** (sin IA ni cuota; Git y tests reales solo dentro de la carpeta demo). Si ya existía una carpeta `demo` creada por ti, no se borra: se mueve a `demo.respaldo-<fecha>`.
 
 Desde **Más → Configuración general** puedes activar/desactivar las ayudas, continuar o reiniciar el recorrido (con confirmación). El progreso y la nota didáctica se guardan en este navegador; no se sincronizan entre equipos. Desactivar las ayudas no cambia permisos ni confirmaciones. **Ayuda de esta fase** explica las entradas, resultados y condiciones de avance de las fases reales, pero no ejecuta acciones.

@@ -31,6 +31,7 @@ from .provider_routes import router as provider_routes
 from .chat_routes import router as chat_routes
 from .diagnostics import router as diagnostics_routes
 from .project_creation import router as project_creation_routes
+from .tutorial_demo import router as tutorial_routes, TutorialDemo
 from .markdown import MarkdownError
 
 STATIC = {
@@ -71,6 +72,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     app.state.registry = ProjectRegistry(registry_file or engine / "projects.json")
     app.state.engine, app.state.version = engine, version
     app.state.projects_root = projects_root or engine.parent.parent / "factory-projects"
+    app.state.tutorial = TutorialDemo(engine, app.state.registry, app.state.projects_root)
     app.state.console = ConsoleJobs()
     app.add_middleware(LocalSecurity, token=token, port=port, max_body=max_body)
 
@@ -119,7 +121,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     @app.get("/index.html")
     def index():
         text = (engine / "dashboard" / "index.html").read_text(encoding="utf-8")
-        return HTMLResponse(text.replace("__TOKEN__", token))
+        return HTMLResponse(text.replace("__TOKEN__", token).replace("<html", '<html data-factory-engine="py"', 1))
 
     app.include_router(document_routes)
     app.include_router(object_routes)
@@ -134,6 +136,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     app.include_router(console_routes)
     app.include_router(diagnostics_routes)
     app.include_router(project_creation_routes)
+    app.include_router(tutorial_routes)
     app.include_router(provider_routes)
     app.include_router(chat_routes)
 

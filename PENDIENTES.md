@@ -59,6 +59,11 @@ Los bloqueos humanos se documentan sin certificar paridad inexistente.
 - CLI Windows: preferir ejecutables nativos; shims `.cmd/.bat/.ps1` no se
   ejecutan automaticamente desde Python (evita shell ambiguo). Mantener PS
   productivo hasta validar una distribucion CLI segura, sin modificar remotos.
+- Tutorial Python: recorrido visual completo por una persona y comprobacion
+  de interferencias de antivirus/bloqueos en Windows limpio. Una corrida
+  encontro PermissionError transitorio; se conserva la etapa sin falso exito.
+  Seleccion aislada y dos repeticiones completas pasaron; esto no sustituye
+  la prueba del equipo limpio ni autoriza mover/borrar un demo ajeno.
 
 ### Estado de fases automaticas
 
@@ -545,7 +550,34 @@ aserciones de chat. Seleccion contracts/provider_boundaries/project_commands:
 35 aprobados (30.75 s). Node console completo: 17 aprobados (34.37 s).
 Smoke HTTP async 5680 ask/gendoc: preview200, sin confirmar400, sin token403,
 worker auth exit2 sin cuota/red/historial; servidor detenido, fixture retirada
-y puerto libre. CI del bloque pendiente; resto P4/P5/P6 siguen abiertos.
+y puerto libre. CI 41755345370 APROBADO en 5b9295f: 835 aprobados/50 omitidos
+(335.77 s), replay 26 (14.51 s). Resto P4/P5/P6 siguen abiertos.
+
+Bloque31 P4 CERRADO localmente en su alcance: tutorial Python nativo con alta aislable,
+Diseno/backlog y chat sembrados, siete etapas locales sin proveedores,
+gate Node real, pausa/reanudacion simuladas y logs visibles en Desarrollo.
+Decision conservadora distinta de Node: nunca mover/borrar un demo ajeno;
+retirada y regeneracion del propio conservan la carpeta completa como
+`demo.retirado-<uuid>` y desregistran solo ese demo. La UI Python anuncia
+retirada/respaldo; el backend Node conserva su comportamiento previo.
+Journals/cerrojos y marca global protegen retirada interrumpida; un paso
+interrumpido exige regenerar con respaldo, sin fingir exito ni cerrar tareas.
+Estado/controles corruptos, enlaces y cambios de registro no se sobrescriben.
+Chat/ask/gendoc/run del tutorial se rechazan tambien en adaptadores nativos:
+sin reserva de cuota ni llamada a IA. El diff sembrado usa la aplicacion
+confirmada habitual y mantiene backups. Sin AutoPR/PrRemote/origin/Hodie.
+Primer recorrido tutorial/alta/api: 49 aprobados (143.98 s).
+Node tutorial 6 aprobados; Node demo 9 (28.05 s). Smoke async 5680 en fixture:
+alta201, siete etapas/gate real, cuatro logs, pausa/reanudacion, IA403 y
+token/Origin403, retirada conserva notas. Servidor detenido/fixture retirada/
+puerto libre. Seleccion final tutorial/api/chat_apply: 57 aprobados (138.45 s);
+18 casos tutorial incluyen error de permiso preservado. Recorrido completo
+repetido dos veces: 1 aprobado/17 excluidos por seleccion, 71.67 s y 35.88 s.
+Regresion ampliada previa: 117 aprobados/1 fallo transitorio PermissionError;
+sin repro en aislada 17 (110.15 s) ni repeticiones. Otro intento dio
+116 aprobados/2 errores de fixture por identificador de test >limite de
+entorno Windows; corregido con ids cortos, sin reducir el documento de 1 MB.
+CI de este bloque pendiente; P4 no completa.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
@@ -576,7 +608,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, acciones recuperables, creacion/material, partes, consola readonly, DPAPI, asignacion/limites, chat nativo y propuestas | CI 04866b5 verde: 700/50 y replay 26. Envio de chat validado localmente; CI nuevo pendiente. Inventario 49 suites con aserciones preservadas/ampliadas. Faltan ejecuciones/alta/tutorial y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | CI 5b9295f verde: 835/50 y replay 26. Tutorial validado localmente; CI del bloque nuevo pendiente. Inventario 49 suites preservadas/ampliadas. Faltan otras acciones de consola y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 

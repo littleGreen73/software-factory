@@ -72,10 +72,10 @@ def options(body):
     return result
 
 
-def command(args, *, cwd=None, timeout=120):
+def command(args, *, cwd=None, timeout=120, env=None):
     with tempfile.TemporaryDirectory(prefix="factory-new-command-") as directory:
         output, error = Path(directory) / "stdout", Path(directory) / "stderr"
-        environment = os.environ | {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
+        environment = (os.environ if env is None else env) | {"GIT_TERMINAL_PROMPT": "0", "GCM_INTERACTIVE": "never"}
         with output.open("wb") as stdout, error.open("wb") as stderr:
             child = subprocess.Popen(args, cwd=cwd, env=environment, stdin=subprocess.DEVNULL,
                                      stdout=stdout, stderr=stderr, start_new_session=os.name != "nt")
@@ -412,7 +412,7 @@ def edit_path(edit, opts, before, engine):
     return safe_path(home, "factory.psd1")
 
 
-def create(opts, engine, registry, projects_root):
+def create(opts, engine, registry, projects_root, *, prepare=None):
     control = local_factory(engine)
     journal, marker = control / "project-create.json", engine / MARKER
     registry_path = registry.path
@@ -478,7 +478,7 @@ def create(opts, engine, registry, projects_root):
                 write_json(journal, record)
                 # All external edits are compare-and-swap below; never delete a failed build or adopted tree.
                 projects_root.mkdir(parents=True, exist_ok=True)
-                prepare_home(home, opts, engine)
+                (prepare or prepare_home)(home, opts, engine)
                 record["phase"] = "applying"
                 write_json(journal, record)
             validate_home(home, opts, record)

@@ -50,6 +50,9 @@ def plan(request: Request, body: dict):
     if action is None:
         raise MarkdownError(400, "Accion nativa no disponible; no se ejecutara un motor alternativo")
     selected = request.app.state.registry.project(body.get("project"))
+    if action.get("cuesta"):
+        from .tutorial_demo import reject_real_execution
+        reject_real_execution(selected.home)
     args = body.get("args", {})
     allowed = ({"agent"} if action["id"] == "prompt" else {"conv", "mensaje"}
                if action["id"] == "chat" else {"max"} if action["id"] == "run" else

@@ -48,6 +48,8 @@ def execute(payload: dict):
     if payload.get("confirmed") is not True:
         raise PipelineRuntimeError("Ejecutar la factory requiere revision y confirmacion explicitas")
     home, engine, vault = (Path(payload[key]).resolve(strict=True) for key in ("home", "engine", "vault"))
+    from .tutorial_demo import reject_real_execution
+    reject_real_execution(home)
     directory = local_factory(home)
     cancel_file = Path(payload["cancelFile"])
     if (cancel_file.parent != directory / "console-cancel" or not re.fullmatch(r"[a-f0-9]{32}", cancel_file.name)

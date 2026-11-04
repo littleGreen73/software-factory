@@ -396,7 +396,34 @@ Seleccion queries/chat_runtime/console_jobs/api: 97 aprobados (63.09 s);
 contracts/provider_boundaries/project_commands: 35 (30.75 s).
 Node console: 17 (34.37 s). Smoke async 5680 con workers reales sin credencial:
 preview200, confirmacion400, token403, auth exit2 sin cuota; servidor detenido,
-fixture retirada y puerto libre. CI pendiente; P4 no completa.
+fixture retirada y puerto libre. CI 41755345370 APROBADO en 5b9295f:
+835 aprobados/50 omitidos (335.77 s), replay 26 (14.51 s). P4 no completa.
+
+Bloque31 cerrado localmente: `/api/tutorial/demo` GET/POST, retirada y simulacion
+nativas sobre raiz de altas aislable. Fixtures propias para propuesta, duda,
+requisitos, SPEC/TEC/backlog, repo JS y chat con diff no aplicado. Siete etapas
+locales: builder/reviewer simulados, tests Node reales y fusion local solo
+del repo de ejemplo. Pausa/reanudacion no tocan presupuestos reales.
+Run/chat/ask/gendoc rechazados en demo, tambien desde adaptadores internos.
+Desviacion segura explicita frente a Node: demo ajeno conservado sin mover;
+demo propio retirado/regenerado conserva carpeta completa en
+`demo.retirado-<uuid>`. Journal de retirada permite reintento exacto y no
+sobrescribe registro concurrente. Etapa incompleta queda bloqueada y se
+regenera conservando respaldo. Estado corrupto/oversized, enlaces y controles
+ajenos se preservan. Bootstrap HTML identifica Python para textos adecuados
+sin cambiar el funcionamiento productivo Node.
+Primera seleccion tutorial/alta/api: 49 aprobados (143.98 s).
+Node tutorial 6 y demo 9 aprobados; smoke HTTP async 5680 verde sin IA ni uso,
+incluidos siete pasos/gate real/logs y retirada con notas preservadas.
+Servidor detenido/fixture retirada/puerto libre.
+Seleccion final tutorial/api/chat_apply: 57 aprobados (138.45 s), 18 del
+tutorial incluido PermissionError inyectado con etapa/respaldo conservados.
+Dos repeticiones del recorrido completo: 1 aprobado/17 excluidos cada una
+(71.67 s/35.88 s). Regresion previa 117 aprobados y un PermissionError
+transitorio; no reproducido en aislada 17 (110.15 s) ni repeticiones.
+Fixture de estado 1 MB conserva su tamano; ids cortos evitan el limite Windows
+de entorno que produjo 2 errores/116 aprobados en otro intento.
+CI del bloque pendiente; no acredita Windows limpio ni cierra P4.
 
 ## P3 integrado por PR #25: pipeline nativo
 

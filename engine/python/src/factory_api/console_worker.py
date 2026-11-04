@@ -26,6 +26,9 @@ def execute(payload: dict):
         raise ValueError("La configuracion o la boveda cambio antes de ejecutar")
     config = load_configuration(home / "factory.psd1")
     action, args = payload["action"], payload["args"]
+    if action in ("chat", "ask", "gendoc", "run"):
+        from .tutorial_demo import reject_real_execution
+        reject_real_execution(home)
     if action == "chat":
         from .chat_runtime import execute as execute_chat
         execute_chat(payload, config)
