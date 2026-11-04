@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { docTitle, dudaInfo, frDetalle, rfDefsDeTexto, rfDefiniciones } from '../dashboard/status-lib.js';
 import { resolver, resolverDuda, leer, MdError } from '../dashboard/mdstore.js';
-import { designHTML, stageLabel, STAGE_OPEN } from '../dashboard/design.js';
+import { designHTML, designCabeceraHTML, stageLabel, STAGE_OPEN } from '../dashboard/design.js';
 import { fmChips, dudaHTML, wikiBodyHTML, WIKI_TABS } from '../dashboard/guide.js';
 import { esDuda } from '../dashboard/documentos.js';
 import { mdLink, mdRel } from '../dashboard/ui.js';
@@ -96,7 +96,7 @@ const diseno = extra => ({ fase: 'F1', fases: [{ codigo: 'F1', nombre: 'MVP' }],
 
 test('Diseño: sin botones «Abrir», título clicable con ruta relativa, selector con estilo y etapas Siguiente/Bloqueada', () => {
   const d = diseno({ avisos: [{ tipo: 'fr', texto: 'SPEC-001 FR-002 sin título', ruta: '02_Requisitos_y_Consultoria/specs/SPEC-001.md' }] });
-  const html = designHTML(d);
+  const html = designCabeceraHTML(d) + designHTML(d);
   assert.doesNotMatch(html, />\s*Abrir( en el editor)?\s*</);
   assert.match(html, /data-md="01_Comercial\/p\.md"[^>]*>Propuesta X</);
   assert.match(html, /class="psel fsel"/);
