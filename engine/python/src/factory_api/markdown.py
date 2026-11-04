@@ -151,6 +151,12 @@ class MarkdownStore:
             raise MarkdownError(409, "Journal de renombrado no valido; conserva para recuperar") from None
 
     def _ready(self):
+        journal = local_factory(self.home) / "vault-prompt.json"
+        if journal.exists() or linked(journal):
+            from .vault_runtime import load
+            pending = load(self.home)
+            if pending and not pending.complete:
+                raise MarkdownError(409, "Encargo documental pendiente; repite la misma accion para recuperarlo")
         _, record = self._journal()
         if record is not None and not record.complete:
             raise MarkdownError(409, "Renombrado pendiente; repite la misma operacion para recuperarlo")

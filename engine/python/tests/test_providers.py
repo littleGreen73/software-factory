@@ -193,7 +193,7 @@ def test_invalid_marker_retry_is_counted_and_recorded(setup, monkeypatch):
 
 
 @pytest.mark.parametrize("role", ["reviewer", "verifier", "chat", "triaje",
-                                "documentation", "release_manager", "knowledge_curator"])
+                                "documentation", "release_manager", "knowledge_curator", "vault_prompt"])
 def test_read_only_roles_never_receive_write_git_or_shell(setup, role):
     tools, _ = setup
     reader = WorkspaceTools(tools.root, role)
@@ -208,7 +208,7 @@ def test_read_only_roles_never_receive_write_git_or_shell(setup, role):
 
 @pytest.mark.parametrize("path", ["../outside", r"C:\outside", ".env", ".git/config",
                                 "providers.json", ".factory/state.json", "x/private.pem",
-                                "x/../.env", "secret.key", "credentials.json"])
+                                "x/../.env", "secret.key", "credentials.json", "wiki/secrets.md", "credentials.md"])
 def test_sensitive_and_external_paths_denied(setup, path):
     tools, _ = setup
     with pytest.raises((ToolDenied, ValueError)):
@@ -261,9 +261,10 @@ def test_cli_missing_final_is_not_success():
 
 
 @pytest.mark.parametrize("kind", ["claude", "codex", "copilot"])
-def test_cli_policy_and_model_argument(kind, tmp_path):
+@pytest.mark.parametrize("role", ["reviewer", "vault_prompt"])
+def test_cli_policy_and_model_argument(kind, tmp_path, role):
     config = ProviderConfig(kind=kind, model="fake", executable="fake.exe")
-    args = cli_arguments(config, tmp_path / "prompt", tmp_path / "out", "reviewer")
+    args = cli_arguments(config, tmp_path / "prompt", tmp_path / "out", role)
     assert "fake" in args
     assert "workspace-write" not in args and "Read,Glob,Grep,Write,Edit" not in args
     assert not any(arg == "--allow-all" for arg in args)
@@ -433,7 +434,7 @@ def test_prompt_version_and_additive_override(tmp_path):
     assert prompt.text in adjusted.text and "extra" in adjusted.text
     assert "prompt-version:" not in adjusted.text
     for role in ("builder", "spec_writer", "verifier", "chat", "triaje",
-                 "documentation", "release_manager", "knowledge_curator"):
+                 "documentation", "release_manager", "knowledge_curator", "vault_prompt"):
         assert load_prompt(ROOT / "engine", vault, role).version
 
 

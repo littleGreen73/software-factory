@@ -116,7 +116,9 @@ def test_regenerating_owned_demo_preserves_all_previous_training_notes(setup):
 def test_tutorial_forbids_charged_api_and_direct_worker_actions(setup):
     home = create(setup)
     for action, args in (("run", dict(max=1)), ("ask", dict(pregunta="test")),
-                         ("gendoc", dict(plantilla="informe-fase")), ("chat", dict(conv="native01", mensaje="test"))):
+                         ("gendoc", dict(plantilla="informe-fase")), ("chat", dict(conv="native01", mensaje="test")),
+                         ("vault-prompt", dict(prompt="update.md", nota="test")),
+                         ("import-issues", dict(repo="acme/demo", label="factory"))):
         body = dict(project="demo", action=action, args=args)
         assert setup[0].post("/api/console/preview", json=body).status_code == 403
         assert setup[0].post("/api/console/start", json=body | dict(confirmar=True)).status_code == 403

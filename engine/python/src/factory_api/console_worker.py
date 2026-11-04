@@ -13,6 +13,10 @@ from factory_core.prompts import load_prompt
 from factory_core.storage import confined, file_lock
 
 
+class VaultRuntimeError(ValueError):
+    pass
+
+
 def configuration_version(home: Path) -> str:
     path = home / "factory.psd1"
     if path.stat().st_size > 1_000_000:
@@ -26,9 +30,21 @@ def execute(payload: dict):
         raise ValueError("La configuracion o la boveda cambio antes de ejecutar")
     config = load_configuration(home / "factory.psd1")
     action, args = payload["action"], payload["args"]
-    if action in ("chat", "ask", "gendoc", "run"):
+    if action in ("chat", "ask", "gendoc", "run", "vault-prompt", "import-issues"):
         from .tutorial_demo import reject_real_execution
         reject_real_execution(home)
+    if action == "vault-prompt":
+        from .vault_runtime import execute as execute_vault
+        from .markdown import MarkdownError
+        try:
+            execute_vault(payload)
+        except MarkdownError as error:
+            raise VaultRuntimeError(str(error)) from None
+        return
+    if action == "import-issues":
+        from .issues_import import IssuesImportError, execute as execute_import
+        execute_import(payload | {"config": config})
+        return
     if action == "chat":
         from .chat_runtime import execute as execute_chat
         execute_chat(payload, config)
@@ -81,6 +97,7 @@ def execute(payload: dict):
 
 def main():
     from .chat_runtime import ChatRuntimeError
+    from .issues_import import IssuesImportError
     from .project_commands import ProjectCommandError
     from .pipeline_runtime import PipelineRuntimeError
     from factory_core.core import ActiveTaskError
@@ -95,7 +112,7 @@ def main():
         if len(raw) > 32768:
             raise ValueError("Solicitud de worker demasiado grande")
         execute(json.loads(raw))
-    except (ChatRuntimeError, ProjectCommandError, PipelineRuntimeError) as error:
+    except (ChatRuntimeError, IssuesImportError, ProjectCommandError, PipelineRuntimeError, VaultRuntimeError) as error:
         print(str(error), file=sys.stderr)
         return 2
     except ProviderPaused as error:

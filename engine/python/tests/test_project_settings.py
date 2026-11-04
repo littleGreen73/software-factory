@@ -42,6 +42,22 @@ def test_assignment_preserves_every_unrelated_byte_and_does_not_change_publicati
     assert config(api).json()["porRol"] == {} and config(api).json()["respaldo"] == []
 
 
+def test_vault_prompt_assignment_preserves_model_and_publication_settings(store, api):
+    path = store.home / "factory.psd1"
+    original = ("@{ProjectName='demo';AutoPR=$false;PrRemote='keep';"
+                "Models=@{vault_prompt='explicit-model'};Providers=@{builder='claude'}}")
+    path.write_text(original)
+    response = post(api, "asignar", porRol=dict(builder="claude", vault_prompt="codex"), respaldo=[])
+    assert response.status_code == 200, response.text
+    result = config(api).json()
+    assert "vault_prompt" in result["rolesAsignables"]
+    assert result["porRol"] == dict(builder="claude", vault_prompt="codex")
+    assert result["modelos"]["vault_prompt"] == "explicit-model"
+    expected = replace_settings(original, dict(Providers=dict(builder="claude", vault_prompt="codex"),
+                                               ProviderFallback=[]))
+    assert path.read_text() == expected
+
+
 @pytest.mark.parametrize("source", [
     "@{}", "@{ ProjectName='demo' }", "@{\nProjectName='demo'\n}\n",
     "<# before } #>\n@{MaxRounds=3;Nested=@{MaxRounds=7};Text='a''b'} # trailing",

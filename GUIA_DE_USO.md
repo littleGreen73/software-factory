@@ -364,6 +364,38 @@ IA; run/chat/ask/gendoc reales se bloquean sobre el demo. La propuesta
 sembrada del chat se aplica únicamente mediante el botón habitual, con diff
 revisado y copia del documento anterior. El motor productivo Node mantiene
 su comportamiento anterior; Python sigue siendo experimental.
+
+### Prompts de la bóveda en Python (experimental)
+
+La consola ofrece **Ejecutar un prompt de la bóveda** para archivos
+`prompts/<nombre>.md` del proyecto (no los `*.override.md`). Revisa el nombre,
+la indicación opcional, el proveedor/modelo, los efectos y la cuota antes de
+confirmar. Una tarea **en curso** bloquea este encargo; pausarla no reinicia
+ni elimina su consumo. El tutorial no permite estas llamadas reales.
+
+En Python el agente recibe herramientas de **solo lectura** sobre una copia
+temporal acotada de los documentos editables, sin controles, tareas ni fuentes
+protegidas (hasta 5000 documentos y 10 MB). El CLI no trabaja en la bóveda
+original. Devuelve un
+resumen y hasta cinco documentos completos mediante bloques
+`<<<CAMBIO ruta/relativa.md>>>` y `<<<FIN>>>`. El motor valida las rutas y las
+versiones y aplica ese lote bajo la confirmación de ejecución. No hay una
+segunda confirmación por documento: para revisar cada diff antes de aplicarlo,
+usa el chat normal. No se admiten borrados, documentos vacíos, tareas,
+prompts, instrucciones de agentes, fuentes `raw`/`inputs_cliente`, secretos
+ni promoción automática a conocimiento general.
+
+Las versiones anteriores se conservan en `.factory/md-backups`; el journal
+`.factory/vault-prompt.json` conserva el lote recuperable. Si se interrumpe
+la aplicación, repite **el mismo prompt, indicación y configuración
+revisados**: la recuperación no vuelve a llamar al proveedor. No borres el
+journal ni `.factory/native-mutation.json` del motor para saltarte el bloqueo.
+Si hubo una edición externa o cambió la configuración, se conserva todo y se
+requiere revisar el conflicto antes de continuar. Un lote interrumpido puede
+tener parte de sus documentos ya aplicados; no se anuncia éxito hasta
+completarlo. Una llamada interrumpida antes de preparar el lote no aplica
+documentos y puede haber consumido cuota; repetirla puede consumir otra vez.
+Esta protección no es un sandbox del sistema ni acredita uso en producción.
 - El motor se **simula** (sin IA ni cuota; Git y tests reales solo dentro de la carpeta demo). Si ya existía una carpeta `demo` creada por ti, no se borra: se mueve a `demo.respaldo-<fecha>`.
 
 Desde **Más → Configuración general** puedes activar/desactivar las ayudas, continuar o reiniciar el recorrido (con confirmación). El progreso y la nota didáctica se guardan en este navegador; no se sincronizan entre equipos. Desactivar las ayudas no cambia permisos ni confirmaciones. **Ayuda de esta fase** explica las entradas, resultados y condiciones de avance de las fases reales, pero no ejecuta acciones.
@@ -405,7 +437,7 @@ Reglas que funcionan:
 - **Pequeña.** Si hace falta «y además…», son dos tareas.
 - **`riesgo: alto`** cuando dudes. Es la palanca de seguridad: esa tarea no se fusiona sola.
 - **Sin secretos** en la tarea (claves, contraseñas): se tratan como datos y pasan por los agentes.
-- **Importar de GitHub:** `import-issues.ps1` convierte las issues con la etiqueta `factory` en tareas (ver la guía de configuración).
+- **Importar de GitHub:** en el motor Python experimental, abre la Consola → **Importar issues de GitHub**, indica `dueño/repositorio` y etiqueta, revisa el alcance y confirma. Lee hasta 50 issues abiertas y crea tareas locales pendientes; no comenta ni cierra issues. Necesita GitHub CLI (`gh`) autenticado (`gh auth status`). El contenido importado es dato no confiable y debe revisarse antes de ejecutar tareas. En el motor Node/PowerShell se mantiene `engine\scripts\import-issues.ps1`.
 
 ## 4. Cómo terminó: qué hacer en cada caso
 
@@ -608,7 +640,7 @@ La versión activa se lee de `engine/VERSION`, debe coincidir con `engine/packag
 |---|---|
 | Crear un proyecto | `engine\scripts\new-project.ps1 -Name x [-TargetRepo <ruta>]` |
 | Procesar tareas | `engine\scripts\run.ps1 -Project x -Max 1` |
-| Importar issues | `engine\scripts\import-issues.ps1 -Project x -Repo owner/repo -Label factory` |
+| Importar issues (Node/PowerShell) | `engine\scripts\import-issues.ps1 -Project x -Repo owner/repo -Label factory` |
 | Ver el panel | `Abrir dashboard.bat` |
 | Ver el contexto que reciben los agentes | `engine\scripts\factory.ps1 -Project x -Stage context` |
 | Ver el prompt resuelto de un agente | `engine\scripts\factory.ps1 -Project x -Stage prompt -Agent reviewer` |

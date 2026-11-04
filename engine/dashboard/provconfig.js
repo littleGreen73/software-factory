@@ -30,7 +30,9 @@ export function configHTML(c) {
       <input class="pc-in" data-pc-env="valor" data-i="${i}" type="${/URL|HOST|ENDPOINT/.test(v.nombre) ? 'text' : 'password'}" value="${E(v.valor)}" placeholder="${v.puesta ? 'guardada (déjalo vacío para conservarla)' : 'valor / clave'}" aria-label="Valor" autocomplete="new-password" spellcheck="false">
       <button class="btn sec sm" type="button" data-pc="quitar-var" data-i="${i}" aria-label="Quitar variable">✕</button></div>`).join('');
   const prov = r => c.porRol[r] || '';
-  const roles = c.rolesAsignables?.includes('assistant') ? [...ROLES, ['assistant', 'Chat / asistente']] : ROLES;
+  const roles = [...ROLES];
+  if (c.rolesAsignables?.includes('assistant')) roles.push(['assistant', 'Chat / asistente']);
+  if (c.rolesAsignables?.includes('vault_prompt')) roles.push(['vault_prompt', 'Prompts de la bóveda']);
   return `<div class="card"><div class="label">Proveedores propios</div>${lista}${c.propios.some(p => p.env.some(v => !v.protegida)) ? '<button class="btn sec sm" type="button" data-pc="proteger">Proteger credenciales existentes con Windows</button>' : ''}</div>
     <div class="card"><div class="label">${b.editando ? `Editar «${E(b.nombre)}»` : 'Añadir proveedor'}</div>
       <div class="pc-plant">${Object.entries(PLANTILLAS).map(([k, p]) => `<button class="btn sec sm" type="button" data-pc="plantilla" data-k="${k}">${E(p.etiqueta)}</button>`).join('')}</div>

@@ -837,10 +837,11 @@
     {
       "path": "engine/tests/provconfig.test.js",
       "kind": "node",
-      "sha256": "a021a80a083c08da866afbd2d3d1d320fcb3504dc22798d816433bc5ebc8e059",
+      "sha256": "f39a504306eb7990692de28a1e27d2c9303b5f12215fa6b9f9d86b05e932ba80",
       "assertions": [
         "provider configuration warns about Gemini unpaid-tier data use",
-        "assistant assignment is shown only when the backend supports it"
+        "assistant assignment is shown only when the backend supports it",
+        "vault prompt assignment requires backend capability without changing Node roles"
       ],
       "command": [
         "node",

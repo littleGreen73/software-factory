@@ -70,7 +70,7 @@ def test_native_configuration_and_masked_listing_match_node_complete_http(store,
                                capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
     expected = json.loads(completed.stdout)
     expected["adaptadores"].append("ollama")
-    expected["rolesAsignables"] = ["spec_writer", "builder", "reviewer", "assistant"]
+    expected["rolesAsignables"] = ["spec_writer", "builder", "reviewer", "assistant", "vault_prompt"]
     assert response.json() == expected
     assert "synthetic-secret" not in response.text and "legacy-secret" not in response.text
 

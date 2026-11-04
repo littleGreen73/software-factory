@@ -423,7 +423,36 @@ Dos repeticiones del recorrido completo: 1 aprobado/17 excluidos cada una
 transitorio; no reproducido en aislada 17 (110.15 s) ni repeticiones.
 Fixture de estado 1 MB conserva su tamano; ids cortos evitan el limite Windows
 de entorno que produjo 2 errores/116 aprobados en otro intento.
-CI del bloque pendiente; no acredita Windows limpio ni cierra P4.
+Publicado d1b2f3c; CI 41759502241 APROBADO:
+853 aprobados/50 omitidos (321.33 s), replay 26 (13.79 s).
+No acredita Windows limpio ni cierra P4.
+
+Bloque32 validado localmente: `vault_prompts` con catálogo y lectura acotados,
+sin enlaces ni overrides; exactos 1000 prompts/10000 entradas/200000 bytes/
+300 UTF-16. Consola y worker conectados a `vault_runtime`; rol `vault_prompt`
+readonly asignable desde UI solo si el backend anuncia la capacidad. Proveedor
+trabaja en copia temporal de documentos editables (5000/10 MB), no en la bóveda
+original. Hasta cinco bloques CAMBIO se validan antes de guardar; confirmación
+ligada a prompt/config, backups, CAS y journal recuperable. Excluye tareas,
+raw/inputs, prompts, instrucciones, secretos y promoción general. Editor
+bloqueado ante journal pendiente; demo rechaza ejecuciones reales.
+Pruebas: in-process 41 aprobados/1 excluido (265.98 s); selección relacionada
+230 aprobados/2 omitidos (484.66 s); Node consola/proveedores 20 aprobados.
+
+Bloque33 validado localmente: `import-issues` nativo en la consola Python.
+Preview y confirmación obligatorios, ligada a repo/etiqueta/config/destino;
+`gh issue list` en modo lectura hasta 50 issues,
+creación idempotente de tareas locales y validación del contenido remoto como
+dato no confiable. No comenta ni cierra issues. El fallo parcial comunica
+cuántas tareas ya quedaron escritas y permite reintentar sin duplicarlas.
+Pruebas `test_issues_import.py` + `test_console_jobs.py`: 31 aprobados
+(29.62 s); con tutorial/demo: 49 aprobados (286.29 s); Node consola/
+proveedores: 20 aprobados. No se consultó GitHub ni
+proveedores durante las pruebas. Smoke HTTP async aislado 5680: lista/preview
+correctos, cambio de repo tras revisión 409, falta token/Origin ajeno 403;
+sin job ni consulta remota. Servidor detenido, puerto libre y fixture retirada.
+CI pendiente; P4 no está cerrada y no se cambia el motor productivo ni se usa
+fallback PS/Node.
 
 ## P3 integrado por PR #25: pipeline nativo
 

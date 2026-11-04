@@ -48,6 +48,20 @@ verde. Nunca main. P1 #23 y P2 #24 fusionados en integracion;
 rama actual `feat/py-p4-api`. Cero llamadas reales; se usan dobles locales.
 Los bloqueos humanos se documentan sin certificar paridad inexistente.
 
+**Cierre documental de cada fase (orden del usuario):** antes de dar por
+cerrada P4 y cada fase posterior, usar `sube-conocimiento`: documentar en la
+boveda del proyecto el alcance implementado, decisiones, cambios de uso,
+evidencias de pruebas/CI, limitaciones, pendientes y referencias de rama/PR.
+Actualizar su indice/trazabilidad respetando las instrucciones locales.
+Despues, transferir a la boveda general solo lecciones reutilizables
+anonimizadas, con fuente local y nota compilada segun sus convenciones.
+Resolver ambos destinos desde configuracion/rutas autorizadas; no inventarlos,
+sobrescribir versiones ni copiar codigo, secretos o datos privados.
+Verificar los archivos y enlaces antes de declarar el cierre documental.
+Si falta un destino, hay conflicto o se requiere aprobacion, anotarlo en
+`Requiere usuario` y continuar el trabajo seguro, sin fingir la transferencia.
+El cierre de un bloque interno no equivale al cierre de toda una fase.
+
 ### Requiere usuario
 
 - Antes de corte: VM/equipo Windows limpio, wheelhouse offline y paridad
@@ -577,7 +591,41 @@ Regresion ampliada previa: 117 aprobados/1 fallo transitorio PermissionError;
 sin repro en aislada 17 (110.15 s) ni repeticiones. Otro intento dio
 116 aprobados/2 errores de fixture por identificador de test >limite de
 entorno Windows; corregido con ids cortos, sin reducir el documento de 1 MB.
-CI de este bloque pendiente; P4 no completa.
+Publicado d1b2f3c; CI 41759502241 APROBADO en ese SHA:
+853 aprobados/50 omitidos (321.33 s), replay 26 (13.79 s). P4 no completa.
+
+Bloque32 P4, prompts de bóveda: validado localmente, sin commit ni push.
+Catálogo/lectura/args acotados, sin enlaces ni overrides; 1000 prompts,
+10000 entradas, 200000 bytes y 300 UTF-16, con errores de acceso explícitos.
+Consola y worker exponen el rol readonly `vault_prompt`, con configuración
+asignable solo cuando el backend lo anuncia. El proveedor trabaja en una copia
+temporal de documentos editables (5000/10 MB), nunca en la bóveda original;
+el motor aplica como máximo cinco bloques CAMBIO tras confirmación explícita,
+con journal, backups, CAS y reintento sin volver al proveedor. No tareas,
+raw/inputs, prompts, instrucciones, secretos ni promoción automática. Editor
+bloqueado ante journal pendiente; demo rechaza ejecuciones reales.
+Verificación: runtime/prompts in-process, `41 passed, 1 deselected (265.98 s)`;
+selección P4 relacionada, `230 passed, 2 skipped (484.66 s)`;
+Node consola/proveedores, `20 passed (75.52 s)`. La llamada interrumpida antes
+de guardar journal no escribe documentos y repetirla puede consumir otra vez.
+No se amplió ningún timeout ni se alteró seguridad/procesos ajenos.
+
+Bloque33 P4, importación de issues: acción de consola Python con preview y
+confirmación estrictos vinculados a repo/etiqueta/config/destino,
+`gh issue list` de solo lectura (máximo 50), crea tareas locales en `pending`,
+no comenta ni cierra issues. Valida repo, etiqueta, URL, autor,
+título y tamaño del cuerpo; el contenido remoto se marca como dato no confiable.
+Tareas ya existentes se omiten, el reintento es idempotente y errores tras
+escrituras parciales informan cuántas se crearon. Sin `gh`, auth, red o API
+externa durante las pruebas. `test_issues_import.py` + `test_console_jobs.py`:
+`31 passed (29.62 s)`; con tutorial/demo: `49 passed (286.29 s)`;
+Node consola/proveedores: `20 passed`.
+Smoke HTTP async aislado en 5680: acciones/preview correctos, cambio de repo
+tras revisión 409, token ausente y Origin ajeno 403. No se inició un job ni se
+consultó GitHub/proveedores. Servidor detenido, puerto libre y fixture sintética
+retirada. CI aún pendiente; cambios sin publicar. P4 continúa abierto por la
+paridad acordada de API/consola y validación CI. P5/P6 no iniciados; ninguna
+cuota real, Hodie ni corte productivo.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
@@ -608,7 +656,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | CI 5b9295f verde: 835/50 y replay 26. Tutorial validado localmente; CI del bloque nuevo pendiente. Inventario 49 suites preservadas/ampliadas. Faltan otras acciones de consola y paridad; no habilitar produccion |
+| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | CI d1b2f3c verde: 853/50 y replay 26. Vault-prompt en curso, sin exponer ejecucion parcial. Inventario 49 suites preservadas/ampliadas. Faltan otras acciones de consola y paridad; no habilitar produccion |
 | P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
 | P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
 
