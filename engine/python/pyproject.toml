@@ -16,6 +16,7 @@ dependencies = [
 
 [project.scripts]
 factory-api = "factory_api.__main__:main"
+factory = "factory_cli.cli:main"
 
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]

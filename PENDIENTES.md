@@ -20,6 +20,7 @@ Plan de fases detallado: F0–F5 cierran v1.0; F6–F9 son backlog posterior y n
 | Revisor independiente, verificador, `diff_matches_claims` | `factory.ps1` | `review-integrity`, `reviewer-independence`, `findings` | Regresión con agentes reales (cuota autorizada) |
 | Multiproyecto, cola global, versionado | `run.ps1`, `engine/VERSION` | `offline-package.test.js` | — |
 | Agentes opcionales (triaje, documentation, release_manager, knowledge_curator) | Etapa `assist`, desactivados de serie (`fe7a247`) | `optional-agents.tests.ps1` | Evaluación de calidad con IA real (consentida); UI opcional (F7.9) |
+| CLI Python experimental (P5) | `factory`: estado/pausa/reanudación/tareas/specs, asesores con confirmación, notificación opt-in y lectura CI | `engine/python/tests/test_cli*.py` | CI de rama/PR; sin llamada real a proveedores ni envío de notificaciones |
 | Paquete portable, firma Ed25519, actualización lado a lado | `offline-package.mjs` | `offline-package.test.js`; `GUIA_DISTRIBUCION.md` | F3 parcial: matriz y protocolo documentados; falta ensayo en Windows limpio y ejecutar/archivar candidato exacto; identidad, canal y custodia reales 🧑 |
 | CI | Workflows que descubren tests nuevos | `.github\workflows` | F3: evidencia del commit candidato |
 | Legal, privacidad, soporte | `GUIA_CONFIGURACION.md` (mapa de datos, términos, soporte y retención actual); `GUIA_DE_USO.md` (diagnóstico local) | `diagnostics.js`, `provconfig.test.js` | F4 parcial: revisión profesional, contrato OpenAI (403; datos API y términos DeepSeek ya verificados), titularidad del trabajo con cuenta corporativa y aprobación de plazos de retención 🧑 |
@@ -32,7 +33,7 @@ verificador, independencia del revisor, cola global, agentes opcionales.
 
 **Decision vigente (2026-11-03):** el usuario reactiva la migracion a Python
 FastAPI + PydanticAI, anulando su aparcado anterior. P0 cerrado con excepcion
-autorizada; P1-P3 integrados solo en la rama Python y P4 en desarrollo.
+autorizada; P1-P4 integrados solo en la rama Python y P5 en implementacion.
 PS+Node permanece en produccion hasta demostrar
 paridad. Se conserva la boveda Markdown y se previenen cambios de estado
 ficticios (`approve` no equivale a completar). Sin n8n ni codigo del ZIP Gemini.
@@ -45,7 +46,8 @@ LangWatch; multiusuario/backend central. n8n no forma parte del destino ligero.
 **Orden automatica vigente:** implementar P2-P6 consecutivas sin preguntas,
 cada fase con rama/PR a integracion. Fusion de fases permitida solo con CI
 verde. Nunca main. P1 #23 y P2 #24 fusionados en integracion;
-rama actual `feat/py-p4-api`. Cero llamadas reales; se usan dobles locales.
+rama actual `feat/py-p5-cli`; P3 #25 y P4 #26 tambien integrados solo en
+`integracion/python-engine`. Cero llamadas reales; se usan dobles locales.
 Los bloqueos humanos se documentan sin certificar paridad inexistente.
 
 **Cierre documental de cada fase (orden del usuario):** antes de dar por
@@ -62,17 +64,49 @@ Si falta un destino, hay conflicto o se requiere aprobacion, anotarlo en
 `Requiere usuario` y continuar el trabajo seguro, sin fingir la transferencia.
 El cierre de un bloque interno no equivale al cierre de toda una fase.
 
+### P5 en curso — CLI local y extras opt-in
+
+Rama `feat/py-p5-cli`, iniciada desde el merge de P4. La CLI registra el
+entry point `factory` y ofrece `status`, `pause`, `resume`, `submit`,
+`approve`, `advise`, `notify` y `ci-status`. `submit` solo crea tareas locales;
+`approve` requiere confirmacion exacta y solo aprueba specs manuales en
+Borrador. Los asesores requieren estar listados en `OptionalAgents`, son de
+solo lectura, validan contratos JSON y requieren
+`--confirm-use "USAR CUOTA"`. Notificaciones webhook/Telegram estan
+desactivadas salvo comando explicito y `--confirm "SEND NOTIFICATION"`; su
+payload se limita a evento/proyecto. `ci-status` consulta GitHub con `gh` en
+solo lectura. No se hicieron llamadas a proveedores, notificaciones ni
+consultas remotas en esta validacion.
+
+Validacion local: `python -m pytest -q engine\python\tests\test_cli.py
+engine\python\tests\test_cli_advisors.py
+engine\python\tests\test_cli_integrations.py --tb=short`: 32 aprobados.
+Wheel construido e entry point verificado; `factory.exe --help` en el user
+Scripts y `python -m factory_cli --help` desde fuera del checkout aprobados.
+Ese directorio Scripts no esta en PATH; la forma portable inmediata es
+`python -m factory_cli`. La regresion `powershell -NoProfile -File
+engine\tests\core.tests.ps1` paso completa al ejecutarse sola; el timeout de
+la prueba de gate tardo 28 s y no dejo procesos huerfanos. La suite Python
+completa tuvo una corrida con 942 aprobados, 54 omitidos y 1 fallo transitorio
+en `test_batch_journal_preserves_bom_crlf_and_archives_originals`; ese test y
+los 13 tests de `test_mutations.py` pasaron al repetirse aislados. Una segunda
+corrida completa se interrumpio sin resumen final y no permite certificar el
+resultado. P5 sigue pendiente de una regresion completa estable y CI de la
+rama/PR. La prueba Windows limpio/wheelhouse continua diferida a P6; no se
+habilita el motor productivo ni se cambia main.
+
 ### Requiere usuario
 
 - La acción Node **Publicar en GitHub** no se expone en la consola Python
   experimental: ejecutarla escribe en un remoto. No portarla/activarla hasta
   recibir autorización expresa para ese alcance; mantener intactos AutoPR,
   PrRemote y los remotos configurados.
-- Cierre documental de P4: no se encontró una bóveda de conocimiento del
-  proyecto configurada. `factory-piloto\vault` contiene solo `.obsidian` y está
-  ignorada por Git; no se ha tratado como destino ni se ha transferido nada a
-  la bóveda general. Resolver el destino del proyecto antes de completar la
-  primera etapa de `sube-conocimiento`.
+- Cierre documental de P5: ya existe la bóveda local
+  `Software-Factory-vault` bajo la raíz de bóvedas; la documentación de estado
+  y validación está en borrador. Completarla y transferir solo una síntesis
+  anonimizada a `Knowledge-vault` cuando P5 cierre. No se ha transferido nada
+  a la bóveda general. `factory-piloto\vault` conserva solo `.obsidian` y no se
+  utiliza como destino documental.
 - Antes de corte: VM/equipo Windows limpio, wheelhouse offline y paridad
   nativa en limpio. Diferidos de P0, no se sustituyen por CI Windows.
 - Antes de activar cuota real: consentimiento de piloto y presupuesto.
