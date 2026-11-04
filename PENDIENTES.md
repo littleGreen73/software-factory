@@ -20,7 +20,7 @@ Plan de fases detallado: F0–F5 cierran v1.0; F6–F9 son backlog posterior y n
 | Revisor independiente, verificador, `diff_matches_claims` | `factory.ps1` | `review-integrity`, `reviewer-independence`, `findings` | Regresión con agentes reales (cuota autorizada) |
 | Multiproyecto, cola global, versionado | `run.ps1`, `engine/VERSION` | `offline-package.test.js` | — |
 | Agentes opcionales (triaje, documentation, release_manager, knowledge_curator) | Etapa `assist`, desactivados de serie (`fe7a247`) | `optional-agents.tests.ps1` | Evaluación de calidad con IA real (consentida); UI opcional (F7.9) |
-| CLI Python experimental (P5) | `factory`: estado/pausa/reanudación/tareas/specs, asesores con confirmación, notificación opt-in y lectura CI | `engine/python/tests/test_cli*.py` | CI de rama/PR; sin llamada real a proveedores ni envío de notificaciones |
+| CLI Python experimental (P5) | `factory`: estado/pausa/reanudación/tareas/specs, asesores con confirmación, notificación opt-in y lectura CI | `engine/python/tests/test_cli*.py` | Integrada por PR #28; 32 pruebas enfocadas aprobadas; sin llamada real a proveedores ni envío de notificaciones |
 | Paquete portable, firma Ed25519, actualización lado a lado | `offline-package.mjs` | `offline-package.test.js`; `GUIA_DISTRIBUCION.md` | F3 parcial: matriz y protocolo documentados; falta ensayo en Windows limpio y ejecutar/archivar candidato exacto; identidad, canal y custodia reales 🧑 |
 | CI | Workflows que descubren tests nuevos | `.github\workflows` | F3: evidencia del commit candidato |
 | Legal, privacidad, soporte | `GUIA_CONFIGURACION.md` (mapa de datos, términos, soporte y retención actual); `GUIA_DE_USO.md` (diagnóstico local) | `diagnostics.js`, `provconfig.test.js` | F4 parcial: revisión profesional, contrato OpenAI (403; datos API y términos DeepSeek ya verificados), titularidad del trabajo con cuenta corporativa y aprobación de plazos de retención 🧑 |
@@ -31,9 +31,10 @@ Plan de fases detallado: F0–F5 cierran v1.0; F6–F9 son backlog posterior y n
 Copilot/Codex, `Models.vault_prompt`, paginación, filtro de dudas, chat/editor, tutorial, firma/actualización,
 verificador, independencia del revisor, cola global, agentes opcionales.
 
-**Decision vigente (2026-11-03):** el usuario reactiva la migracion a Python
+**Decision vigente (2026-11-05):** P0-P5 integrados solo en
+`integracion/python-engine`; el usuario reactiva la migracion a Python
 FastAPI + PydanticAI, anulando su aparcado anterior. P0 cerrado con excepcion
-autorizada; P1-P4 integrados solo en la rama Python y P5 en implementacion.
+autorizada; P1-P5 no habilitan `Engine=py`.
 PS+Node permanece en produccion hasta demostrar
 paridad. Se conserva la boveda Markdown y se previenen cambios de estado
 ficticios (`approve` no equivale a completar). Sin n8n ni codigo del ZIP Gemini.
@@ -64,9 +65,11 @@ Si falta un destino, hay conflicto o se requiere aprobacion, anotarlo en
 `Requiere usuario` y continuar el trabajo seguro, sin fingir la transferencia.
 El cierre de un bloque interno no equivale al cierre de toda una fase.
 
-### P5 en curso — CLI local y extras opt-in
+### P5 integrada — CLI local y extras opt-in
 
-Rama `feat/py-p5-cli`, iniciada desde el merge de P4. La CLI registra el
+Rama `feat/py-p5-cli`, integrada en `integracion/python-engine` mediante
+el PR [#28](https://github.com/littleGreen73/software-factory/pull/28)
+(merge `ceb5f6c`). La CLI registra el
 entry point `factory` y ofrece `status`, `pause`, `resume`, `submit`,
 `approve`, `advise`, `notify` y `ci-status`. `submit` solo crea tareas locales;
 `approve` requiere confirmacion exacta y solo aprueba specs manuales en
@@ -78,9 +81,9 @@ payload se limita a evento/proyecto. `ci-status` consulta GitHub con `gh` en
 solo lectura. No se hicieron llamadas a proveedores, notificaciones ni
 consultas remotas en esta validacion.
 
-Validacion local: `python -m pytest -q engine\python\tests\test_cli.py
+Validacion local: `python -m pytest engine\python\tests\test_cli.py
 engine\python\tests\test_cli_advisors.py
-engine\python\tests\test_cli_integrations.py --tb=short`: 32 aprobados.
+engine\python\tests\test_cli_integrations.py -q --tb=short`: 32 aprobados.
 Wheel construido e entry point verificado; `factory.exe --help` en el user
 Scripts y `python -m factory_cli --help` desde fuera del checkout aprobados.
 Ese directorio Scripts no esta en PATH; la forma portable inmediata es
@@ -91,9 +94,13 @@ completa tuvo una corrida con 942 aprobados, 54 omitidos y 1 fallo transitorio
 en `test_batch_journal_preserves_bom_crlf_and_archives_originals`; ese test y
 los 13 tests de `test_mutations.py` pasaron al repetirse aislados. Una segunda
 corrida completa se interrumpio sin resumen final y no permite certificar el
-resultado. P5 sigue pendiente de una regresion completa estable y CI de la
-rama/PR. La prueba Windows limpio/wheelhouse continua diferida a P6; no se
-habilita el motor productivo ni se cambia main.
+resultado. Los checks CI del PR (`feasibility`, `linkage`, `regression`)
+quedaron verdes. La corrida local completa de Python tuvo 942 aprobados,
+54 omitidos y 1 fallo transitorio en mutaciones; el caso aislado y los 13
+tests del archivo pasaron, pero la repeticion completa se interrumpio sin
+resumen. Mantener el seguimiento en la issue #29 hasta contar con una corrida
+local concluyente. La prueba Windows limpio/wheelhouse continua diferida a P6;
+no se habilita el motor productivo ni se cambia main.
 
 ### Requiere usuario
 
