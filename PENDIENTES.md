@@ -64,6 +64,10 @@ El cierre de un bloque interno no equivale al cierre de toda una fase.
 
 ### Requiere usuario
 
+- La acción Node **Publicar en GitHub** no se expone en la consola Python
+  experimental: ejecutarla escribe en un remoto. No portarla/activarla hasta
+  recibir autorización expresa para ese alcance; mantener intactos AutoPR,
+  PrRemote y los remotos configurados.
 - Antes de corte: VM/equipo Windows limpio, wheelhouse offline y paridad
   nativa en limpio. Diferidos de P0, no se sustituyen por CI Windows.
 - Antes de activar cuota real: consentimiento de piloto y presupuesto.
@@ -623,8 +627,11 @@ Node consola/proveedores: `20 passed`.
 Smoke HTTP async aislado en 5680: acciones/preview correctos, cambio de repo
 tras revisión 409, token ausente y Origin ajeno 403. No se inició un job ni se
 consultó GitHub/proveedores. Servidor detenido, puerto libre y fixture sintética
-retirada. CI aún pendiente; cambios sin publicar. P4 continúa abierto por la
-paridad acordada de API/consola y validación CI. P5/P6 no iniciados; ninguna
+retirada. Commit `7166850` publicado en `feat/py-p4-api`.
+CI `41812154883` verde para ese SHA: `914 passed, 50 skipped` (282.35 s);
+los 49 legacy siguen omitidos explícitamente, replay separado `26 passed`
+(10.54 s), sin certificar paridad global. P4 continúa abierto por la paridad
+acordada de API/consola. P5/P6 no iniciados; ninguna
 cuota real, Hodie ni corte productivo.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan

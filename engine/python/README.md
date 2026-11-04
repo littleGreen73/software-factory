@@ -451,8 +451,11 @@ proveedores: 20 aprobados. No se consultó GitHub ni
 proveedores durante las pruebas. Smoke HTTP async aislado 5680: lista/preview
 correctos, cambio de repo tras revisión 409, falta token/Origin ajeno 403;
 sin job ni consulta remota. Servidor detenido, puerto libre y fixture retirada.
-CI pendiente; P4 no está cerrada y no se cambia el motor productivo ni se usa
-fallback PS/Node.
+Commit `7166850` en `feat/py-p4-api`; CI `41812154883` verde en el SHA:
+914 aprobados/50 omitidos (282.35 s), replay 26 (10.54 s). Las 49 suites
+legacy están explícitamente omitidas, así que no implica paridad global.
+P4 no está cerrada. La acción Node de publicación remota se mantiene fuera de
+la consola Python experimental; no cambia AutoPR, PrRemote ni los remotos.
 
 ## P3 integrado por PR #25: pipeline nativo
 
