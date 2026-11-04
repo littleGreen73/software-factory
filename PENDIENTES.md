@@ -68,6 +68,11 @@ El cierre de un bloque interno no equivale al cierre de toda una fase.
   experimental: ejecutarla escribe en un remoto. No portarla/activarla hasta
   recibir autorización expresa para ese alcance; mantener intactos AutoPR,
   PrRemote y los remotos configurados.
+- Cierre documental de P4: no se encontró una bóveda de conocimiento del
+  proyecto configurada. `factory-piloto\vault` contiene solo `.obsidian` y está
+  ignorada por Git; no se ha tratado como destino ni se ha transferido nada a
+  la bóveda general. Resolver el destino del proyecto antes de completar la
+  primera etapa de `sube-conocimiento`.
 - Antes de corte: VM/equipo Windows limpio, wheelhouse offline y paridad
   nativa en limpio. Diferidos de P0, no se sustituyen por CI Windows.
 - Antes de activar cuota real: consentimiento de piloto y presupuesto.
@@ -630,8 +635,9 @@ consultó GitHub/proveedores. Servidor detenido, puerto libre y fixture sintéti
 retirada. Commit `7166850` publicado en `feat/py-p4-api`.
 CI `41812154883` verde para ese SHA: `914 passed, 50 skipped` (282.35 s);
 los 49 legacy siguen omitidos explícitamente, replay separado `26 passed`
-(10.54 s), sin certificar paridad global. P4 continúa abierto por la paridad
-acordada de API/consola. P5/P6 no iniciados; ninguna
+(10.54 s), sin certificar paridad global. Al cerrar el bloque33, P4 seguía
+abierto por la paridad acordada de API/consola; bloque34 registra el contrato
+visible de acciones. P5/P6 aún no iniciados en ese punto; ninguna
 cuota real, Hodie ni corte productivo.
 
 Bloque34 P4: contrato de acciones de consola Python comparado directamente
@@ -644,6 +650,9 @@ Node console/provconfig: 20 aprobados (114.98 s). P4 sigue abierto por la
 paridad global pendiente; estos oráculos de consola no certifican las 49 suites
 legacy. CI `41814418571` aprobado para `f332daa2d1a027a2bbdee3a274f05b57ed72c3a3`:
 915 aprobados/50 omitidos (281.08 s); replay 26 aprobados (10.39 s).
+Implementación P4 completada en el alcance seguro; la publicación remota
+permanece pendiente de autorización y la paridad completa se reserva para P6.
+Falta cerrar la transferencia documental a la bóveda por destino no resuelto.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya

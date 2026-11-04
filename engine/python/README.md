@@ -454,8 +454,11 @@ sin job ni consulta remota. Servidor detenido, puerto libre y fixture retirada.
 Commit `7166850` en `feat/py-p4-api`; CI `41812154883` verde en el SHA:
 914 aprobados/50 omitidos (282.35 s), replay 26 (10.54 s). Las 49 suites
 legacy están explícitamente omitidas, así que no implica paridad global.
-P4 no está cerrada. La acción Node de publicación remota se mantiene fuera de
-la consola Python experimental; no cambia AutoPR, PrRemote ni los remotos.
+Implementación P4 completada en el alcance seguro. La acción Node de
+publicación remota se mantiene fuera de la consola Python experimental; no
+cambia AutoPR, PrRemote ni los remotos. La paridad completa de las 49 suites
+se reserva para P6; el cierre documental P4 sigue bloqueado por la ruta de la
+bóveda del proyecto, registrada en `PENDIENTES.md`.
 
 ### Contrato visible de consola
 
@@ -468,7 +471,7 @@ Verificación local: Python consola/issues/prompts, 74 aprobados (123.41 s);
 Node `console.test.js` + `provconfig.test.js`, 20 aprobados (114.98 s).
 CI `41814418571`, SHA `f332daa2d1a027a2bbdee3a274f05b57ed72c3a3`: 915 aprobados/
 50 omitidos (281.08 s), replay 26 (10.39 s). Esto no certifica la paridad
-de las 49 suites legacy ni cierra P4.
+de las 49 suites legacy ni Windows limpio; ambas puertas siguen en P6.
 
 ## P3 integrado por PR #25: pipeline nativo
 
