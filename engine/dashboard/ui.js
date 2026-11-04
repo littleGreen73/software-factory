@@ -49,7 +49,7 @@ export async function getJson(url) {
 export async function postJson(url, body) {
   const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-factory-token': token() }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status, data: j });
+  if (!r.ok) throw Object.assign(new Error(r.status === 403 && /Token/i.test(j.error || '') ? 'La sesión del panel caducó (se reinició el servidor): recarga la página con F5.' : (j.error || r.statusText)), { status: r.status, data: j });
   return j;
 }
 // Hallazgos de la última revisión (verificador de hallazgos; idea adaptada de ericrisco/rsc-harness, MIT)

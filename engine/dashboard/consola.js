@@ -72,7 +72,7 @@ export const consolaAbierta = () => st.open;
 export function toggleConsola(force) {
   st.open = force ?? !st.open;
   paint();
-  if (st.open) { cargarAcciones(); setTimeout(() => dock?.querySelector('select,button[data-co="run"]')?.focus(), 30); }
+  if (st.open) { cargarAcciones(); setTimeout(() => dock?.querySelector('#ch-in,select,button[data-co="run"]')?.focus(), 30); }
 }
 
 function pintarSalida() {

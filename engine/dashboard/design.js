@@ -14,7 +14,7 @@ const EST = { ok: ['Hecho', 'ok'], wip: ['En borrador', 'wip'], empty: ['Pendien
 export function stageLabel(d, key) {
   const i = DESIGN_STAGES.findIndex(s => s.key === key), n = designNextIndex(d), est = d.stages[key].estado;
   if (key === d.siguiente) return ['Siguiente', 'next'];
-  if (n >= 0 && i > n && est === 'empty') return [`Bloqueada por ${DESIGN_STAGES[i - 1].nombre}`, 'blocked'];
+  if (n >= 0 && i > n && est === 'empty' && d.stages[DESIGN_STAGES[i - 1].key].estado !== 'ok') return [`Bloqueada por ${DESIGN_STAGES[i - 1].nombre}`, 'blocked'];
   return EST[est];
 }
 const kb = n => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);
@@ -39,13 +39,10 @@ const promptHint = key => DESIGN_PROMPTS[key]
   ? `<div class="cmd">${coBtn(DESIGN_PROMPTS[key].file, DESIGN_PROMPTS[key].nota || '')}</div>` : '';
 const btn = (act, label, cls = 'sec') => `<button class="btn ${cls} sm" type="button" data-act="${act}">${E(label)}</button>`;
 
-export function designHTML(d) {
+function designParts(d) {
   const phaseAttrs = d.fase && d.fase !== 'todas' ? { fase: d.fase } : {};
   const nav = opts => goAttrs({ ...opts, ...phaseAttrs });
   const sig = DESIGN_STAGES.find(s => s.key === d.siguiente);
-  const banner = sig
-    ? `<button type="button" class="card next-card nc1" data-stage-go="${E(sig.key)}" title="${E(sig.que)} · pulsa para ir a su tarjeta"><span class="eyebrow">Siguiente acción</span><b>${E(sig.nombre)} · ${E(sig.corto)}</b><span class="desc muted small">${E(sig.que)}</span></button>`
-    : `<div class="card next-card nc1 ok"><span class="eyebrow">Diseño completo</span><b>Todo el diseño está listo</b><span class="desc muted small">Las tareas del TEC ya están en la cola de Desarrollo.</span></div>`;
   const D = d.docs, S = d.stages;
   const card = (key, body, actions) => {
     const def = DESIGN_STAGES.find(s => s.key === key), [lbl, cls] = stageLabel(d, key);
@@ -81,9 +78,33 @@ export function designHTML(d) {
       ((d.handoffTotal ?? d.handoff.length) ? `<div class="sub" style="margin-top:8px"><button class="lnk" type="button" ${nav({ go: 'tareas', filtro: 'Sin enviar' })}>${d.handoffTotal ?? d.handoff.length} tarea(s) del TEC aún sin enviar</button></div>` : ''),
       btn('new:tarea', '+ Nueva tarea') + `<button class="btn sm" type="button" data-act="handoff" ${d.handoffTotal ?? d.handoff.length ? '' : 'disabled'}>Enviar a Desarrollo${(d.handoffTotal ?? d.handoff.length) ? ` (${d.handoffTotal ?? d.handoff.length})` : ''}</button>`),
   ];
-  const selector = d.fases?.length ? `<div class="actions"><label for="design-phase">Diseño de la fase</label><span class="psel fsel"><select id="design-phase"><option value="todas"${d.fase === 'todas' ? ' selected' : ''}>Resumen global</option>${d.fases.map(f => `<option value="${E(f.codigo)}"${d.fase === f.codigo ? ' selected' : ''}>${E(f.nombre)}</option>`).join('')}</select></span><span class="muted small">Propuesta, material y wiki son contexto compartido. Requisitos, specs y backlog se calculan por fase; «listo» no aprueba el resultado de negocio.</span></div>` : '';
-  return `${selector}${banner}${avisos}<div class="grid dgrid fill rows2">${cards.join('')}</div>`;
+  const nHand = d.handoffTotal ?? d.handoff.length;
+  const backlog = () => {
+    const grupos = [];
+    for (const h of d.handoff) { const k = h.fase || 'Sin fase'; let g = grupos.find(x => x.fase === k); if (!g) grupos.push(g = { fase: k, items: [] }); g.items.push(h); }
+    const filas = g => `<ul class="list">${g.items.map(h => `<li><span class="dot ${h.specAprobada === false || h.enEspera ? 'warn' : 'wip'}"></span><div class="main"><div class="tname"><b>${E(h.id)}</b> · ${E(h.titulo)}</div><div class="sub">${h.spec ? `${E(h.spec)} ${h.specAprobada ? '✔ aprobada' : '⏳ sin aprobar (esperará)'}` : 'sin spec: la factory la escribirá'}${h.dependeDe?.length ? ` · depende de ${E(h.dependeDe.join(', '))}` : ''}${h.enEspera ? ' · en espera' : ''}</div></div>${chip('Sin enviar', 'wip')}</li>`).join('')}</ul>`;
+    return `<div class="card backlog-panel"><div class="dhead"><div class="h3">Backlog del TEC · tareas por fase</div>${chip(`${nHand} sin enviar`, nHand ? 'wip' : 'ok')}</div>
+      <div class="muted small">Estas son las tareas de la tabla Backlog del TEC. «Enviar a Desarrollo» las deja en la cola; no arranca el motor ni gasta cuota.</div>
+      <div class="chips" style="margin:8px 0">${chipGo(`${d.cola.pendientes} en cola`, d.cola.pendientes ? 'wip' : '', nav({ go: 'tareas', filtro: 'En cola' }), 'Ver las tareas en cola')}${chipGo(`${d.cola.hechas} hechas`, d.cola.hechas ? 'ok' : '', nav({ go: 'tareas', filtro: 'Hecha' }), 'Ver las tareas hechas')}</div>
+      ${grupos.length ? grupos.map(g => `<div class="group">${E(g.fase)} · ${g.items.length} tarea(s)</div>${filas(g)}`).join('') : '<div class="muted small">No hay tareas pendientes de enviar.</div>'}
+      <div class="actions">${btn('new:tarea', '+ Nueva tarea')}<button class="btn sm" type="button" data-act="handoff" ${nHand ? '' : 'disabled'}>Enviar a Desarrollo${nHand ? ` (${nHand})` : ''}</button></div></div>`;
+  };
+  const vistaBar = `<div class="dview" role="tablist" aria-label="Vista de Diseño"><button class="tab" role="tab" type="button" data-dview="etapas" aria-selected="${vistaDiseno === 'etapas'}">Etapas</button><button class="tab" role="tab" type="button" data-dview="backlog" aria-selected="${vistaDiseno === 'backlog'}">Backlog${nHand ? ` <span class="nn">${nHand}</span>` : ''}</button></div>`;
+  const sg = (cls, inner, attrs = '') => `<span class="sig ${cls}${attrs ? ' golink' : ''}"${attrs}><i></i>${inner}</span>`;
+  const faseSel = d.fases?.length ? `<span class="sig ok" title="Propuesta, material y wiki son contexto compartido. Requisitos, specs y backlog se calculan por fase; «listo» no aprueba el resultado de negocio."><i></i><label for="design-phase">Fase</label><span class="psel fsel"><select id="design-phase"><option value="todas"${d.fase === 'todas' ? ' selected' : ''}>Resumen global</option>${d.fases.map(f => `<option value="${E(f.codigo)}"${d.fase === f.codigo ? ' selected' : ''}>${E(f.nombre)}</option>`).join('')}</select></span></span>` : '';
+  const sigAccion = sig
+    ? sg('warn', `Siguiente acción <b>${E(sig.nombre)} · ${E(sig.corto)}</b>`, ` tabindex="0" role="button" data-stage-go="${E(sig.key)}" title="${E(sig.que)} · pulsa para ir a su tarjeta"`)
+    : sg('ok', 'Diseño <b>completo</b>', ` title="Las tareas del TEC ya están en la cola de Desarrollo"`);
+  const nDudas = D.dudas || 0;
+  const cabecera = `<div class="signals" role="status" aria-label="Señales del diseño">${faseSel}${sigAccion}${sg(nDudas ? 'warn' : 'ok', `Dudas <b>${nDudas}</b>`, ` tabindex="0" role="button" data-wiki="dudas" title="Ver las dudas pendientes"`)}${sg(nHand ? 'warn' : 'ok', `Sin enviar <b>${nHand}</b>`, ` tabindex="0" role="link" ${nav({ go: 'tareas', filtro: 'Sin enviar' })} title="Ver las tareas sin enviar"`)}</div>`;
+  return { cabecera, cuerpo: `${avisos}${vistaBar}${vistaDiseno === 'backlog' ? backlog() : `<div class="grid dgrid">${cards.join('')}</div>`}` };
 }
+export const designCabeceraHTML = d => designParts(d).cabecera;
+export const designHTML = d => designParts(d).cuerpo;
+
+let vistaDiseno = 'etapas';
+export const getDesignView = () => vistaDiseno;
+export const setDesignView = v => { vistaDiseno = v === 'backlog' ? 'backlog' : 'etapas'; };
 
 // ---------- diálogos de carga ----------
 const field = (id, label, input) => `<label for="${id}">${label}</label>${input}`;
@@ -245,6 +266,8 @@ export const STAGE_OPEN = { propuesta: 'new:propuesta', wiki: 'wiki', requisitos
 // Delegación de clics de la pestaña Diseño
 export function bindDesign(root, ctx) {
   root.onclick = async e => {
+    const dv = e.target.closest('[data-dview]');
+    if (dv) { setDesignView(dv.dataset.dview); root.dispatchEvent(new CustomEvent('design-view')); return; }
     const pg = e.target.closest('[data-dpage]');
     if (pg) {
       try { await ctx().setPage?.(pg.dataset.dpage, Number(pg.dataset.page)); }
