@@ -115,9 +115,9 @@ export function bindTutorial(app) {
   const paso = () => PASOS[state.paso];
   const hecho = () => state.hechos.includes(paso().key);
   function botonesAccion(p) {
-    const dis = trabajando ? ' disabled' : '';
+    const dis = trabajando || (hecho() && p.accion !== 'borrar') ? ' disabled' : '';
     if (p.accion === 'generar') return `<button class="btn" type="button" data-tut="generar"${dis}>${trabajando === 'generar' ? 'Generando… (unos segundos)' : demoInfo?.existe ? 'Generar el demo limpio otra vez' : 'Generar el demo'}</button>`;
-    if (p.accion === 'simular') return `<button class="btn" type="button" data-tut="simular"${dis || ((demoInfo?.motor || 0) >= (demoInfo?.etapas?.length || 7) ? ' disabled' : '')}>${trabajando === 'simular' ? 'Simulando…' : 'Simular siguiente etapa'}</button><span class="muted small"> Etapa ${Math.min(demoInfo?.motor || 0, 7)}/7</span>`;
+    if (p.accion === 'simular') return `<button class="btn" type="button" data-tut="simular"${dis || ((demoInfo?.motor || 0) >= (demoInfo?.etapas?.length || 7) ? ' disabled' : '')}>${trabajando.startsWith('simular') ? 'Simulando… (ejecuta los tests de verdad)' : 'Simular siguiente etapa'}</button> <button class="btn sec" type="button" data-tut="simular-todo"${dis || ((demoInfo?.motor || 0) >= (demoInfo?.etapas?.length || 7) ? ' disabled' : '')}>Simular hasta el cierre</button><span class="muted small"> Etapa ${Math.min(demoInfo?.motor || 0, 7)}/7</span>`;
     if (p.accion === 'pausa') return `<button class="btn" type="button" data-tut="pausa"${dis}>Simular pausa por cuota</button> <button class="btn sec" type="button" data-tut="reanudar"${dis}>Reanudar</button>`;
     if (p.accion === 'borrar') return `<button class="btn" type="button" data-tut="borrar"${dis}>${trabajando === 'borrar' ? 'Borrando…' : 'Borrar el demo y salir'}</button>`;
     return '';
@@ -133,13 +133,36 @@ export function bindTutorial(app) {
     panel.innerHTML = `<header class="tut-head"><span class="tut-n">Tutorial · ${state.paso + 1}/${PASOS.length} · ${E(p.fase)}</span><button class="iconbtn" type="button" data-tut="min" aria-label="${min ? 'Desplegar' : 'Plegar'} el tutorial" aria-expanded="${!min}">${min ? '▴' : '▾'}</button><button class="iconbtn" type="button" data-tut="salir" aria-label="Salir del tutorial" title="Salir (puedes retomarlo luego)">✕</button></header>
       <div class="tut-bar" aria-hidden="true"><i style="width:${Math.round(state.hechos.length / PASOS.length * 100)}%"></i></div>
       <div class="tut-body"><h2 tabindex="-1">${E(p.titulo)}</h2><p>${E(p.texto)}</p>
-      <p class="tut-haz"><b>Haz:</b> ${E(p.haz)}</p>${aviso}
+      <p class="tut-haz"><b>Haz:</b> ${E(typeof p.haz === 'function' ? p.haz(snap) : p.haz)}</p>${aviso}
       ${botonesAccion(p) ? `<div class="actions">${botonesAccion(p)}</div>` : ''}
       ${mensaje ? `<p class="tut-msg" role="status">${E(mensaje)}</p>` : ''}
       <p class="tut-estado ${ok ? 'ok' : ''}" role="status">${ok ? '✔ Paso completado' : '… Esperando a que lo hagas'}</p>
-      <div class="actions tut-nav"><button class="btn sec sm" type="button" data-tut="back"${state.paso === 0 ? ' disabled' : ''}>Anterior</button>${ultimo ? '' : `<button class="btn sm" type="button" data-tut="next"${ok ? '' : ' disabled'}>Siguiente</button><button class="lnk small" type="button" data-tut="saltar">Saltar este paso</button>`}</div></div>`;
-    resaltar();
+      <div class="actions tut-nav"><button class="btn sec sm" type="button" data-tut="back"${state.paso === 0 ? ' disabled' : ''}>Anterior</button>${ultimo ? '' : `<button class="btn sm" type="button" data-tut="next"${ok ? '' : ' disabled'}>Siguiente</button><button class="lnk" type="button" data-tut="saltar" title="Pasa al siguiente sin completar este">Saltar este paso ▸</button>`}</div></div>`;
+    resaltar(); aplicarPos();
   }
+  // Panel arrastrable: la posición se recuerda y se mantiene dentro de la ventana
+  let pos = null; try { pos = JSON.parse(localStorage.getItem('tutPos') || 'null'); } catch { pos = null; }
+  function aplicarPos() {
+    if (!pos) { panel.classList.remove('moved'); panel.style.left = panel.style.top = ''; return; }
+    const w = panel.offsetWidth || 380, h = panel.offsetHeight || 200;
+    pos = { x: Math.min(Math.max(0, pos.x), Math.max(0, innerWidth - w)), y: Math.min(Math.max(0, pos.y), Math.max(0, innerHeight - 40)) };
+    panel.classList.add('moved'); panel.style.left = pos.x + 'px'; panel.style.top = pos.y + 'px';
+  }
+  panel.addEventListener('pointerdown', ev => {
+    const head = ev.target.closest('.tut-head'); if (!head || ev.target.closest('button')) return;
+    const r = panel.getBoundingClientRect(), dx = ev.clientX - r.left, dy = ev.clientY - r.top;
+    panel.classList.add('drag'); head.setPointerCapture?.(ev.pointerId);
+    const mover = e => { pos = { x: e.clientX - dx, y: e.clientY - dy }; aplicarPos(); };
+    const soltar = () => { panel.classList.remove('drag'); head.removeEventListener('pointermove', mover); head.removeEventListener('pointerup', soltar); try { localStorage.setItem('tutPos', JSON.stringify(pos)); } catch { /* sin almacenamiento */ } };
+    head.addEventListener('pointermove', mover); head.addEventListener('pointerup', soltar);
+  });
+  panel.addEventListener('dblclick', ev => { if (ev.target.closest('.tut-head') && !ev.target.closest('button')) { pos = null; try { localStorage.removeItem('tutPos'); } catch { /* nada */ } aplicarPos(); } });
+  panel.addEventListener('keydown', ev => {
+    if (!ev.target.closest('.tut-head') || !ev.altKey || !/^Arrow/.test(ev.key)) return;
+    const r = panel.getBoundingClientRect(); pos = pos || { x: r.left, y: r.top };
+    pos = { x: pos.x + (ev.key === 'ArrowRight' ? 24 : ev.key === 'ArrowLeft' ? -24 : 0), y: pos.y + (ev.key === 'ArrowDown' ? 24 : ev.key === 'ArrowUp' ? -24 : 0) };
+    aplicarPos(); ev.preventDefault();
+  });
   function quitarFoco() { document.querySelectorAll('.tut-foco').forEach(el => el.classList.remove('tut-foco')); }
   function resaltar() {
     const p = paso(), sel = !panel.hidden && !hecho() && p.foco ? p.foco : '';
@@ -191,8 +214,9 @@ export function bindTutorial(app) {
     const a = b.dataset.tut;
     if (a === 'min') { min = !min; paintPanel(); return; }
     if (a === 'salir') { salir(); return; }
-    if (a === 'back' || a === 'next' || a === 'saltar') { set(a); mensaje = ''; paintPanel(); panel.querySelector('h2')?.focus(); tick(); return; }
+    if (a === 'back' || a === 'next' || a === 'saltar') { set(a); mensaje = ''; if (a !== 'back' && paso().key === 'enviar') app.irEtapa?.('backlog'); paintPanel(); panel.querySelector('h2')?.focus(); tick(); return; }
     if (a === 'ir-demo') { await app.seleccionar(DEMO); tick(); return; }
+    if (hecho() && paso().accion !== 'borrar' && !(a === 'generar' && demoInfo && !demoInfo.existe)) return;   // paso completado: solo la barra inferior
     if (a === 'generar') {
       await hacer('generar', async () => {
         const r = await postJson('/api/tutorial/demo', {});
@@ -201,11 +225,12 @@ export function bindTutorial(app) {
       });
       return;
     }
-    if (a === 'simular' || a === 'pausa' || a === 'reanudar') {
+    if (a === 'simular' || a === 'simular-todo' || a === 'pausa' || a === 'reanudar') {
       await hacer(a, async () => {
-        const r = await postJson('/api/tutorial/simular', { project: DEMO, etapa: a === 'simular' ? 'siguiente' : a });
+        if (a.startsWith('simular') && app.vista() !== 'desarrollo') app.irA?.('desarrollo');
+        const r = await postJson('/api/tutorial/simular', { project: DEMO, etapa: a === 'simular' ? 'siguiente' : a === 'simular-todo' ? 'todo' : a });
         mensaje = r.mensaje || '';
-        if (a !== 'simular') set('event', { tipo: a });
+        if (a === 'pausa' || a === 'reanudar') set('event', { tipo: a });
         await app.recargar();
       });
       return;
@@ -216,8 +241,9 @@ export function bindTutorial(app) {
     if (!state.activo || e.detail?.proyecto !== DEMO) return;
     set('event', e.detail); tick();
   });
-  setInterval(tick, 2000);
-  setInterval(() => { if (!panel.hidden) resaltar(); }, 500);
+  setInterval(tick, 3000);
+  setInterval(() => { if (!panel.hidden && !min && !document.hidden) resaltar(); }, 1000);
+  addEventListener('resize', () => { if (pos) aplicarPos(); });
 
   help.addEventListener('click', () => show('help'));
   help.hidden = !state.enabled || state.activo;

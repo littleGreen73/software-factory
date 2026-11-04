@@ -435,3 +435,14 @@ Ideas adaptadas (no copiadas) de [ericrisco/rsc-harness](https://github.com/eric
   - A favor: una sola mejora del motor beneficia a todos; las bóvedas siguen separadas (NDA); un único dashboard.
   - Decisión: se conserva multiproyecto, con cola global de una tarea a la vez y versión explícita del motor; no se habilita ejecución paralela.
   - La cola/versionado se implementan en el punto (k). El versionado no sustituye la firma autenticada ni demuestra que una actualización sea confiable.
+
+## Pendiente de portar al motor nuevo (Python P2-P6): cambios del motor actual (rama feat/web-tutorial-ux)
+Solo documentado aquí; no se toca factory-piloto. Al portar, reproducir el comportamiento y los tests:
+- Quitar proyecto de la factoría: `POST /api/projects/quitar` (solo del registro, copia previa, confirmación, 409 si el motor trabaja en él); diálogo con nombre escrito. Test `quitar-proyecto.test.js`.
+- Motor: confirmación en línea (sin `confirm()`), aviso de cambios sin guardar y diff por líneas; réplica cacheada por mtime/tamaño; el estado de `/api/status` sin cambios no repinta; el refresco de 5 s se detiene con la pestaña oculta. R2: un único bucle (`engine/dashboard/poll.js`) ejecuta el refresco de 5 s, la vigilancia de 8 s y la barra en vivo de 2 s; sin solapes, en pausa con la pestaña oculta (`poll.test.js`, 5 tests). Verificado visualmente en el navegador (Motor, «sin guardar», diálogo de quitar, tarjeta «Ahora», tutorial flotante).
+- API de ficha: `POST /api/specs/estado` (Borrador/Aprobada, con confirmación y backup) y `POST /api/tareas/campo` (prioridad urgente, tipo hotfix); campo `dependencias` en las tareas.
+- Backlog como subpestaña de Diseño (tareas del TEC por fase) y botón «Enviar a Desarrollo».
+- Reanudar tarea pausada: el estado queda `en curso` con `resumed:true` (no se borra); nueva etapa de demo `todo` (simular hasta el cierre).
+- Avisos en el menú lateral (⚠ + número) para Desarrollo, Estado y Diseño; tarjeta «Ahora» en Desarrollo.
+- Configuración del motor (`/api/motor/*`): editar prompts de agentes, skills y plantilla de bóveda; replicar la plantilla a proyectos con manifiesto de hashes (`.factory/template-manifest.json`): nuevo/igual/actualizable/personalizado, backup y confirmación. Skills y prompts son globales (override por proyecto).
+- Tutorial: panel flotante (arrastrable), consola flotante con toggle, cierre del wiki al resolver dudas.

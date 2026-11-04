@@ -165,6 +165,53 @@ export function resolverDuda(home, { ruta, confirmar }) {
   throw new MdError(409, 'Demasiadas dudas resueltas con ese nombre');
 }
 
+// Cambia solo el «**Estado**:» de una spec SPEC-nnn entre Borrador y Aprobada (el resto del documento no se toca)
+export function cambiarEstadoSpec(home, { ruta, estado, confirmar }) {
+  if (confirmar !== true) throw new MdError(400, 'Falta la confirmación expresa');
+  if (!['Borrador', 'Aprobada'].includes(estado)) throw new MdError(400, 'El estado debe ser Borrador o Aprobada');
+  const { abs, rel } = resolver(home, ruta);
+  if (!/(^|\/)SPEC-\d+[^/]*\.md$/i.test(rel)) throw new MdError(403, 'Solo se puede cambiar el estado de specs SPEC-nnn');
+  let txt;
+  try { txt = fs.readFileSync(abs, 'utf8'); } catch { throw new MdError(404, 'La spec no existe'); }
+  const m = txt.match(/^(\*\*Estado\*\*:[ \t]*)([^\r\n]*)/m);
+  if (!m) throw new MdError(409, 'La spec no tiene línea «**Estado**:»; edítala a mano');
+  const actual = (m[2].match(/\w+/) || [''])[0];
+  if (!['Borrador', 'Aprobada'].includes(actual)) throw new MdError(409, `La spec está «${actual}»: ese estado lo gestiona la factory`);
+  if (actual === estado) return { ruta: rel, estado, sinCambios: true };
+  const nuevo = estado === 'Aprobada' ? `Aprobada (${new Date().toISOString().slice(0, 10)})` : 'Borrador';
+  const out = txt.replace(m[0], `${m[1]}${nuevo}`);
+  const bak = path.join(home, '.factory', 'md-backups');
+  fs.mkdirSync(bak, { recursive: true });
+  fs.writeFileSync(path.join(bak, `${new Date().toISOString().replace(/[:.]/g, '-')}__${rel.replace(/\//g, '__')}`), txt, 'utf8');
+  fs.writeFileSync(abs, out, 'utf8');
+  return { ruta: rel, estado, version: version(out) };
+}
+
+// Pone o quita «prioridad: urgente» / «tipo: hotfix» en el frontmatter de una tarea pendiente
+const CAMPOS_TAREA = { prioridad: ['urgente'], tipo: ['hotfix'], riesgo: ['alto', 'bajo'] };
+export function cambiarCampoTarea(home, { ruta, campo, valor, confirmar }) {
+  if (confirmar !== true) throw new MdError(400, 'Falta la confirmación expresa');
+  if (!Object.hasOwn(CAMPOS_TAREA, campo)) throw new MdError(400, 'Solo se pueden cambiar «prioridad», «tipo» y «riesgo»');
+  const validos = CAMPOS_TAREA[campo];
+  if (campo === 'riesgo' ? !validos.includes(valor) : (valor !== '' && valor !== validos[0])) throw new MdError(400, `El valor de «${campo}» debe ser «${validos.join('» o «')}»${campo === 'riesgo' ? '' : ' o vacío'}`);
+  const { abs, rel } = resolver(home, ruta);
+  if (!/(^|\/)tasks\/pending\/T-\d+[^/]*\.md$/i.test(rel)) throw new MdError(403, 'Solo se pueden editar tareas pendientes (tasks/pending/T-nnn)');
+  let txt;
+  try { txt = fs.readFileSync(abs, 'utf8'); } catch { throw new MdError(404, 'La tarea no existe'); }
+  const fm = txt.match(/^(\uFEFF?)---\r?\n([\s\S]*?)\r?\n---/);
+  if (!fm) throw new MdError(409, 'La tarea no tiene frontmatter; edítala a mano');
+  const linea = new RegExp(`^${campo}:.*(?:\\r?\\n|$)`, 'mi');
+  let cuerpo = fm[2].replace(linea, '').replace(/\s+$/, '');
+  if (valor) cuerpo += `\n${campo}: ${valor}`;
+  const out = `${fm[1]}---\n${cuerpo}\n---${txt.slice(fm[0].length)}`;
+  if (out === txt) return { ruta: rel, campo, valor, sinCambios: true };
+  const bak = path.join(home, '.factory', 'md-backups');
+  fs.mkdirSync(bak, { recursive: true });
+  fs.writeFileSync(path.join(bak, `${new Date().toISOString().replace(/[:.]/g, '-')}__${rel.replace(/\//g, '__')}`), txt, 'utf8');
+  fs.writeFileSync(abs, out, 'utf8');
+  return { ruta: rel, campo, valor, version: version(out) };
+}
+
 export function listar(home, max = Infinity) {
   const vault = vaultOf(home), out = [];
   const walk = dir => {

@@ -31,14 +31,14 @@ export function phaseModel(e) {
 }
 
 // ---------- franja fija (siempre visible sobre las pestañas) ----------
-export function stripHTML(e) {
+export function stripHTML(e, extra = '') {
   const r = e.resumen, cls = r.semaforo.nivel === 'bad' ? 'ring-bad' : r.semaforo.nivel === 'warn' ? 'ring-warn' : 'ring-ok';
   const horas = r.horasTec.total ? `${h(r.horasTec.hechas)} / ${h(r.horasTec.total)} del TEC` : 'sin horas en el TEC';
   return `<div class="card strip">${ring(r.pct ?? 0, 44, cls)}
     <div class="main"><div class="eyebrow">Estado del proyecto</div><div class="h3">${E(r.faseActiva || 'Sin fase activa indicada')}</div>
       <div class="muted small">Real según Git y tareas: ${r.pctTecnico}% · ${E(horas)}${r.horasAnotadas ? ` · ${h(r.horasAnotadas)} anotadas` : ''}</div></div>
     <div class="chips" style="margin:0">${chip(r.semaforo.texto, r.semaforo.nivel)}${r.partesSinAplicar ? chip(`${r.partesSinAplicar} parte(s) sin aplicar`, 'warn') : ''}</div>
-    <button class="btn sec sm" type="button" data-tab="estado">Ver estado</button></div>`;
+    <button class="btn sec sm" type="button" data-tab="estado">Ver estado</button>${extra}</div>`;
 }
 
 // ---------- pestaña ----------
@@ -144,17 +144,18 @@ export function estadoHTML(e) {
   const partes = e.partes.slice().reverse().map(p => `<li><span class="dot ${p.aplicado ? 'ok' : 'warn'}"></span><div class="main"><div>${E(p.fecha)}${p.fase ? ' · ' + E(p.fase) : ''}${p.horas ? ' · ' + h(p.horas) : ''}</div><div class="sub">${mdLink(p.nombre, p)}</div></div>${chip(p.aplicado ? 'aplicado' : 'sin aplicar', p.aplicado ? 'ok' : 'warn')}
     <div class="docact"><button class="lnk" type="button" data-act="copy" data-text="${E(p.ruta)}">Copiar ruta</button></div></li>`).join('');
 
-  return `${banner}${sinFila}<div id="asm-slot"></div>
-    <div class="grid pgrid">${fasesTarjetas.join('') || '<div class="card"><div class="muted">El STATUS no tiene tabla de fases; se muestran las fases del TEC en la línea de arriba.</div></div>'}</div>
-    ${z ? `<div class="label-out">Trazabilidad por fase</div>
-    <div class="grid wide"><div class="card fit tall"><div class="label">Fase → requisito → spec → tareas · ${z.resumen.rf} RF · ${z.resumen.specsAprobadas}/${z.resumen.specs} specs aprobadas · ${z.resumen.tareasHechas}/${z.resumen.tareas} tareas hechas${z.autogeneradas ? ` · ${z.autogeneradas} spec(s) autogeneradas aparte` : ''}</div>${arbolHTML(z)}</div>
-      <div class="card fit tall"><div class="label">Huecos de trazabilidad · ${z.huecos.length}</div>${huecosHTML(z)}</div></div>` : ''}
-    ${e.consumo ? `<div class="label-out">Consumo de los agentes</div>
-    <div class="grid wide"><div class="card fit tall"><div class="label">Tokens, coste y tiempo · por agente, modelo y tarea</div>${consumoHTML(e.consumo)}</div></div>` : ''}
-    <div class="label-out" id="aud-dual">Auditoría dual</div>
-    <div class="grid wide"><div class="card fit"><div class="label">Declarada en el STATUS${s.auditoria.fecha ? ` (${E(s.auditoria.fecha)})` : ''}</div>${decl}</div>
-      <div class="card fit"><div class="label">Calculada ahora · técnica (Git y tareas)</div>${real}</div></div>
-    <div class="grid wide">
+  const desv = c.fases.reduce((m, f) => (f.nivel !== 'na' && Math.abs(f.desvio || 0) > Math.abs(m) ? f.desvio : m), 0);
+  const kpi = (lbl, val, sub, cls = '', to = '') => `<${to ? 'button type="button" data-go="scroll" data-fase="" data-to="' + to + '"' : 'div'} class="ekpi ${cls}"><span class="kl">${lbl}</span><b>${val}</b><span class="ks">${sub}</span></${to ? 'button' : 'div'}>`;
+  const kpis = `<div class="kpis">
+    ${kpi('Declarado (STATUS)', `${r.pct ?? '—'}%`, E(r.faseActiva || 'Sin fase activa'), '', 'aud-dual')}
+    ${kpi('Real (Git y tareas)', `${r.pctTecnico}%`, 'según el TEC', 'g', 'aud-dual')}
+    ${kpi('Desvío', `${desv > 0 ? '+' : ''}${desv}`, desv ? 'máx. por fase' : 'sin desvío', desv ? 'warn' : 'ok', 'aud-dual')}
+    ${kpi('Tareas', `${a.cola.hechas}`, `pend. ${a.cola.pendientes} · bloq. ${a.cola.bloqueadas}`, a.cola.bloqueadas ? 'warn' : '')}
+    ${kpi('Commits', `${a.commits.total}`, a.limpio ? 'árbol limpio' : 'cambios sin commitear', a.limpio ? '' : 'warn')}
+    ${kpi('Horas TEC', r.horasTec.total ? `${h(r.horasTec.hechas)}` : '—', r.horasTec.total ? `de ${h(r.horasTec.total)}${r.horasAnotadas ? ` · ${h(r.horasAnotadas)} anotadas` : ''}` : 'sin horas en el TEC')}
+  </div>`;
+
+  const lateral = `${banner}${sinFila}
       <div class="card fit short"><div class="label">Bloqueos</div>${lista(s.bloqueos, 'Sin bloqueos declarados.')}</div>
       <div class="card fit short"><div class="label">Pendientes del usuario</div>${lista(s.pendientes, 'Nada pendiente.')}</div>
       <div class="card fit short"><div class="label">Riesgos abiertos</div>${lista(s.riesgos, 'Sin riesgos declarados.')}</div>
@@ -162,8 +163,17 @@ export function estadoHTML(e) {
         <div class="muted small">Anota lo que no se deduce del código (reuniones, aprobaciones, horas tuyas). Se guarda con la foto técnica de ahora como un fichero nuevo; el STATUS lo actualizas con el prompt.</div>
         <div class="cmd">${coBtn('status_update.md')}</div>
         <div class="actions"><button class="btn sm" type="button" data-act="parte">+ Registrar parte</button></div>
-        ${partes ? `<ul class="list docs" style="margin-top:12px">${partes}</ul>` : ''}</div>
-    </div>`;
+        ${partes ? `<ul class="list docs" style="margin-top:12px">${partes}</ul>` : ''}</div>`;
+
+  const principal = `<div class="grid pgrid">${fasesTarjetas.join('') || '<div class="card"><div class="muted">El STATUS no tiene tabla de fases; se muestran las fases del TEC en la línea de arriba.</div></div>'}</div>
+      ${z ? `<div class="card fit tall"><div class="label">Trazabilidad · ${z.resumen.rf} RF · ${z.resumen.specsAprobadas}/${z.resumen.specs} specs aprobadas · ${z.resumen.tareasHechas}/${z.resumen.tareas} tareas hechas${z.autogeneradas ? ` · ${z.autogeneradas} spec(s) autogeneradas aparte` : ''}</div>${arbolHTML(z)}</div>
+      <div class="card fit tall"><div class="label">Huecos de trazabilidad · ${z.huecos.length}</div>${huecosHTML(z)}</div>` : ''}
+      ${e.consumo ? `<div class="card fit tall"><div class="label">Consumo de los agentes · tokens, coste y tiempo</div>${consumoHTML(e.consumo)}</div>` : ''}
+      <div class="grid wide" id="aud-dual"><div class="card fit"><div class="label">Auditoría declarada en el STATUS${s.auditoria.fecha ? ` (${E(s.auditoria.fecha)})` : ''}</div>${decl}</div>
+        <div class="card fit"><div class="label">Calculada ahora · técnica (Git y tareas)</div>${real}</div></div>`;
+
+  return `${kpis}<div id="asm-slot"></div>
+    <div class="ecols"><div class="grid ecol emain">${principal}</div><div class="grid ecol eside">${lateral}</div></div>`;
 }
 
 // ---------- parte de avance ----------
