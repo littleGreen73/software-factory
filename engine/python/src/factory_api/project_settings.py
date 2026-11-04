@@ -19,6 +19,8 @@ LIMITS = {
 
 
 def literal(value):
+    if type(value) is bool:
+        return "$true" if value else "$false"
     if isinstance(value, str):
         return "'" + value.replace("'", "''") + "'"
     if isinstance(value, list):

@@ -30,6 +30,7 @@ from .console_routes import router as console_routes
 from .provider_routes import router as provider_routes
 from .chat_routes import router as chat_routes
 from .diagnostics import router as diagnostics_routes
+from .project_creation import router as project_creation_routes
 from .markdown import MarkdownError
 
 STATIC = {
@@ -45,7 +46,8 @@ logger = logging.getLogger(__name__)
 
 
 def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5680,
-               token: str | None = None, max_body: int = 16_000_000) -> FastAPI:
+               token: str | None = None, max_body: int = 16_000_000,
+               projects_root: Path | None = None) -> FastAPI:
     if type(port) is not int or not 1 <= port <= 65535:
         raise ValueError("Puerto no valido")
     token = secrets.token_hex(32) if token is None else token
@@ -68,6 +70,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     app.state.token = token
     app.state.registry = ProjectRegistry(registry_file or engine / "projects.json")
     app.state.engine, app.state.version = engine, version
+    app.state.projects_root = projects_root or engine.parent.parent / "factory-projects"
     app.state.console = ConsoleJobs()
     app.add_middleware(LocalSecurity, token=token, port=port, max_body=max_body)
 
@@ -130,6 +133,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     app.include_router(progress_parts)
     app.include_router(console_routes)
     app.include_router(diagnostics_routes)
+    app.include_router(project_creation_routes)
     app.include_router(provider_routes)
     app.include_router(chat_routes)
 

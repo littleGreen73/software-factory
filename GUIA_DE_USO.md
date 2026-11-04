@@ -55,8 +55,8 @@ Si un directorio de trabajo es huerfano o pertenece a otra rama, se conserva
 y se exige recuperacion explicita en vez de borrarlo o adoptarlo.
 P4 tiene una API experimental con arranque explicito
 `python -m factory_api --experimental --registry <registro-de-pruebas.json>`.
-Su consola nativa experimental ofrece solo Estado, Contexto y
-Prompt de agente (lectura, sin llamada de IA). Aun no ofrece ejecucion del
+Su consola nativa experimental ofrece Estado, Contexto y
+Prompt de agente (lectura, sin llamada de IA), Tests y ejecucion revisada del
 pipeline; la pestana Chat usa el runtime propio descrito abajo. Permite un trabajo a la vez, sondeo
 incremental y Parar; al cerrar el servidor se termina su worker propio.
 Retiene 20 trabajos en memoria, 2000 lineas de 500 unidades UTF-16 y limita
@@ -105,6 +105,26 @@ La salida nativa de `run` usa las mismas fichas de tarea/etapa que el motor
 anterior: muestra revision, tests, cierre, pausa y reanudacion. Un trabajo
 parado o fallido sin cierre no deja una ficha diciendo «en marcha» ni lo
 convierte en una tarea terminada.
+«Nuevo proyecto» incorpora comprobacion y alta Python nativas: repo nuevo,
+clon dedicado o enlace local, boveda nueva o adopcion y propiedad compartida.
+No llama a proveedores ni a PowerShell/Node. La comprobacion no escribe
+en proyectos/bovedas; «Probar los tests» es la excepcion expresa: ejecuta
+el comando indicado con tus permisos y puede modificar el repo o usar red.
+Crear revalida las opciones sin ejecutar esos tests y registra el proyecto
+solo despues de preparar sus archivos. Conserva las notas existentes,
+AutoPR, PrRemote y origin del repo original. No usar ambos servidores como
+escritores simultaneos.
+Para probar altas aisladas, usa `--registry <registro-de-pruebas.json>
+--projects-root <carpeta-de-pruebas>` al arrancar la API experimental; omitir
+la segunda opcion usa `factory-projects` junto al checkout.
+El alta deja `.factory/project-create.json` en el motor y una marca global
+compatible con la guarda PS mientras esta incompleta. Si falla durante la
+aplicacion, repetir exactamente la solicitud reanuda los cambios pendientes;
+un conflicto externo se conserva y bloquea, nunca se sobrescribe. Si falla
+durante la preparacion del repo/carpeta, conserva carpeta, journal y marca:
+requiere recuperacion manual antes de ejecutar el motor; no borres las
+uniones de directorio recursivamente ni cambies a PS para saltarte la marca.
+No hay limpieza destructiva ni garantia de atomicidad de todos los archivos.
 La configuracion experimental de proveedores ya tiene lectura enmascarada y
 guardar/borrar/proteger nativos, sin subprocess PowerShell para DPAPI.
 Guardar cifra los valores nuevos y los heredados en texto; un valor vacio al

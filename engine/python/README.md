@@ -367,6 +367,22 @@ no deja la tarjeta «en marcha» ni fabrica un cierre.
 Node salida 8 aprobados (0.69 s), console 17 (54.13 s);
 pipeline_runtime/console_jobs/contracts: 57 aprobados (331.64 s).
 Inventario ampliado manteniendo los casos anteriores.
+Publicado 656b656; CI 41706910363 APROBADO:
+788 aprobados/50 omitidos (289.50 s), replay 26 (14.68 s).
+Bloque29 CERRADO localmente: check/new nativos, repo nuevo/clonar/enlazar y
+boveda nueva/adoptada/compartida, uniones Windows nativas y registro al final.
+Conserva origen/indice Git, ajustes de publicacion y documentos existentes.
+Tests de linea base solo opt-in; alta no los repite ni llama a proveedores.
+Journal tipado, marca global interoperable PS/Python, locks de propietarios,
+backups y reanudacion exacta de cambios compartidos/registro sin sobrescribir
+conflictos ni seguir una boveda retargeteada. Preparacion interrumpida conserva
+todo y exige recuperacion manual; no atomicidad global ni limpieza destructiva.
+API CLI `--projects-root` permite aislar altas junto al registro sintetico.
+Regresion final creation/settings/api/mutations/configuration: 108 aprobados
+(207.56 s); Node newproject completo: 16 aprobados (251.31 s).
+Smoke async 5680: check200/no escrituras, new201, duplicado409,
+token/Origin403, sin IA; servidor detenido/fixture retirada/puerto libre.
+CI del bloque pendiente; P4 sigue incompleta.
 
 ## P3 integrado por PR #25: pipeline nativo
 

@@ -496,6 +496,35 @@ Node salida 8 aprobados (0.69 s), console 17 (54.13 s); regresion nativa
 pipeline_runtime/console_jobs/contracts: 57 aprobados (331.64 s).
 Inventario 49 suites, salida conserva previos y agrega
 caso explicito del estado terminal del trabajo. P4 sigue incompleta.
+Publicado 656b656; CI 41706910363 APROBADO en ese SHA:
+788 aprobados/50 omitidos (289.50 s), replay 26 (14.68 s).
+Bloque29 CERRADO localmente: `/api/projects/check` y `/new` nativos, repo
+nuevo/clonar/enlazar, boveda nueva/adoptada/compartida y alta en registro al
+final. Uniones Windows nativas sin PowerShell ni privilegio de symlink.
+Solo completa documentos/carpetas ausentes; configura SharedVault/ProjectName
+de propietarios previos y anota tareas pendientes sin proyecto cuando hay
+un unico propietario. AutoPR/PrRemote/origin y el indice Git fuente intactos.
+Comprobacion sin escrituras, salvo TestCmd opt-in con permisos del usuario;
+crear revalida sin ejecutar tests. Rechaza tipos incorrectos, nombres de
+dispositivo Windows, enlaces internos y alta dentro de la fuente adoptada.
+Journal tipado y marca global PS/Python; locks global/registro/propietarios,
+compare-and-swap por archivo, backups y repeticion exacta tras fallo al aplicar
+o publicar el registro. Conflictos/retarget de boveda conservados y bloqueados.
+Preparacion de repo interrumpida requiere recuperacion manual, sin borrar
+carpeta ni levantar la marca; no se afirma atomicidad de todo el arbol.
+CLI API admite `--projects-root` para aislar altas junto al registro de prueba.
+Primera seleccion: 72 aprobados (376.97 s). Regresion final:
+`python -m pytest -q engine\python\tests\test_project_creation.py
+engine\python\tests\test_project_settings.py engine\python\tests\test_api.py
+engine\python\tests\test_mutations.py engine\python\tests\test_configuration.py
+--maxfail=2`: 108 aprobados (207.56 s).
+`node --test --test-timeout=180000 engine\tests\newproject.test.js`: 16 aprobados
+(251.31 s); diagnosticos Git lentos visibles, sin fallos de suite.
+Smoke real async 5680 con fixture temporal: check200/no escritura, new201,
+duplicado409, token/Origin403, sin proveedores. Servidor detenido, fixture
+retirada y puerto libre. Primer smoke detecto solo normalizacion de ruta
+Windows 8.3 de la fixture; se canonizo la raiz y se repitio correctamente.
+No se declara P4 completa ni paridad global; CI del bloque pendiente.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
