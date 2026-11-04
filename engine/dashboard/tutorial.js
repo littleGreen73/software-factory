@@ -2,9 +2,12 @@ import { E, getJson, postJson, toast } from './ui.js';
 import { DESIGN_STAGES, DEV_STAGES } from './stages.js';
 import { DEMO, PASOS, evaluar, initialProgress, loadProgress, saveProgress, transition } from './tutorial-model.js';
 
+export const diagnosticRuntime = data => data.python ? `Python ${data.python}` : `Node ${data.node}`;
+
 // Tutorial interactivo: un panel guía (no modal) que recorre el panel real sobre el proyecto «demo» que genera él mismo.
 // app = { vista(), proyecto(), seleccionar(nombre), recargar() }
 export function bindTutorial(app) {
+  const native = document.documentElement?.dataset?.factoryEngine === 'py';
   let state = initialProgress(), error = '', mode = 'welcome', returnFocus = null, diagnosticsResult = null;
   let snap = {}, ocupado = false, trabajando = '', mensaje = '', min = false, demoInfo = null;
   try { state = loadProgress(localStorage); }
@@ -44,10 +47,10 @@ export function bindTutorial(app) {
     const empezar = state.paso || state.hechos.length ? 'Continuar el tutorial' : 'Empezar el tutorial interactivo';
     if (mode === 'welcome') {
       title = 'Aprende a usar tu Software Factory';
-      body = `<p>El tutorial crea un proyecto de práctica llamado <b>demo</b> y te guía paso a paso por el panel real: Diseño, tareas, motor, documentos y chat. Tú haces cada paso; el tutorial comprueba que está hecho.</p><p>No necesitas credenciales ni se consume IA: el motor y el chat se simulan. Al terminar, el demo se borra.</p><div class="actions"><button class="btn" data-tutorial="start">${empezar}</button><button class="btn sec" data-tutorial="skip">Ahora no</button></div><p class="muted small">Puedes empezarlo cuando quieras desde Más → Configuración general.</p>`;
+      body = `<p>El tutorial crea un proyecto de práctica llamado <b>demo</b> y te guía paso a paso por el panel real: Diseño, tareas, motor, documentos y chat. Tú haces cada paso; el tutorial comprueba que está hecho.</p><p>No necesitas credenciales ni se consume IA: el motor y el chat se simulan. ${native ? 'Al terminar, el demo se retira y se conserva una copia de respaldo. Un demo ajeno no se mueve ni borra.' : 'Al terminar, el demo se borra.'}</p><div class="actions"><button class="btn" data-tutorial="start">${empezar}</button><button class="btn sec" data-tutorial="skip">Ahora no</button></div><p class="muted small">Puedes empezarlo cuando quieras desde Más → Configuración general.</p>`;
     } else if (mode === 'settings') {
       title = 'Configuración general';
-      body = `<p>Ayudas: <strong>${state.enabled ? 'activadas' : 'desactivadas'}</strong>. Las preferencias y el progreso del tutorial se guardan en este navegador.</p><div class="actions"><button class="btn" data-tutorial="start">${empezar}</button><button class="btn sec" data-tutorial="${state.enabled ? 'disable' : 'enable'}">${state.enabled ? 'Desactivar ayudas' : 'Activar ayudas'}</button><button class="btn sec" data-tutorial="reset">Reiniciar el tutorial…</button>${demoInfo?.existe ? '<button class="btn sec" data-tutorial="borrar-demo">Borrar el proyecto demo</button>' : ''}<button class="btn sec" data-tutorial="help">Ayuda por fases</button><button class="btn sec" data-tutorial="diagnostics">Diagnóstico local</button></div><p class="small">Desactivar las ayudas no desactiva confirmaciones, controles de gasto ni protecciones. Los proveedores de IA se configuran en su vista.</p>`;
+      body = `<p>Ayudas: <strong>${state.enabled ? 'activadas' : 'desactivadas'}</strong>. Las preferencias y el progreso del tutorial se guardan en este navegador.</p><div class="actions"><button class="btn" data-tutorial="start">${empezar}</button><button class="btn sec" data-tutorial="${state.enabled ? 'disable' : 'enable'}">${state.enabled ? 'Desactivar ayudas' : 'Activar ayudas'}</button><button class="btn sec" data-tutorial="reset">Reiniciar el tutorial…</button>${demoInfo?.existe ? `<button class="btn sec" data-tutorial="borrar-demo">${native ? 'Retirar el demo conservando respaldo' : 'Borrar el proyecto demo'}</button>` : ''}<button class="btn sec" data-tutorial="help">Ayuda por fases</button><button class="btn sec" data-tutorial="diagnostics">Diagnóstico local</button></div><p class="small">Desactivar las ayudas no desactiva confirmaciones, controles de gasto ni protecciones. Los proveedores de IA se configuran en su vista.</p>`;
     } else if (mode === 'reset') {
       title = '¿Reiniciar el tutorial?';
       body = '<p>Vuelves al primer paso. El demo se generará limpio otra vez al empezar; no se toca ningún otro proyecto.</p><div class="actions"><button class="btn" data-tutorial="confirm-reset">Reiniciar</button><button class="btn sec" data-tutorial="settings">Cancelar</button></div>';
@@ -94,7 +97,7 @@ export function bindTutorial(app) {
       const data = await getJson('/api/diagnostics');
       if (mode !== 'diagnostics' || !dialog.open) return;
       diagnosticsResult = data;
-      dialog.querySelector('#tutorial-diagnostics').innerHTML = `<strong>Versión ${E(data.application.version)} · ${E(data.platform)} · Node ${E(data.node)}</strong><ul>${data.tools.map(t => `<li>${E(t.name)}: ${t.available ? 'disponible' : 'no encontrado o no ejecutable'}</li>`).join('')}</ul><details><summary>Revisar todos los datos de la descarga</summary><pre>${E(JSON.stringify(data, null, 2))}</pre></details>`;
+      dialog.querySelector('#tutorial-diagnostics').innerHTML = `<strong>Versión ${E(data.application.version)} · ${E(data.platform)} · ${E(diagnosticRuntime(data))}</strong><ul>${data.tools.map(t => `<li>${E(t.name)}: ${t.available ? 'disponible' : 'no encontrado o no ejecutable'}</li>`).join('')}</ul><details><summary>Revisar todos los datos de la descarga</summary><pre>${E(JSON.stringify(data, null, 2))}</pre></details>`;
       dialog.querySelector('[data-tutorial="export-diagnostics"]').disabled = false;
     } catch (e) {
       if (mode === 'diagnostics' && dialog.open) dialog.querySelector('#tutorial-diagnostics').textContent = `No se pudo obtener el diagnóstico: ${e.message}`;
@@ -119,7 +122,7 @@ export function bindTutorial(app) {
     if (p.accion === 'generar') return `<button class="btn" type="button" data-tut="generar"${dis}>${trabajando === 'generar' ? 'Generando… (unos segundos)' : demoInfo?.existe ? 'Generar el demo limpio otra vez' : 'Generar el demo'}</button>`;
     if (p.accion === 'simular') return `<button class="btn" type="button" data-tut="simular"${dis || ((demoInfo?.motor || 0) >= (demoInfo?.etapas?.length || 7) ? ' disabled' : '')}>${trabajando === 'simular' ? 'Simulando…' : 'Simular siguiente etapa'}</button><span class="muted small"> Etapa ${Math.min(demoInfo?.motor || 0, 7)}/7</span>`;
     if (p.accion === 'pausa') return `<button class="btn" type="button" data-tut="pausa"${dis}>Simular pausa por cuota</button> <button class="btn sec" type="button" data-tut="reanudar"${dis}>Reanudar</button>`;
-    if (p.accion === 'borrar') return `<button class="btn" type="button" data-tut="borrar"${dis}>${trabajando === 'borrar' ? 'Borrando…' : 'Borrar el demo y salir'}</button>`;
+    if (p.accion === 'borrar') return `<button class="btn" type="button" data-tut="borrar"${dis}>${trabajando === 'borrar' ? native ? 'Retirando…' : 'Borrando…' : native ? 'Retirar el demo y conservar respaldo' : 'Borrar el demo y salir'}</button>`;
     return '';
   }
   function paintPanel() {
@@ -132,8 +135,8 @@ export function bindTutorial(app) {
     panel.classList.toggle('min', min);
     panel.innerHTML = `<header class="tut-head"><span class="tut-n">Tutorial · ${state.paso + 1}/${PASOS.length} · ${E(p.fase)}</span><button class="iconbtn" type="button" data-tut="min" aria-label="${min ? 'Desplegar' : 'Plegar'} el tutorial" aria-expanded="${!min}">${min ? '▴' : '▾'}</button><button class="iconbtn" type="button" data-tut="salir" aria-label="Salir del tutorial" title="Salir (puedes retomarlo luego)">✕</button></header>
       <div class="tut-bar" aria-hidden="true"><i style="width:${Math.round(state.hechos.length / PASOS.length * 100)}%"></i></div>
-      <div class="tut-body"><h2 tabindex="-1">${E(p.titulo)}</h2><p>${E(p.texto)}</p>
-      <p class="tut-haz"><b>Haz:</b> ${E(p.haz)}</p>${aviso}
+      <div class="tut-body"><h2 tabindex="-1">${E(p.titulo)}</h2><p>${E(native && p.key === 'fin' ? 'El demo propio se retira del registro y se conserva completo como copia de respaldo, incluidas tus notas de práctica.' : p.texto)}</p>
+      <p class="tut-haz"><b>Haz:</b> ${E(native && p.key === 'fin' ? 'Retira el demo conservando el respaldo y vuelve a tu proyecto anterior.' : p.haz)}</p>${aviso}
       ${botonesAccion(p) ? `<div class="actions">${botonesAccion(p)}</div>` : ''}
       ${mensaje ? `<p class="tut-msg" role="status">${E(mensaje)}</p>` : ''}
       <p class="tut-estado ${ok ? 'ok' : ''}" role="status">${ok ? '✔ Paso completado' : '… Esperando a que lo hagas'}</p>
@@ -180,9 +183,10 @@ export function bindTutorial(app) {
     await hacer('borrar', async () => {
       const volver = state.anterior;
       if (app.proyecto() === DEMO) await app.seleccionar(volver, { sinDemo: true });   // primero sale del demo: que nada lo esté leyendo
-      await postJson('/api/tutorial/demo/borrar', {});
-      if (terminar) { set('finish'); panel.hidden = true; quitarFoco(); toast('Tutorial terminado. El demo se ha borrado.'); }
-      else toast('Demo borrado');
+      const r = await postJson('/api/tutorial/demo/borrar', {});
+      const resultado = r.respaldo ? `Demo retirado; respaldo conservado en ${r.respaldo}` : 'Demo borrado';
+      if (terminar) { set('finish'); panel.hidden = true; quitarFoco(); toast(r.respaldo ? `Tutorial terminado. ${resultado}` : 'Tutorial terminado. El demo se ha borrado.'); }
+      else toast(resultado);
       await app.seleccionar(volver, { sinDemo: true });
     });
   }
@@ -196,7 +200,7 @@ export function bindTutorial(app) {
     if (a === 'generar') {
       await hacer('generar', async () => {
         const r = await postJson('/api/tutorial/demo', {});
-        if (r.respaldo) toast('Había otro proyecto «demo»: se ha apartado como copia de respaldo, sin borrarlo.');
+        if (r.respaldo) toast(native ? `Demo anterior conservado en ${r.respaldo}` : 'Había otro proyecto «demo»: se ha apartado como copia de respaldo, sin borrarlo.');
         await app.seleccionar(DEMO);
       });
       return;

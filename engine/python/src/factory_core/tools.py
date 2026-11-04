@@ -7,12 +7,12 @@ from typing import Literal
 from .storage import atomic_write, confined
 
 Role = Literal["spec_writer", "builder", "reviewer", "verifier",
-               "chat", "triaje", "documentation", "release_manager", "knowledge_curator"]
+               "chat", "triaje", "documentation", "release_manager", "knowledge_curator", "vault_prompt"]
 READ_ROLES = {"spec_writer", "builder", "reviewer", "verifier", "chat",
-              "triaje", "documentation", "release_manager", "knowledge_curator"}
+              "triaje", "documentation", "release_manager", "knowledge_curator", "vault_prompt"}
 SENSITIVE = re.compile(
     r"(^|[/\\])(?:\.git|\.factory|node_modules|\.env[^/\\]*|\.npmrc|\.pypirc|"
-    r"\.git-credentials|providers\.json|credentials\.json|secrets?|\.ssh|\.aws|"
+    r"\.git-credentials|providers\.json|credentials\.[^/\\]+|secrets?(?:\.[^/\\]+)?|\.ssh|\.aws|"
     r"id_rsa|id_ed25519)(?:$|[/\\])|\.(?:pem|pfx|p12|key)$", re.I
 )
 MAX_FILE = 200_000

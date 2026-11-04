@@ -43,13 +43,14 @@ function etapaTexto({ etapa, d }) {
   }
 }
 
-export function runHTML(lineas) {
+export function runHTML(lineas, estado = 'running') {
   const { tareas, avisos } = parseRun(lineas);
   const tarea = t => {
     const filas = t.etapas.map(e => { const [txt, cls, det] = etapaTexto(e); return `<li><span class="dot ${cls === 'ok' ? 'ok' : cls === 'bad' ? 'bad' : cls === 'warn' ? 'warn' : 'wip'}"></span><div class="main"><b>${E(ETAPA[e.etapa] || e.etapa)}</b> · ${E(txt)}${det ? `<div class="sub">${E(det)}</div>` : ''}</div></li>`; }).join('');
     const fin = t.pausa ? chip(`Pausada en ${ETAPA[t.pausa.etapa] || t.pausa.etapa}: ${MOTIVO[t.pausa.motivo] || t.pausa.motivo}`, 'warn')
       : t.bloqueada ? chip('Bloqueada', 'bad')
       : t.cierre ? chip(RESULTADO[t.cierre.resultado]?.[0] || t.cierre.resultado, RESULTADO[t.cierre.resultado]?.[1] || 'ok')
+      : ['error', 'parado'].includes(estado) ? chip('Ejecución detenida; revisa el estado de la tarea', 'warn')
       : chip('en marcha…', 'wip');
     return `<div class="co-t"><div class="co-th"><b>${E(t.id)}</b>${t.riesgo ? ` ${chip(`riesgo ${t.riesgo}`, t.riesgo === 'alto' ? 'warn' : '')}` : ''}${t.reanuda ? ` ${chip(`reanudada en ${ETAPA[t.reanuda] || t.reanuda}`)}` : ''}${t.nota ? ` <span class="muted small">${E(t.nota)}</span>` : ''}<span class="co-fin">${fin}</span></div>${filas ? `<ul class="list">${filas}</ul>` : ''}${t.pausa ? `<div class="sub">Resuelve el motivo y vuelve a ejecutar la factory: reanuda donde se quedó.</div>` : ''}</div>`;
   };
@@ -85,9 +86,9 @@ export function publicarHTML(lineas) {
 }
 
 // Elige cómo mostrar la salida según la acción; null = texto en bruto
-export function salidaHTML(accion, lineas) {
+export function salidaHTML(accion, lineas, estado) {
   if (!lineas.length) return null;
-  if (accion === 'run') return runHTML(lineas);
+  if (accion === 'run') return runHTML(lineas, estado);
   if (accion === 'status') return estadoHTML(lineas);
   if (accion === 'publicar') return publicarHTML(lineas);
   if (accion === 'vault-prompt') return `<div class="md co-md">${mdToHtml(lineas.join('\n'))}</div>`;

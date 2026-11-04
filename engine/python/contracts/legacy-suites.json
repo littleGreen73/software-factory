@@ -19,7 +19,7 @@
   ],
   "counts": {
     "powershell": 21,
-    "node": 27
+    "node": 28
   },
   "suites": [
     {
@@ -160,8 +160,9 @@
     {
       "path": "engine/tests/chat.test.js",
       "kind": "node",
-      "sha256": "9139e5e316f8202da2c79cfbdbed25771478b14659022f194ea6f4bf14f9aeaf",
+      "sha256": "d65826a92ff56ac5bd1561f0428f8438c78af51bf10c3762e1fdbfa022bab090",
       "assertions": [
+        "new chat sends exactly the conversation and message reviewed before confirmation",
         "mensajes inválidos y parseo de bloques",
         "leer muestra el diff base; aplicar solo con petición explícita, una vez, y confinado",
         "diff por líneas y la acción de chat no aparece en la lista de la consola",
@@ -181,8 +182,9 @@
     {
       "path": "engine/tests/console.test.js",
       "kind": "node",
-      "sha256": "a943d60e495a69d4fe347d7a327f93a7f371f5ae20210b5688672685143bb73d",
+      "sha256": "50ceb53d2151ccf768593ec8826d2da354b741df751d323327920b6af75c1599",
       "assertions": [
+        "configured tests UI sends explicit confirmation after its reviewed preview",
         "lista de acciones: solo las cerradas, y «run» avisa de que gasta cuota",
         "execution preview reads actual configuration without running actions or writing chat",
         "preview resolves custom model/adapter without secrets and rejects config changes during review",
@@ -535,6 +537,25 @@
       "python_parity": "pending"
     },
     {
+      "path": "engine/tests/mutation-recovery.test.js",
+      "kind": "node",
+      "sha256": "bb332a4686c93a29b761ad1747a23673f72a06710828997946d5bce5e49f459b",
+      "assertions": [
+        "recuperación muestra efectos y envía solo la transacción revisada con confirmación",
+        "cancelar revisión no aplica la acción",
+        "sin acción pendiente informa sin enviar POST",
+        "marca ajena y transacción inválida se rechazan antes de confirmar",
+        "conflicto del servidor no se convierte en éxito ni se reintenta a ciegas"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\mutation-recovery.test.js"
+      ],
+      "python_parity": "pending"
+    },
+    {
       "path": "engine/tests/nav.test.js",
       "kind": "node",
       "sha256": "12ef7d90641a3ed59086bbcc13837e494dade59624cab5e396521a3fe152cb32",
@@ -816,9 +837,11 @@
     {
       "path": "engine/tests/provconfig.test.js",
       "kind": "node",
-      "sha256": "05d3fd7b43250bf872156a677d64f481b8543e79d5b67359e4ca70f4b14a8e5c",
+      "sha256": "f39a504306eb7990692de28a1e27d2c9303b5f12215fa6b9f9d86b05e932ba80",
       "assertions": [
-        "provider configuration warns about Gemini unpaid-tier data use"
+        "provider configuration warns about Gemini unpaid-tier data use",
+        "assistant assignment is shown only when the backend supports it",
+        "vault prompt assignment requires backend capability without changing Node roles"
       ],
       "command": [
         "node",
@@ -1051,12 +1074,13 @@
     {
       "path": "engine/tests/salida.test.js",
       "kind": "node",
-      "sha256": "ffa687ccf2c53fe02af394d5786ba99b957a0906e971b8b224b36b8b4c1fa030",
+      "sha256": "463d517b104bbdd915f0f657fc80f570de2370efcde2813760ba831f4dd42f11",
       "assertions": [
         "parseRun: la salida de una tarea cerrada se separa en tarea, etapas y cierre",
         "runHTML: se lee en lenguaje claro y no queda JSON en bruto",
         "runHTML: fallos, pausa, bloqueo y avisos de cola",
         "runHTML: una tarea a medias aparece «en marcha» y el PR creado enseña su enlace",
+        "runHTML: un trabajo parado o fallido no deja la tarea ficticiamente en marcha",
         "el texto del usuario se escapa (nada se interpreta como HTML)",
         "estadoHTML y salidaHTML: estado del motor, vacío y acciones sin formato propio",
         "publicar: una fila por tarea, con enlace solo a github.com"
@@ -1224,8 +1248,9 @@
     {
       "path": "engine/tests/tutorial.test.js",
       "kind": "node",
-      "sha256": "fb6003a9c8fc3c901096b0e742a4be3852049eff1001a4f64aa32536e106e9b9",
+      "sha256": "a3ed95006faa3d6eec94307dc2834a4fb39395091fb65ae869672055f0f6c0b9",
       "assertions": [
+        "diagnostic runtime label reflects Python without changing the existing Node display",
         "cada paso explica qué es y qué hacer, y tiene comprobación positiva y negativa",
         "no se avanza sin hacer el paso; evaluar lo marca y recorre todo el tutorial",
         "el demo nunca se guarda como proyecto al que volver; saltar y pausar conservan el progreso",

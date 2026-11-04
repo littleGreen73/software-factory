@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as chat from '../dashboard/chat.js';
-import { diffLineas } from '../dashboard/chat-ui.js';
+import { diffLineas, bindChat, chatCargar } from '../dashboard/chat-ui.js';
 import { listActions } from '../dashboard/console.js';
 import { DocumentIndex } from '../dashboard/document-index.js';
 import { HistoryIndex } from '../dashboard/history-index.js';
@@ -19,6 +19,53 @@ const id = 'abc123xyz';
 after(() => fs.rmSync(home, { recursive: true, force: true }));
 const respuesta = rol => fs.appendFileSync(path.join(home, '.factory', 'chat', `${id}.jsonl`), JSON.stringify({ rol: 'asistente', texto: rol, ts: new Date().toISOString() }) + '\n');
 const cod = f => { try { f(); return 0; } catch (e) { return e.status; } };
+
+test('new chat sends exactly the conversation and message reviewed before confirmation', { timeout: 10000 }, async t => {
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const originalConfirm = Object.getOwnPropertyDescriptor(globalThis, 'confirm');
+  const input = { value: 'Reviewed question', focus() {} };
+  const requests = [];
+  let started = false, finish;
+  const finished = new Promise(resolve => { finish = resolve; });
+  globalThis.document = {
+    getElementById: id => id === 'ch-in' ? input : null,
+    querySelector: () => ({ content: 'synthetic-token' }),
+  };
+  globalThis.confirm = () => true;
+  t.after(() => {
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
+    if (originalConfirm) Object.defineProperty(globalThis, 'confirm', originalConfirm);
+    else delete globalThis.confirm;
+  });
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    let result;
+    if (url === '/api/console/preview') {
+      const body = JSON.parse(options.body); requests.push(body);
+      result = { ...body, label: 'Chat', version: 'reviewed', providers: {},
+        repository: 'synthetic', vault: 'synthetic', effects: 'read only', isolation: 'local',
+        config: { fallback: [], limits: {}, autoPR: false, prRemote: 'origin' } };
+    } else if (url === '/api/console/start') {
+      requests.push(JSON.parse(options.body)); started = true; result = { id: 'native-job' };
+    } else if (url.startsWith('/api/console/job')) result = { status: 'ok' };
+    else if (url.startsWith('/api/chat?')) result = { mensajes: [], before: null };
+    else {
+      result = { conversaciones: [], nextOffset: null };
+      if (started) finish();
+    }
+    return { ok: true, json: async () => result };
+  });
+  const listeners = {};
+  bindChat({ addEventListener: (name, handler) => { listeners[name] = handler; } }, () => 'ui-demo', () => {});
+  await chatCargar('ui-demo');
+  await listeners.click({ target: { closest: () => ({ dataset: { ch: 'enviar' } }) } });
+  await finished;
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].args, requests[0].args);
+  assert.equal(requests[1].reviewedVersion, 'reviewed');
+  assert.equal(requests[1].confirmar, true);
+});
 
 test('mensajes inválidos y parseo de bloques', () => {
   assert.equal(cod(() => chat.mensajeUsuario(home, '../x', 'hola')), 400);

@@ -617,6 +617,9 @@ if ($Stage -notin @('status', 'context', 'prompt')) {
     }
 }
 try {
+  if ($Stage -notin @('status', 'context', 'prompt') -and (Test-Path (Join-Path $EngineDir '.factory\native-mutation.json'))) {
+    throw 'Mutacion de tareas pendiente; recupera la misma accion antes de ejecutar el motor.'
+  }
   $s = Get-State
   switch ($Stage) {
   'assist' {

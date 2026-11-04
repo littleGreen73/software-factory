@@ -25,6 +25,7 @@ from .results import parse_result
 from .selection import SPECS, TASKS
 from .storage import append_text, atomic_write, confined, read_json, write_json
 from .tools import MAX_FILE, SENSITIVE, WorkspaceTools
+from .context import context_pack
 
 SECRET = re.compile(
     r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|"
@@ -43,7 +44,7 @@ class Pipeline(Core):
     def __init__(self, *args, target: Path, enabled: bool = False,
                  registry_file: Path | None = None,
                  router_factory: Callable[[str], ProviderRouter] | None = None,
-                 allow_publish: bool = False, **kwargs):
+                 allow_publish: bool = False, cancelled: Callable[[], bool] | None = None, **kwargs):
         super().__init__(*args, **kwargs)
         self.repo = Repository(target)
         self.work = confined(self.project, "work")
@@ -52,6 +53,12 @@ class Pipeline(Core):
         self.registry_file = registry_file
         self.router_factory = router_factory
         self.allow_publish = allow_publish
+        self.cancelled = cancelled
+        self.operation_check = self._check_cancelled if cancelled is not None else None
+
+    def _check_cancelled(self):
+        if self.cancelled is not None and self.cancelled():
+            raise ProviderPaused("cancelado", "Parada solicitada; se conserva la etapa para reanudar")
 
     def _active(self) -> State:
         state = self._read_state()
@@ -71,28 +78,7 @@ class Pipeline(Core):
         return confined(self.logs, state.id + suffix)
 
     def _context(self) -> str:
-        paths = ["03_Arquitectura_y_Codigo/CONVENCIONES.md",
-                 "02_Requisitos_y_Consultoria/PRINCIPIOS.md", "wiki/glosario.md"]
-        architecture = confined(self.vault, "03_Arquitectura_y_Codigo")
-        if architecture.is_dir():
-            paths.extend(str(path.relative_to(self.vault))
-                         for path in sorted(architecture.glob("DEC-*.md"))
-                         if not path.name.startswith("DEC-00")
-                         and path.stem not in self.config.ContextExclude)
-        parts = []
-        room = self.config.MaxContextChars
-        for relative in paths:
-            path = confined(self.vault, relative)
-            if not path.is_file():
-                continue
-            text = path.read_text(encoding="utf-8-sig")
-            part = f"\n=== {relative} ===\n{text}"
-            if len(part) > room:
-                parts.append(part[:room] + "\n[contexto recortado]")
-                break
-            parts.append(part)
-            room -= len(part)
-        return "".join(parts)
+        return context_pack(self.vault, self.config)
 
     def _task_spec(self, state: State, task_path: Path | None = None) -> str:
         if not state.spec:
@@ -118,9 +104,12 @@ class Pipeline(Core):
             BudgetLedger(confined(self.project, ".factory")), self.config,
             self._active().id, role, load_prompt(self.engine, self.vault, role),
             self.version, confined(self.project, ".factory/usage.jsonl"),
+            cancelled=self.cancelled,
         )
-        return router.invoke_validated(WorkspaceTools(root, role), prompt, invocation,
-                                       lambda text: (parse_result(role, text), text))
+        result = router.invoke_validated(WorkspaceTools(root, role), prompt, invocation,
+                                         lambda text: (parse_result(role, text), text))
+        self._check_cancelled()
+        return result
 
     def step(self, stage: str | None = None) -> dict:
         with self.operation():
@@ -129,6 +118,7 @@ class Pipeline(Core):
             if current != state.nextStage:
                 raise StageError(f"Se esperaba etapa {state.nextStage}; no se permite saltarla")
             try:
+                self._check_cancelled()
                 return getattr(self, "_" + current)(state)
             except ProviderPaused as error:
                 self._pause(state, error.reason, error.detail)
@@ -138,6 +128,7 @@ class Pipeline(Core):
     def run(self) -> dict:
         with self.operation():
             if self._read_state() is None:
+                self._check_cancelled()
                 selected = self.next()
                 if selected["empty"]:
                     return selected
@@ -371,6 +362,7 @@ class Pipeline(Core):
                                        start_new_session=os.name != "nt")
             try:
                 while process.poll() is None:
+                    self._check_cancelled()
                     if time.monotonic() - start > self.config.GateTimeoutSec:
                         timed_out = True
                         stop_process(process)

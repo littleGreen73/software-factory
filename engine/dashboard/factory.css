@@ -392,6 +392,7 @@ body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;ba
 .pop{position:absolute;right:0;top:calc(100% + 6px);min-width:200px;padding:6px;border-radius:14px;border:var(--hair);background:var(--card);box-shadow:var(--pop);display:none;z-index:20}
 .pop.open{display:block;animation:fade .2s var(--ease)}
 .pop button{display:flex;width:100%;align-items:center;gap:10px;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--text);font:500 14px var(--font);cursor:pointer;text-align:left}
+.pop button[hidden]{display:none}
 .pop button svg{width:16px;height:16px;flex:none}
 @media (hover:hover){.pop button:hover{background:var(--accent);color:var(--on-fill)}}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.pop{background:var(--mat);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}}

@@ -1,10 +1,13 @@
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
 from pathlib import Path
 from threading import local
+from time import monotonic
+from typing import Callable
 
 from .budget import BudgetExceeded, BudgetLedger
 from .models import Configuration, State, Usage
+from .mutations import ensure_no_mutation
 from .selection import SPECS, TASKS, select_next
 from .storage import append_text, confined, file_lock, read_json, write_json
 
@@ -17,7 +20,7 @@ class Core:
     """Offline control operations; no provider, git, approve or completion action."""
 
     def __init__(self, engine: Path, project: Path, vault: Path,
-                 config: Configuration, version: str):
+                 config: Configuration, version: str, *, operation_check: Callable[[], None] | None = None):
         self.engine = engine.resolve()
         self.project = project.resolve()
         self.vault = vault.resolve()
@@ -25,14 +28,35 @@ class Core:
         self.version = version
         self.state_file = confined(self.project, ".factory/state.json")
         self._ownership = local()
+        self.operation_check = operation_check
+
+    @contextmanager
+    def _operation_lock(self, path: Path, timeout: float | None = 5):
+        if self.operation_check is None:
+            with file_lock(path, timeout=timeout):
+                yield
+            return
+        deadline = monotonic() + timeout if timeout is not None else None
+        with ExitStack() as stack:
+            while True:
+                self.operation_check()
+                try:
+                    stack.enter_context(file_lock(path, timeout=0.1))
+                    break
+                except TimeoutError:
+                    if deadline is not None and monotonic() >= deadline:
+                        raise
+            self.operation_check()
+            yield
 
     @contextmanager
     def operation(self):
         if getattr(self._ownership, "held", False):
             yield
             return
-        with file_lock(confined(self.engine, ".factory/global-run.lock"), timeout=None):
-            with file_lock(confined(self.project, ".factory/state.lock")):
+        with self._operation_lock(confined(self.engine, ".factory/global-run.lock"), timeout=None):
+            with self._operation_lock(confined(self.project, ".factory/state.lock")):
+                ensure_no_mutation(self.engine)
                 self._ownership.held = True
                 try:
                     yield
@@ -48,6 +72,7 @@ class Core:
                 yield
 
     def _read_state(self) -> State | None:
+        ensure_no_mutation(self.engine)
         if not self.state_file.exists():
             return None
         state = State.model_validate(read_json(self.state_file))
