@@ -564,6 +564,42 @@ dashboard Node. La arquitectura destino aprobada es FastAPI + PydanticAI +
 boveda Markdown + CLI, con Ollama y notificaciones opt-in; sin n8n.
 No se ha copiado codigo del ZIP de Gemini.
 
+## P5: CLI local y capacidades opt-in
+
+La instalacion registra el comando `factory` (tambien disponible como
+`python -m factory_cli`). Usa `--registry <projects.json>` para un registro
+aislado y `--project <nombre>` en los comandos de proyecto:
+
+```powershell
+python -m pip install -e engine\python
+factory --registry C:\ruta\projects.json status --project demo
+python -m factory_cli --registry C:\ruta\projects.json status --project demo
+factory --registry C:\ruta\projects.json submit --project demo `
+  --title "Tarea" --description "Descripcion" --criterion "Test local"
+factory --registry C:\ruta\projects.json approve --project demo SPEC-002 `
+  --confirm SPEC-002
+```
+
+`submit` crea una tarea pendiente sin ejecutar el pipeline. `approve` solo
+aprueba una spec manual en Borrador, con respaldo y confirmacion exacta; no
+completa tareas ni modifica specs generadas por el pipeline. `pause` y
+`resume` reutilizan el estado atomico de P1. Los errores JSON van a stderr y
+usan codigo 1; una pausa de proveedor/cuota usa codigo 2 como `run.ps1`.
+Argumentos invalidos conservan el codigo argparse 2. Si el directorio
+`Scripts` no esta en PATH, usa `python -m factory_cli`.
+
+Los extras requieren una accion separada: `advise` admite solo triaje,
+documentacion, release y curacion de conocimiento en modo lectura, activados
+por nombre en `OptionalAgents` de `factory.psd1`; valida su JSON y exige
+`--confirm-use "USAR CUOTA"`. `notify` requiere configurar
+`FACTORY_NOTIFY_WEBHOOK_URL` HTTPS o `FACTORY_TELEGRAM_BOT_TOKEN` y
+`FACTORY_TELEGRAM_CHAT_ID`, ademas de `--confirm "SEND NOTIFICATION"`; no
+incluye contenido de tareas, documentos ni rutas en el payload. `ci-status`
+consulta `gh pr view --json statusCheckRollup`, sin mutar el PR. Estos comandos
+no se invocaron contra proveedores, webhooks ni GitHub durante las pruebas.
+Consulta [la guia de uso](../../GUIA_DE_USO.md#cli-python-experimental-p5)
+para los ejemplos completos y los limites de seguridad.
+
 ## Ramas de la migracion
 
 Las fases P0-P6 se integran solo en `integracion/python-engine`, creada

@@ -9,7 +9,7 @@ de Estado ejecuta sus lecturas Git en paralelo dentro del worker y conserva
 la caché de 30 s. Un cambio de archivos sin `git add` puede tardar hasta ese
 límite en reflejarse. Las mediciones en `demo` no certifican los demás proyectos.
 
-**Migracion aprobada (P1-P3 integrados; P4 en desarrollo):** se prepara un nucleo Python con
+**Migracion aprobada (P1-P4 integrados; P5 en implementacion local):** se prepara un nucleo Python con
 FastAPI/PydanticAI, conservando el motor PowerShell y el dashboard actuales
 hasta superar la paridad. `engine\python` contiene contratos y prototipos
 offline, no un motor alternativo: no cambies `factory.psd1` ni intentes
@@ -286,6 +286,43 @@ propuestos al STATUS, pero nunca los aplica automaticamente. Sin Git valido
 informa del error y no crea una foto ficticia; cada parte usa un nombre nuevo.
 Todavia faltan jobs/chat/proveedores y otros endpoints; no sustituye el servidor
 Node productivo ni habilita el corte al motor Python.
+
+## CLI Python experimental (P5)
+
+La CLI `factory` se instala desde `engine\python` y no sustituye el motor
+PowerShell/Node ni habilita `Engine=py`. Los comandos locales requieren un
+registro de proyectos explícito o el `projects.json` del motor:
+
+```powershell
+python -m pip install -e engine\python
+factory --registry C:\ruta\projects.json status --project demo
+factory --registry C:\ruta\projects.json submit --project demo `
+  --title "Tarea local" --description "Descripción" --criterion "Comprobación"
+factory --registry C:\ruta\projects.json pause --project demo `
+  --reason usuario --detail "Pausa manual"
+factory --registry C:\ruta\projects.json resume --project demo
+factory --registry C:\ruta\projects.json approve --project demo SPEC-002 `
+  --confirm SPEC-002
+```
+
+`submit` solo crea una tarea pendiente; no ejecuta agentes. `approve` solo
+aprueba una spec manual en Borrador y exige repetir exactamente su ID; nunca
+marca una tarea como terminada. Los errores devuelven JSON por stderr y un
+código distinto de cero; una pausa de proveedor/cuota devuelve 2, igual que
+`run.ps1`. Si `factory` no está en PATH, usa `python -m factory_cli`.
+La CLI sigue siendo experimental y sus mutaciones
+usan las mismas exclusiones y copias de seguridad que la API Python.
+
+Las capacidades externas requieren acciones separadas y opt-in. `ci-status
+--repo owner/repo --pr N` usa `gh pr view` en modo lectura. `notify` solo
+envía al canal configurado en `FACTORY_NOTIFY_WEBHOOK_URL` (HTTPS) o
+`FACTORY_TELEGRAM_BOT_TOKEN` + `FACTORY_TELEGRAM_CHAT_ID`, y exige
+`--confirm "SEND NOTIFICATION"`; transmite solo el evento, el nombre del
+proyecto y, en Telegram, un mensaje equivalente. `advise` lee la bóveda y
+requiere activar el nombre en `OptionalAgents` de `factory.psd1` y
+`--confirm-use "USAR CUOTA"`; puede consumir presupuesto/cuota del proveedor,
+valida el contrato JSON del asesor y nunca aplica propuestas.
+Estas llamadas no se ejecutaron contra servicios ni proveedores reales.
 
 ## 1. Qué hace y qué no hace
 
