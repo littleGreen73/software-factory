@@ -634,6 +634,16 @@ los 49 legacy siguen omitidos explícitamente, replay separado `26 passed`
 acordada de API/consola. P5/P6 no iniciados; ninguna
 cuota real, Hodie ni corte productivo.
 
+Bloque34 P4: contrato de acciones de consola Python comparado directamente
+con `listActions` del dashboard Node. Coinciden las nueve acciones visibles,
+sus etiquetas, costo/publicación y forma de campos; `publicar` queda excluida
+porque escribe en remoto y requiere autorización específica. Se corrigieron
+las etiquetas de `run`, `gendoc`, `import-issues` y `vault-prompt`.
+Python consola/issues/prompts recuperables: 74 aprobados (123.41 s);
+Node console/provconfig: 20 aprobados (114.98 s). P4 sigue abierto por la
+paridad global pendiente; estos oráculos de consola no certifican las 49 suites
+legacy. CI del SHA de este bloque aún pendiente.
+
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya
 integrados. Nunca fusionar esta integracion en main hasta completar el motor

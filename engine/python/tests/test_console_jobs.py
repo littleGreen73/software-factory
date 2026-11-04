@@ -49,6 +49,45 @@ def test_native_http_status_is_a_real_python_worker_without_agents_or_git(store,
     assert "INICIO status" in (store.home / ".factory" / "console.log").read_text(encoding="utf-8")
 
 
+def test_python_console_actions_match_legacy_ui_contract_except_remote_publish(store, console):
+    module = (ROOT / "engine" / "dashboard" / "console.js").as_uri()
+    script = f"""
+        const {{listActions}} = await import({json.dumps(module)});
+        console.log(JSON.stringify(listActions({json.dumps(str(store.home))})));
+    """
+    completed = subprocess.run(
+        ["node", "-e", "(async()=>{" + script + "})().catch(error=>{console.error(error);process.exitCode=1;});"],
+        capture_output=True, timeout=30)
+    assert completed.returncode == 0, completed.stderr.decode("utf-8")
+    legacy = {action["id"]: action for action in json.loads(completed.stdout)}
+    response = console.get("/api/console/actions", params=dict(project="demo"))
+    assert response.status_code == 200, response.text
+    native = {action["id"]: action for action in response.json()["acciones"]}
+
+    assert set(legacy) - set(native) == {"publicar"}
+    assert set(native) == set(legacy) - {"publicar"}
+    mismatches = []
+    for identifier, action in native.items():
+        old = legacy[identifier]
+        for key in ("label", "cuesta", "publica"):
+            if action.get(key) != old.get(key):
+                mismatches.append((identifier, key, action.get(key), old.get(key)))
+        if len(action["campos"]) != len(old["campos"]):
+            mismatches.append((identifier, "campos", len(action["campos"]), len(old["campos"])))
+            continue
+        for field, old_field in zip(action["campos"], old["campos"], strict=True):
+            for key in ("name", "tipo", "etiqueta", "defecto", "min", "max", "opciones",
+                        "etiquetas", "dinamica"):
+                if field.get(key) != old_field.get(key):
+                    mismatches.append((identifier, field.get("name"), key,
+                                       field.get(key), old_field.get(key)))
+            for key in ("requerido", "opcional"):
+                if field.get(key, False) != old_field.get(key, False):
+                    mismatches.append((identifier, field.get("name"), key,
+                                       field.get(key, False), old_field.get(key, False)))
+    assert not mismatches, json.dumps(mismatches, ensure_ascii=False)
+
+
 def test_native_prompt_and_project_context_need_no_target_repository(store, console):
     directory = console.app.state.engine / "prompts"
     directory.mkdir()

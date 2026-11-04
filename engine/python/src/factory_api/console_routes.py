@@ -24,7 +24,7 @@ ACTIONS = [
     dict(id="run", label="Ejecutar la factory",
          ayuda="Procesa tareas con agentes, revision y tests reales; parada cooperativa y sin publicacion remota.",
          cuesta=True, publica=False, campos=[
-             dict(name="max", tipo="numero", etiqueta="Maximo de tareas", defecto=1, min=1, max=5)]),
+             dict(name="max", tipo="numero", etiqueta="Tareas como máximo", defecto=1, min=1, max=5)]),
     dict(id="ask", label="Preguntar a la IA", cuesta=True, publica=False,
          ayuda="Consulta la boveda con herramientas de solo lectura y consumo contabilizado; no escribe documentos.",
          campos=[dict(name="pregunta", tipo="texto", etiqueta="Pregunta", defecto="", requerido=True, max=600)]),
@@ -34,16 +34,16 @@ ACTIONS = [
              dict(name="plantilla", tipo="opciones", etiqueta="Tipo de documento",
                   opciones=list(queries.DOCUMENTS), etiquetas={key: item[0] for key, item in queries.DOCUMENTS.items()},
                   defecto="informe-fase"),
-             dict(name="nota", tipo="texto", etiqueta="Indicacion", defecto="", opcional=True, max=300),
+             dict(name="nota", tipo="texto", etiqueta="Indicación (p. ej. «fase F1»)", defecto="", opcional=True, max=300),
          ]),
     dict(id="import-issues", label="Importar issues de GitHub", cuesta=False, publica=False,
          ayuda="Lee hasta 50 issues abiertas con gh y crea tareas locales; no comenta ni cierra issues.",
-         campos=[dict(name="repo", tipo="texto", etiqueta="Repositorio (dueno/nombre)", defecto="", requerido=True, max=141),
+         campos=[dict(name="repo", tipo="texto", etiqueta="Repositorio (dueño/nombre)", defecto="", requerido=True, max=141),
                  dict(name="label", tipo="texto", etiqueta="Etiqueta", defecto="factory", requerido=True, max=40)]),
-    dict(id="vault-prompt", label="Ejecutar un prompt de la boveda", cuesta=True, publica=False,
+    dict(id="vault-prompt", label="Ejecutar un prompt de la bóveda", cuesta=True, publica=False,
          ayuda="Genera y aplica hasta cinco documentos Markdown con journal y backups. No modifica tareas ni fuentes raw.",
          campos=[dict(name="prompt", tipo="opciones", etiqueta="Prompt", dinamica="prompts", opciones=[], defecto=""),
-                 dict(name="nota", tipo="texto", etiqueta="Indicacion", defecto="", opcional=True, max=300)]),
+                 dict(name="nota", tipo="texto", etiqueta="Indicación (opcional, p. ej. «sobre SPEC-004»)", defecto="", opcional=True, max=300)]),
 ]
 
 

@@ -457,6 +457,17 @@ legacy están explícitamente omitidas, así que no implica paridad global.
 P4 no está cerrada. La acción Node de publicación remota se mantiene fuera de
 la consola Python experimental; no cambia AutoPR, PrRemote ni los remotos.
 
+### Contrato visible de consola
+
+La selección Python de acciones se compara con `listActions` del dashboard
+Node: las nueve acciones visibles coinciden en etiquetas, costo/publicación y
+esquema de campos. `publicar` se excluye deliberadamente porque escribe en un
+remoto y requiere autorización específica. Se alinearon las etiquetas de
+`run`, `gendoc`, `import-issues` y `vault-prompt`.
+Verificación local: Python consola/issues/prompts, 74 aprobados (123.41 s);
+Node `console.test.js` + `provconfig.test.js`, 20 aprobados (114.98 s).
+Esto no certifica la paridad de las 49 suites legacy ni cierra P4.
+
 ## P3 integrado por PR #25: pipeline nativo
 
 Primer bloque probado: `Repository` crea/reutiliza el worktree de tarea sin
