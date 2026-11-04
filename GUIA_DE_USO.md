@@ -125,6 +125,18 @@ durante la preparacion del repo/carpeta, conserva carpeta, journal y marca:
 requiere recuperacion manual antes de ejecutar el motor; no borres las
 uniones de directorio recursivamente ni cambies a PS para saltarte la marca.
 No hay limpieza destructiva ni garantia de atomicidad de todos los archivos.
+La consola Python ya incorpora «Preguntar a la IA» y «Generar un documento».
+Ambas acciones revisan proveedor/modelo/fallback, argumentos y efectos, y
+requieren confirmar antes de llamar. Solo leen la boveda mediante las mismas
+herramientas y contabilidad del asistente; no guardan conversaciones ni
+documentos. «Generar» ofrece los cuatro tipos de borrador del panel anterior
+y devuelve Markdown en la salida acotada de la consola: guardarlo en el editor
+es una accion distinta. La pregunta admite 600 unidades UTF-16 y la indicacion
+del borrador 300. Configuracion/proveedores/prompt cambiados invalidan la
+revision; el worker vuelve a comprobarla tras esperar al motor.
+Si falta autenticacion, termina con error antes de reservar presupuesto o
+usar red. Esto no elimina el coste de una llamada ya iniciada ni acredita
+exactitud del borrador; las comprobaciones de migracion usan agentes falsos.
 La configuracion experimental de proveedores ya tiene lectura enmascarada y
 guardar/borrar/proteger nativos, sin subprocess PowerShell para DPAPI.
 Guardar cifra los valores nuevos y los heredados en texto; un valor vacio al

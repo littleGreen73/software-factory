@@ -125,6 +125,20 @@ def append_message(path: Path, role: str, text: str, expected):
     return stamp(path)
 
 
+def invoke_assistant(payload: dict, config, user_prompt: str) -> str:
+    home, engine, vault = (Path(payload[key]) for key in ("home", "engine", "vault"))
+    config = chat_configuration(config)
+    router = load_router(config, "chat", engine / "providers.json", enabled=True)
+    prompt = load_prompt(engine, vault, "chat")
+    invocation = Invocation(BudgetLedger(local_factory(home)), config, "",
+                            "chat", prompt, payload["version"], home / ".factory" / "usage.jsonl")
+    response = router.invoke(WorkspaceTools(vault, "chat"), user_prompt, invocation)
+    if not isinstance(response, str) or not response.strip():
+        label = "chat" if payload["action"] == "chat" else "asistente"
+        raise ChatRuntimeError(f"El proveedor no devolvio una respuesta de {label} valida")
+    return response
+
+
 def execute(payload: dict, config):
     from .chat_apply import load_journal
 
@@ -145,9 +159,6 @@ def execute(payload: dict, config):
         pending = load_journal(directory / "chat-apply.json")
         if pending is not None and not pending.complete:
             raise ChatRuntimeError("Recupera primero la propuesta documental interrumpida")
-        config = chat_configuration(config)
-        router = load_router(config, "chat", engine / "providers.json", enabled=True)
-        prompt = load_prompt(engine, vault, "chat")
         context = context_pack(vault, config)
         store = MarkdownStore(Project(payload["project"], home, vault, home / "target", config))
         path = directory / "chat" / (args["conv"] + ".jsonl")
@@ -167,12 +178,8 @@ def execute(payload: dict, config):
         if review_version(home, engine, vault, args) != payload["reviewedVersion"]:
             raise ChatRuntimeError("La configuracion cambio antes de llamar; revisa de nuevo")
         expected = append_message(path, "usuario", args["mensaje"], expected)
-        invocation = Invocation(BudgetLedger(directory), config, "",
-                                "chat", prompt, payload["version"], directory / "usage.jsonl")
         try:
-            response = router.invoke(WorkspaceTools(vault, "chat"), user_prompt, invocation)
-            if not isinstance(response, str) or not response.strip():
-                raise ChatRuntimeError("El proveedor no devolvio una respuesta de chat valida")
+            response = invoke_assistant(payload, config, user_prompt)
         except (ProviderPaused, ProviderFailure, ChatRuntimeError) as error:
             if isinstance(error, ChatRuntimeError):
                 text = str(error)

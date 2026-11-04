@@ -382,7 +382,21 @@ Regresion final creation/settings/api/mutations/configuration: 108 aprobados
 (207.56 s); Node newproject completo: 16 aprobados (251.31 s).
 Smoke async 5680: check200/no escrituras, new201, duplicado409,
 token/Origin403, sin IA; servidor detenido/fixture retirada/puerto libre.
-CI del bloque pendiente; P4 sigue incompleta.
+Publicado 047175c; CI 41754320199 APROBADO: 809 aprobados/50 omitidos
+(248.23 s), replay 26 (13.12 s). P4 sigue incompleta.
+
+Bloque30 CERRADO localmente: ask/gendoc readonly nativos, revision ligada a
+accion/args/config/providers/prompt y confirmar:true. Cuatro plantillas
+contrastadas con Node, pregunta 600/indicacion 300 UTF-16. Adaptador compartido
+con chat, contabilidad P2 por request y sin escrituras de historial/documentos.
+El worker revalida tras esperar el lock; ausencia de autenticacion termina
+exit2 antes de reservar presupuesto/red. Salida de borrador acotada, no un
+guardado automatico. Chat conserva respuestas/errores e historial previos.
+Seleccion queries/chat_runtime/console_jobs/api: 97 aprobados (63.09 s);
+contracts/provider_boundaries/project_commands: 35 (30.75 s).
+Node console: 17 (34.37 s). Smoke async 5680 con workers reales sin credencial:
+preview200, confirmacion400, token403, auth exit2 sin cuota; servidor detenido,
+fixture retirada y puerto libre. CI pendiente; P4 no completa.
 
 ## P3 integrado por PR #25: pipeline nativo
 

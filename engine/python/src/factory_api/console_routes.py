@@ -5,7 +5,7 @@ from fastapi import APIRouter, Request
 
 from .console_worker import configuration_version
 from .chat_runtime import arguments, describe, review_version
-from . import pipeline_runtime
+from . import pipeline_runtime, queries
 from .markdown import MarkdownError
 
 router = APIRouter()
@@ -25,6 +25,17 @@ ACTIONS = [
          ayuda="Procesa tareas con agentes, revision y tests reales; parada cooperativa y sin publicacion remota.",
          cuesta=True, publica=False, campos=[
              dict(name="max", tipo="numero", etiqueta="Maximo de tareas", defecto=1, min=1, max=5)]),
+    dict(id="ask", label="Preguntar a la IA", cuesta=True, publica=False,
+         ayuda="Consulta la boveda con herramientas de solo lectura y consumo contabilizado; no escribe documentos.",
+         campos=[dict(name="pregunta", tipo="texto", etiqueta="Pregunta", defecto="", requerido=True, max=600)]),
+    dict(id="gendoc", label="Generar un documento", cuesta=True, publica=False,
+         ayuda="Redacta un borrador en la salida. No guarda documentos ni modifica la boveda.",
+         campos=[
+             dict(name="plantilla", tipo="opciones", etiqueta="Tipo de documento",
+                  opciones=list(queries.DOCUMENTS), etiquetas={key: item[0] for key, item in queries.DOCUMENTS.items()},
+                  defecto="informe-fase"),
+             dict(name="nota", tipo="texto", etiqueta="Indicacion", defecto="", opcional=True, max=300),
+         ]),
 ]
 
 
@@ -41,7 +52,8 @@ def plan(request: Request, body: dict):
     selected = request.app.state.registry.project(body.get("project"))
     args = body.get("args", {})
     allowed = ({"agent"} if action["id"] == "prompt" else {"conv", "mensaje"}
-               if action["id"] == "chat" else {"max"} if action["id"] == "run" else set())
+               if action["id"] == "chat" else {"max"} if action["id"] == "run" else
+               {"pregunta"} if action["id"] == "ask" else {"plantilla", "nota"} if action["id"] == "gendoc" else set())
     if not isinstance(args, dict) or set(args) - allowed:
         raise MarkdownError(400, "Argumentos de accion no validos")
     if action["id"] == "prompt":
@@ -51,6 +63,9 @@ def plan(request: Request, body: dict):
     if action["id"] == "chat":
         args = arguments(args)
         describe(selected.config, request.app.state.engine)
+    if action["id"] in ("ask", "gendoc"):
+        args = queries.arguments(action["id"], args)
+        describe(selected.config, request.app.state.engine)
     if action["id"] == "run":
         args = pipeline_runtime.arguments(args)
         pipeline_runtime.ensure_recovered(selected.home)
@@ -59,9 +74,11 @@ def plan(request: Request, body: dict):
         raise MarkdownError(409, "Los tests requieren TestCmd explicito y un target existente")
     version = (pipeline_runtime.version(selected.home, request.app.state.engine, selected.vault, args, selected.config)
                if action["id"] == "run" else
+               queries.version(selected.home, request.app.state.engine, selected.vault, action["id"], args)
+               if action["id"] in ("ask", "gendoc") else
                review_version(selected.home, request.app.state.engine, selected.vault, args)
                if action["id"] == "chat" else configuration_version(selected.home))
-    if action["id"] in ("chat", "tests", "run"):
+    if action["id"] in ("chat", "tests", "run", "ask", "gendoc"):
         from factory_core.configuration import load_configuration
         if load_configuration(selected.home / "factory.psd1") != selected.config:
             raise MarkdownError(409, "La configuracion cambio durante la revision")
@@ -88,12 +105,12 @@ def job(request: Request, id: str, desde: str = "0"):
 @router.post("/api/console/start", status_code=202)
 def start(request: Request, body: dict):
     selected, action, payload = plan(request, body)
-    if action["id"] in ("chat", "tests", "run"):
+    if action["id"] in ("chat", "tests", "run", "ask", "gendoc"):
         if body.get("confirmar") is not True or body.get("reviewedVersion") != payload["reviewedVersion"]:
             raise MarkdownError(400, "Revisa y confirma la accion antes de ejecutarla")
         payload["confirmed"] = True
         payload["timeout"] = (min(3600, selected.config.AgentTimeoutSec * len(describe(
-            selected.config, request.app.state.engine)) + 15) if action["id"] == "chat"
+            selected.config, request.app.state.engine)) + 15) if action["id"] in ("chat", "ask", "gendoc")
             else 3600 if action["id"] == "run" else selected.config.GateTimeoutSec + 15)
     return dict(id=request.app.state.console.start(payload, action["label"]))
 
@@ -107,7 +124,7 @@ def stop(request: Request, body: dict):
 def preview(request: Request, body: dict):
     selected, action, payload = plan(request, body)
     cfg = selected.config
-    providers = describe(cfg, request.app.state.engine) if action["id"] == "chat" else []
+    providers = describe(cfg, request.app.state.engine) if action["id"] in ("chat", "ask", "gendoc") else []
     roles = (pipeline_runtime.providers(cfg, request.app.state.engine) if action["id"] == "run" else
              {f"assistant{'' if number == 0 else '-fallback-' + str(number)}": item
               for number, item in enumerate(providers)})
@@ -120,6 +137,10 @@ def preview(request: Request, body: dict):
                          "Invoca agentes y tests, escribe tareas/specs, crea worktrees y commits; "
                          "fusiona solo riesgo bajo con revision y puerta vigentes. No publica ni hace push."
                          if action["id"] == "run" else
+                         "Envia contexto al proveedor; solo lee la boveda. Devuelve un borrador en la salida, sin guardarlo."
+                         if action["id"] == "gendoc" else
+                         "Envia pregunta y contexto al proveedor; solo lee la boveda. No guarda conversaciones ni documentos."
+                         if action["id"] == "ask" else
                          "Envia contexto al proveedor y guarda conversacion. Aplicar propuestas requiere otra confirmacion."
                          if providers else "Consulta informativa local; no ejecuta agentes ni publica."),
                 isolation=("Comando de configuracion revisado, no una shell interactiva ni un sandbox."

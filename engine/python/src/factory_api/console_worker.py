@@ -38,6 +38,10 @@ def execute(payload: dict):
         from .pipeline_runtime import execute as execute_pipeline
         execute_pipeline(payload)
         return
+    if action in ("ask", "gendoc"):
+        from .queries import execute as execute_query
+        execute_query(payload)
+        return
     if configuration_version(home) != payload["reviewedVersion"]:
         raise ValueError("La configuracion cambio antes de ejecutar")
     lock = confined(home, ".factory/state.lock")

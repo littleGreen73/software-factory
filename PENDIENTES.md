@@ -524,7 +524,28 @@ Smoke real async 5680 con fixture temporal: check200/no escritura, new201,
 duplicado409, token/Origin403, sin proveedores. Servidor detenido, fixture
 retirada y puerto libre. Primer smoke detecto solo normalizacion de ruta
 Windows 8.3 de la fixture; se canonizo la raiz y se repitio correctamente.
-No se declara P4 completa ni paridad global; CI del bloque pendiente.
+Publicado 047175c; CI 41754320199 APROBADO:
+809 aprobados/50 omitidos (248.23 s), replay 26 (13.12 s).
+No se declara P4 completa ni paridad global.
+
+Bloque30 CERRADO localmente: ask/gendoc nativos revisados/confirmados,
+pregunta 600/indicacion 300 UTF-16, catalogo de cuatro borradores contrastado
+con Node real. Comparte el adaptador readonly del chat, sin guardar historial
+ni documentos; consumo/reservas P2 y salida acotada de consola. No usa PS/Node
+como backend ni cambia providers, AutoPR/PrRemote/origin.
+Version ligada a accion/args/PSD1/providers/prompt/override; worker revalida
+tras el lock. SDK falso real comprueba las tres herramientas readonly,
+prohibe escritura y contabiliza ambos requests. Worker real sin credencial
+termina exit2 antes de presupuesto/red. Chat conserva sus errores/historial.
+`python -m pytest -q engine\python\tests\test_queries.py
+engine\python\tests\test_chat_runtime.py engine\python\tests\test_console_jobs.py
+engine\python\tests\test_api.py --maxfail=2`: 97 aprobados (63.09 s).
+Primer intento: 51 aprobados y dos fallos de textos, corregidos sin retirar
+aserciones de chat. Seleccion contracts/provider_boundaries/project_commands:
+35 aprobados (30.75 s). Node console completo: 17 aprobados (34.37 s).
+Smoke HTTP async 5680 ask/gendoc: preview200, sin confirmar400, sin token403,
+worker auth exit2 sin cuota/red/historial; servidor detenido, fixture retirada
+y puerto libre. CI del bloque pendiente; resto P4/P5/P6 siguen abiertos.
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya

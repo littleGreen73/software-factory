@@ -35,8 +35,8 @@ def start(console, action="status", **extra):
 def test_native_http_status_is_a_real_python_worker_without_agents_or_git(store, console):
     response = console.get("/api/console/actions", params=dict(project="demo"))
     assert response.status_code == 200
-    assert {action["id"] for action in response.json()["acciones"]} == {"status", "context", "prompt", "tests", "run"}
-    assert all(not action["cuesta"] for action in response.json()["acciones"] if action["id"] != "run")
+    assert {action["id"] for action in response.json()["acciones"]} == {"status", "context", "prompt", "tests", "run", "ask", "gendoc"}
+    assert all(not action["cuesta"] for action in response.json()["acciones"] if action["id"] in ("status", "context", "prompt", "tests"))
     assert next(action for action in response.json()["acciones"] if action["id"] == "run")["cuesta"]
     response = start(console)
     assert response.status_code == 202
