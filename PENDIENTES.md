@@ -642,7 +642,8 @@ las etiquetas de `run`, `gendoc`, `import-issues` y `vault-prompt`.
 Python consola/issues/prompts recuperables: 74 aprobados (123.41 s);
 Node console/provconfig: 20 aprobados (114.98 s). P4 sigue abierto por la
 paridad global pendiente; estos oráculos de consola no certifican las 49 suites
-legacy. CI del SHA de este bloque aún pendiente.
+legacy. CI `41814418571` aprobado para `f332daa2d1a027a2bbdee3a274f05b57ed72c3a3`:
+915 aprobados/50 omitidos (281.08 s); replay 26 aprobados (10.39 s).
 
 **Politica de ramas:** P0-P6 se desarrollan en ramas de fase y sus PR apuntan
 a `integracion/python-engine`, creada desde main con F5 y rendimiento ya

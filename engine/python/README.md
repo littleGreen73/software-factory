@@ -466,7 +466,9 @@ remoto y requiere autorización específica. Se alinearon las etiquetas de
 `run`, `gendoc`, `import-issues` y `vault-prompt`.
 Verificación local: Python consola/issues/prompts, 74 aprobados (123.41 s);
 Node `console.test.js` + `provconfig.test.js`, 20 aprobados (114.98 s).
-Esto no certifica la paridad de las 49 suites legacy ni cierra P4.
+CI `41814418571`, SHA `f332daa2d1a027a2bbdee3a274f05b57ed72c3a3`: 915 aprobados/
+50 omitidos (281.08 s), replay 26 (10.39 s). Esto no certifica la paridad
+de las 49 suites legacy ni cierra P4.
 
 ## P3 integrado por PR #25: pipeline nativo
 
