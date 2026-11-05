@@ -9,7 +9,7 @@ de Estado ejecuta sus lecturas Git en paralelo dentro del worker y conserva
 la caché de 30 s. Un cambio de archivos sin `git add` puede tardar hasta ese
 límite en reflejarse. Las mediciones en `demo` no certifican los demás proyectos.
 
-**Migracion aprobada (P1-P4 integrados; P5 en implementacion local):** se prepara un nucleo Python con
+**Migracion aprobada (P1-P5 integrados en `integracion/python-engine`):** se prepara un nucleo Python con
 FastAPI/PydanticAI, conservando el motor PowerShell y el dashboard actuales
 hasta superar la paridad. `engine\python` contiene contratos y prototipos
 offline, no un motor alternativo: no cambies `factory.psd1` ni intentes
