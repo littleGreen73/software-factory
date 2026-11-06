@@ -1299,7 +1299,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\usage.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/usage.tests.ps1",
@@ -1333,7 +1333,7 @@
         "-File",
         "{repo}\\engine\\tests\\usage.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     }
   ],
   "production": "ps",
