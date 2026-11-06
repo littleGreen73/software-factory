@@ -24,6 +24,19 @@ def test_read_preserves_bom_crlf_and_node_version_exactly(store):
     assert store.read(str(store.vault / "note.md")) == result
 
 
+def test_read_is_confined_to_existing_markdown_inside_vault(store):
+    store.new("wiki/a.md", "# A\n")
+    (store.home / "secreto.md").write_text("outside", encoding="utf-8")
+    assert store.read("wiki/a.md")["markdown"] == "# A\n"
+    for path, status in [
+        ("../secreto.md", 403), (str(store.home / "secreto.md"), 403),
+        ("wiki/a.txt", 400), (".obsidian/x.md", 403), ("wiki/no.md", 404),
+    ]:
+        with pytest.raises(MarkdownError) as caught:
+            store.read(path)
+        assert caught.value.status == status
+
+
 def test_version_conflict_backup_and_unchanged_roundtrip(store):
     result = store.new("folder/note.md", "# Before\r\n")
     assert store.save(result["ruta"], "# Before\r\n", result["version"])["sinCambios"]
@@ -36,6 +49,9 @@ def test_version_conflict_backup_and_unchanged_roundtrip(store):
     metadata = json.loads(next(backups.glob("*.json")).read_text())
     assert metadata["ruta"] == "folder/note.md"
     assert (backups / metadata["copia"]).read_bytes() == b"# Before\r\n"
+    with pytest.raises(MarkdownError) as caught:
+        store.save("../outside.md", "escape", result["version"])
+    assert caught.value.status == 403
 
 
 @pytest.mark.parametrize("relative,status", [
@@ -56,10 +72,15 @@ def test_documents_new_duplicates_and_agent_drafts_never_overwrite(store):
     assert caught.value.status == 409
     assert store.duplicate("first.md")["ruta"] == "first-copia.md"
     assert store.duplicate("first.md")["ruta"] == "first-copia-2.md"
-    assert store.create("Document Name", "draft")["ruta"] == "documentos-ia/document-name.md"
+    (store.vault / ".obsidian").mkdir()
+    assert store.create("../Informe Fase 1!", "draft")["ruta"] == "documentos-ia/informe-fase-1.md"
+    assert store.create("Informe Fase 1", "draft 2")["ruta"] == "documentos-ia/informe-fase-1-2.md"
+    with pytest.raises(MarkdownError) as caught:
+        store.create("empty", "  ")
+    assert caught.value.status == 400
     assert store.read("first.md")["version"] == original["version"]
-    assert store.files() == ["documentos-ia/document-name.md", "first-copia-2.md",
-                             "first-copia.md", "first.md"]
+    assert store.files() == ["documentos-ia/informe-fase-1-2.md", "documentos-ia/informe-fase-1.md",
+                             "first-copia-2.md", "first-copia.md", "first.md"]
 
 
 def test_javascript_utf16_size_boundary_and_invalid_unicode(store):

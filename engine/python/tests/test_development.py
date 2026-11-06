@@ -59,6 +59,36 @@ def test_complete_development_http_without_git_matches_real_node_server(store, c
         assert actual[key] == expected[key], key
 
 
+def test_status_returns_indexed_queue_and_rejects_corrupt_engine_state(store, client):
+    task = "03_Arquitectura_y_Codigo/tasks/pending/T-987654-status.md"
+    store.new(task, "titulo: Indexed task\n")
+    response = client.get("/api/status", params={"project": "demo", "git": "0"})
+    assert response.status_code == 200 and task.rsplit("/", 1)[-1] in response.json()["pendientes"]
+
+    state = store.home / ".factory" / "state.json"
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text("{broken")
+    broken = client.get("/api/status", params={"project": "demo", "git": "0"})
+    assert broken.status_code == 503 and "state.json" in broken.json()["error"]
+    assert state.read_text() == "{broken"
+
+
+def test_shared_indexed_queue_excludes_foreign_waiting_tasks(store, client):
+    (store.home / "factory.psd1").write_text(
+        "@{ ProjectName = 'demo'; SharedVault = $true }", encoding="utf-8"
+    )
+    own = "03_Arquitectura_y_Codigo/tasks/pending/T-011-own.md"
+    foreign = "03_Arquitectura_y_Codigo/tasks/pending/T-012-foreign.md"
+    store.new(own, "proyecto: demo\nen_espera: true\n")
+    store.new(foreign, "proyecto: other\nen_espera: true\n")
+    response = client.get("/api/status", params={"project": "demo", "git": "0"})
+    assert response.status_code == 200
+    result = response.json()
+    assert "T-011-own.md" in result["pendientes"]
+    assert "T-012-foreign.md" not in result["pendientes"]
+    assert "T-012-foreign.md" not in result.get("enEspera", [])
+
+
 def test_development_git_is_local_readonly_and_includes_native_gate_logs(store, client, target):
     target.git("branch", "factory/T-001")
     logs = store.home / ".factory" / "logs"

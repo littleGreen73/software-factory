@@ -8,6 +8,7 @@ from factory_api import tutorial_demo
 from factory_api.console_worker import execute
 from factory_core.directory_links import directory_link
 from factory_core.mutations import MARKER
+from factory_core.repository import Repository
 from factory_core.storage import read_json
 from test_project_creation import setup
 
@@ -47,6 +48,9 @@ def test_native_tutorial_create_design_and_seeded_proposal_without_providers(set
     assert sorted((spec["id"], spec["aprobada"]) for spec in value["docs"]["specs"]) == [
         ("SPEC-001", True), ("SPEC-002", False)]
     assert sorted(task["id"] for task in value["handoff"]) == ["T-001", "T-002", "T-003"]
+    task2 = next(task for task in value["handoff"] if task["id"] == "T-002")
+    dependency = task2.get("dependeDe", task2.get("depende"))
+    assert dependency == "T-001" or dependency == ["T-001"]
     chat = client.get("/api/chat", params=dict(project="demo", id="tutorialdemo"))
     assert chat.status_code == 200 and "<<<CAMBIO" in (home / ".factory/chat/tutorialdemo.jsonl").read_text()
     assert not (home / ".factory/budget.json").exists()
@@ -68,9 +72,14 @@ def test_complete_simulation_real_tests_pause_resume_and_preserving_retirement(s
     assert status.status_code == 200, status.text
     assert sorted(step["agent"] for step in status.json()["steps"]) == ["builder", "builder", "reviewer", "reviewer"]
     assert all("simulado" in step["salida"] for step in status.json()["steps"])
+    reviews = [step["salida"] for step in status.json()["steps"] if step["agent"] == "reviewer"]
+    assert "VEREDICTO: FALLOS" in reviews[0] and "VEREDICTO: OK" in reviews[1]
     assert not (home / ".factory/state.json").exists()
     assert list((home / "vault" / tutorial_demo.TASKS / "done").glob("T-001-*.md"))
     assert "pass" in (home / ".factory/logs/T-001-tests.log").read_text()
+    target = Repository(home / "target")
+    assert not target.git("branch", "--list", "factory/T-001").strip()
+    assert target.git("log", "-1", "--format=%s").strip() == "Fusion local simulada T-001"
     assert not (home / ".factory/budget.json").exists()
     assert post(setup, "simular", etapa="siguiente").status_code == 409
     assert post(setup, "simular", etapa="pausa").status_code == 200
@@ -110,6 +119,8 @@ def test_regenerating_owned_demo_preserves_all_previous_training_notes(setup):
     backup = Path(response.json()["respaldo"])
     assert (backup / "vault/custom.md").read_text() == "previous edits"
     assert not (first / "vault/custom.md").exists()
+    status = setup[0].get("/api/status", params=dict(project="demo", git="0")).json()
+    assert status["hechas"] == [] and status["pendientes"] == [] and status["steps"] == []
     assert setup[0].get("/api/tutorial/demo").json()["motor"] == 0
 
 
@@ -131,6 +142,8 @@ def test_tutorial_forbids_charged_api_and_direct_worker_actions(setup):
 def test_busy_demo_and_http_auth_protections(setup):
     client = setup[0]
     assert client.post("/api/tutorial/demo", json={}, headers={"x-factory-token": ""}).status_code == 403
+    assert client.post("/api/tutorial/demo/borrar", json={},
+                       headers={"x-factory-token": ""}).status_code == 403
     create(setup)
     manager = client.app.state.tutorial
     with manager.exclusive("synthetic wait"):

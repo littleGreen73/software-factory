@@ -18,18 +18,22 @@ def test_parity_manifest_matches_legacy_suite_and_python_test_sources():
         assert [case["legacy_assertion"] for case in parity["cases"]] == suite["assertions"]
 
         for case in parity["cases"]:
-            if "python_test" not in case:
+            references = list(case.get("python_tests", []))
+            if "python_test" in case:
+                references.insert(0, case["python_test"])
+            if not references:
                 assert parity["status"] == "partial"
                 assert case["unmapped_reason"]
                 continue
-            test_path, test_name = case["python_test"].split("::", 1)
-            source = ROOT / "engine" / "python" / "tests" / test_path
-            assert source.is_file()
-            tree = ast.parse(source.read_text(encoding="utf-8"))
-            assert any(
-                isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-                and node.name == test_name
-                for node in ast.walk(tree)
-            )
+            for reference in references:
+                test_path, test_name = reference.split("::", 1)
+                source = ROOT / "engine" / "python" / "tests" / test_path
+                assert source.is_file()
+                tree = ast.parse(source.read_text(encoding="utf-8"))
+                assert any(
+                    isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
+                    and node.name == test_name
+                    for node in ast.walk(tree)
+                )
 
         assert digest(ROOT / parity["path"]) == parity["sha256"]

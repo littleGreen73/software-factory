@@ -1,7 +1,9 @@
 import asyncio
 import json
+import os
 import re
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -198,6 +200,27 @@ def test_fallback_stops_when_shared_budget_is_exhausted(setup, monkeypatch):
     assert invocation.ledger.read().total.calls == 1
 
 
+@pytest.mark.parametrize("kinds", [("claude",), ("claude", "codex")])
+def test_quota_pauses_without_fallback_and_after_entire_chain(setup, monkeypatch, kinds):
+    tools, invocation = setup
+    seen = []
+
+    def exhausted(config, workspace, text, inv):
+        reservation = inv.reserve()
+        import time
+        inv.complete(reservation, config, time.monotonic())
+        seen.append(config.kind)
+        raise ProviderPaused("cuota", "synthetic quota")
+
+    monkeypatch.setattr("factory_core.providers.invoke_cli", exhausted)
+    router = ProviderRouter([ProviderConfig(kind=kind, model="fake") for kind in kinds], enabled=True)
+    with pytest.raises(ProviderPaused) as caught:
+        router.invoke(tools, "data", invocation)
+
+    assert caught.value.reason == "cuota"
+    assert seen == list(kinds)
+
+
 def test_invalid_marker_retry_is_counted_and_recorded(setup, monkeypatch):
     tools, invocation = setup
     count = 0
@@ -252,6 +275,16 @@ def test_read_only_roles_never_receive_write_git_or_shell(setup, role):
         reader.git_diff()
 
 
+def test_agent_tools_never_read_git_metadata_or_offer_staging(setup):
+    tools, _ = setup
+    names = {function.__name__ for function in tools.functions()}
+    assert "git_add" not in names and "run_tests" not in names
+    with pytest.raises(ToolDenied):
+        tools.read_file(".git/config")
+    with pytest.raises(ToolDenied):
+        tools.write_file(".git/config", "never")
+
+
 @pytest.mark.parametrize("path", ["../outside", r"C:\outside", ".env", ".git/config",
                                 "providers.json", ".factory/state.json", "x/private.pem",
                                 "x/../.env", "secret.key", "credentials.json", "wiki/secrets.md", "credentials.md"])
@@ -281,10 +314,10 @@ def test_list_search_exclude_credentials_and_binary(setup):
 
 @pytest.mark.parametrize("kind,event,expected", [
     ("claude", {"type": "result", "result": "ok", "is_error": False, "total_cost_usd": 0.1},
-     ("ok", 0.1, 0, 0)),
-    ("copilot", None, ("ok", None, 0, 0)),
+     ("ok", 0.1, 0, 0, None)),
+    ("copilot", None, ("ok", None, 0, 0, None)),
     ("codex", {"type": "turn.completed", "usage": {"input_tokens": 2, "output_tokens": 3}},
-     ("ok", None, 2, 3)),
+     ("ok", None, 2, 3, None)),
 ])
 def test_cli_structured_usage_not_fabricated(kind, event, expected):
     raw = json.dumps(event) if event else (
@@ -292,6 +325,121 @@ def test_cli_structured_usage_not_fabricated(kind, event, expected):
         '{"type":"result","exitCode":0}'
     )
     assert parse_cli(kind, raw, "ok" if kind == "codex" else None) == expected
+
+
+def test_copilot_premium_usage_and_custom_alias_are_recorded_from_fake_cli(setup, monkeypatch):
+    tools, invocation = setup
+    script = (
+        "import json; "
+        "print(json.dumps({'type':'assistant.message','data':{'content':'Respuesta'}})); "
+        "print(json.dumps({'type':'result','exitCode':0,'usage':{'premiumRequests':2}}))"
+    )
+    monkeypatch.setattr(
+        "factory_core.providers.cli_arguments",
+        lambda *args: [sys.executable, "-c", script],
+    )
+    config = ProviderConfig(kind="copilot", model="fake")
+
+    assert invoke_cli(config, tools, "synthetic prompt", invocation) == "Respuesta"
+    row = json.loads(invocation.usage_file.read_text(encoding="utf-8").strip())
+    assert row["provider"] == "copilot" and row["model"] == "fake"
+    assert row["premiumRequests"] == 2 and row["measured"] is True
+    assert row["usdKnown"] is False and row["costUSD"] is None
+
+
+def test_codex_usage_records_tokens_with_unknown_cost(setup, monkeypatch):
+    tools, invocation = setup
+    script = (
+        "import json; "
+        "print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':'Review'}})); "
+        "print(json.dumps({'type':'turn.completed','usage':{'input_tokens':2,'output_tokens':3}}))"
+    )
+    monkeypatch.setattr("factory_core.providers.cli_arguments",
+                        lambda *args: [sys.executable, "-c", script])
+    config = ProviderConfig(kind="codex", model="gpt-test")
+
+    assert invoke_cli(config, tools, "synthetic prompt", invocation) == "Review"
+    row = json.loads(invocation.usage_file.read_text(encoding="utf-8").strip())
+    assert (row["provider"], row["model"], row["input"], row["output"]) == (
+        "codex", "gpt-test", 2, 3,
+    )
+    assert row["measured"] is True
+    assert row["usdKnown"] is False and row["costUSD"] is None
+
+
+def test_codex_review_contract_uses_fake_cli_and_validates_final_message(setup, monkeypatch):
+    tools, invocation = setup
+    reviewer_tools = WorkspaceTools(tools.root, "reviewer")
+    invocation.role = "reviewer"
+    script = (
+        "import json; "
+        "print(json.dumps({'type':'item.completed','item':{'type':'agent_message',"
+        "'text':'VEREDICTO: OK\\nRIESGO: bajo'}})); "
+        "print(json.dumps({'type':'turn.completed','usage':{'input_tokens':2,'output_tokens':3}}))"
+    )
+    monkeypatch.setattr("factory_core.providers.cli_arguments",
+                        lambda *args: [sys.executable, "-c", script])
+    router = ProviderRouter([ProviderConfig(kind="codex", model="gpt-test")], enabled=True)
+
+    result = router.invoke_validated(
+        reviewer_tools, "Review", invocation, lambda text: parse_result("reviewer", text),
+    )
+
+    assert result.ok is True and result.risk == "bajo"
+    usage = json.loads(invocation.usage_file.read_text(encoding="utf-8").strip())
+    assert (usage["agent"], usage["task"], usage["retry"]) == ("reviewer", "T-1", False)
+
+
+def test_custom_codex_alias_passes_dpapi_value_to_child_and_records_alias(setup, monkeypatch):
+    tools, invocation = setup
+    marker = tools.root / "child-key.txt"
+    script = (
+        "import json,os,sys; "
+        "open(sys.argv[1],'w').write(os.environ['SYNTHETIC_API_KEY']); "
+        "print(json.dumps({'type':'item.completed','item':{'type':'agent_message','text':'Review'}})); "
+        "print(json.dumps({'type':'turn.completed','usage':{'input_tokens':2,'output_tokens':3}}))"
+    )
+    monkeypatch.setattr("factory_core.providers.unprotect", lambda value: "synthetic-child-key")
+    monkeypatch.setattr("factory_core.providers.cli_arguments",
+                        lambda *args: [sys.executable, "-c", script, str(marker)])
+    monkeypatch.setenv("SYNTHETIC_API_KEY", "existing-parent-value")
+    config = ProviderConfig(
+        kind="codex", alias="miia", model="custom-model",
+        environment={"SYNTHETIC_API_KEY": {"protection": "test", "data": "blob"}},
+    )
+
+    assert invoke_cli(config, tools, "synthetic prompt", invocation) == "Review"
+    row = json.loads(invocation.usage_file.read_text(encoding="utf-8").strip())
+    assert marker.read_text() == "synthetic-child-key"
+    assert os.environ["SYNTHETIC_API_KEY"] == "existing-parent-value"
+    assert row["provider"] == "miia" and row["model"] == "custom-model"
+    assert (row["input"], row["output"]) == (2, 3)
+
+
+def test_invalid_dpapi_blob_fails_before_invocation_or_usage(setup, monkeypatch):
+    tools, invocation = setup
+    from factory_p0.dpapi import ProtectionError
+
+    def reject(_value):
+        raise ProtectionError("Invalid credential blob; no provider was invoked")
+
+    monkeypatch.setattr("factory_core.providers.unprotect", reject)
+    monkeypatch.setattr(
+        "factory_core.providers.cli_arguments",
+        lambda *args: [sys.executable, "-c", "raise SystemExit('unexpected invocation')"],
+    )
+    monkeypatch.setattr(
+        "factory_core.providers.subprocess.Popen",
+        lambda *args, **kwargs: pytest.fail("Provider process must not start"),
+    )
+    config = ProviderConfig(
+        kind="codex", model="fake",
+        environment={"SYNTHETIC_API_KEY": {"protection": "test", "data": "invalid"}},
+    )
+    with pytest.raises(ProtectionError, match="no provider was invoked"):
+        invoke_cli(config, tools, "synthetic prompt", invocation)
+    assert invocation.ledger.read().total.calls == 0
+    assert not invocation.usage_file.exists()
 
 
 @pytest.mark.parametrize("raw,reason", [("usage limit reached", "cuota"), ("Not logged in", "auth")])
@@ -311,9 +459,21 @@ def test_cli_missing_final_is_not_success():
 def test_cli_policy_and_model_argument(kind, tmp_path, role):
     config = ProviderConfig(kind=kind, model="fake", executable="fake.exe")
     args = cli_arguments(config, tmp_path / "prompt", tmp_path / "out", role)
-    assert "fake" in args
     assert "workspace-write" not in args and "Read,Glob,Grep,Write,Edit" not in args
     assert not any(arg == "--allow-all" for arg in args)
+    if kind == "codex":
+        assert args[1:4] == ["exec", "--json", "--skip-git-repo-check"]
+        assert args[args.index("-m") + 1] == "fake"
+        assert args[args.index("-s") + 1] == "read-only"
+    elif kind == "copilot":
+        assert args[args.index("-p") + 1] == f"Lee las instrucciones del fichero {tmp_path / 'prompt'}"
+        assert args[args.index("--output-format") + 1] == "json"
+        assert "--no-ask-user" in args
+        assert args[args.index("--deny-tool") + 1] == "shell"
+        assert args[args.index("--deny-tool", args.index("--deny-tool") + 1) + 1] == "web"
+    else:
+        assert args[args.index("--model") + 1] == "fake"
+        assert args[args.index("--allowedTools") + 1] == "Read,Glob,Grep"
 
 
 def test_cli_real_subprocess_and_timeout_use_fakes_only(setup, monkeypatch):
@@ -326,12 +486,17 @@ def test_cli_real_subprocess_and_timeout_use_fakes_only(setup, monkeypatch):
     assert invoke_cli(config, tools, "synthetic", invocation) == "done"
     assert invocation.ledger.read().total.costUSD == 0
     config.timeout = 1
+    marker = tools.root / "timeout-completed"
     monkeypatch.setattr("factory_core.providers.cli_arguments", lambda *args: [
-        sys.executable, "-c", "import time; time.sleep(20)",
+        sys.executable, "-c",
+        f"import time; from pathlib import Path; time.sleep(20); Path({str(marker)!r}).write_text('late')",
     ])
+    started = time.monotonic()
     with pytest.raises(ProviderPaused) as caught:
         invoke_cli(config, tools, "synthetic", invocation)
+    elapsed = time.monotonic() - started
     assert caught.value.reason == "timeout"
+    assert elapsed < 10 and not marker.exists()
     assert invocation.ledger.read().total.calls == 2
 
 

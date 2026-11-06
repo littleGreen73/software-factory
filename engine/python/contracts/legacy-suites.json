@@ -473,8 +473,16 @@
     {
       "path": "engine/tests/issue-reference.tests.ps1",
       "kind": "powershell",
-      "sha256": "3b13273ebf38ad879e33ea6abd41e3885366d5be31399ef3f88976c3ebab839f",
-      "assertions": [],
+      "sha256": "27d6127c9f6dd9796d22ead13a093001f6bdf85f360a46900afe9c6856ff803d",
+      "assertions": [
+        "qualified reference preserves owner and repository",
+        "reference to the current repository is concise",
+        "foreign issue remains repository-qualified",
+        "task without issue link has no reference",
+        "rejects a GitHub pull URL",
+        "rejects a non-GitHub issue URL",
+        "rejects a zero issue number"
+      ],
       "command": [
         "powershell",
         "-NoProfile",
@@ -1290,7 +1298,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\usage.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/usage.tests.ps1",
@@ -1324,7 +1332,7 @@
         "-File",
         "{repo}\\engine\\tests\\usage.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     }
   ],
   "production": "ps",

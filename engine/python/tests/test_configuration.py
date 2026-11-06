@@ -67,7 +67,7 @@ def test_registry_resolves_only_registered_project_and_keeps_real_vault(tmp_path
     assert project.config.TestCmd == "explicit"
     with pytest.raises(FileNotFoundError):
         ProjectRegistry(registry).project("missing")
-    with pytest.raises(ConfigurationError):
+    with pytest.raises(FileNotFoundError):
         ProjectRegistry(registry).project("../project")
     registry.write_text('{"demo":"relative"}')
     with pytest.raises(ConfigurationError):

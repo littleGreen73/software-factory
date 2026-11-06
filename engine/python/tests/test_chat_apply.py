@@ -45,6 +45,20 @@ def test_apply_uses_only_saved_proposal_creates_backup_and_marks_it_once(store, 
     assert api.get(url).json() == oracle(store, [url])[0]
 
 
+def test_corrupt_history_fails_before_proposal_selection_and_preserves_ordinals(store, api, proposal):
+    path, body = proposal
+    source = path.read_bytes()
+    corrupt = source + b"{bad}\n"
+    path.write_bytes(corrupt)
+    assert get(api, id="apply01").status_code == 503
+    assert apply(api, body).status_code == 503
+    assert path.read_bytes() == corrupt
+    assert not (store.home / ".factory/chat-apply.json").exists()
+    path.write_bytes(source)
+    assert [message["idx"] for message in get(api, id="apply01").json()["mensajes"]] == [0, 1]
+    assert apply(api, body).status_code == 200
+
+
 @pytest.mark.parametrize("changes", [dict(msg=True), dict(msg=-1), dict(i=True), dict(i=5),
                                      dict(version=None), dict(version="stale"), dict(id="../outside")])
 def test_invalid_proposal_references_never_modify_notes_or_history(store, api, proposal, changes):

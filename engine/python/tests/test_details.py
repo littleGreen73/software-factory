@@ -96,6 +96,12 @@ def test_invalid_or_missing_detail_is_not_an_empty_success(store, client, query,
     assert "error" in response.json()
 
 
+def test_unknown_project_detail_is_not_found(client):
+    response = client.get("/api/ficha", params=dict(project="missing", kind="task", id="T-001"))
+    assert response.status_code == 404
+    assert "error" in response.json()
+
+
 def test_shared_card_cannot_leak_foreign_task_and_requires_owner(store, client):
     config = store.home / "factory.psd1"
     config.write_text("@{ SharedVault = $true; ProjectName = 'demo' }")

@@ -169,6 +169,31 @@ def test_provider_pause_preserves_stage_round_and_changes(pipeline, reason, stat
     assert (pipeline.work / "T-1" / "partial.txt").read_text() == "unfinished"
 
 
+def test_review_pause_preserves_stage_and_resumes_to_gate(pipeline):
+    def pause_review(tools, prompt, invocation):
+        if invocation.role == "builder":
+            tools.write_file("source.txt", "after")
+            return "FICHEROS: source.txt\nRESULTADO: LISTO"
+        raise ProviderPaused("cuota", "synthetic")
+
+    pipeline.router_factory = lambda role: FakeRouter(pause_review)
+    pipeline.next()
+    assert pipeline.step()["ready"]
+    paused = pipeline.step()
+    state = pipeline.status()
+    assert paused["paused"] and paused["reason"] == "cuota"
+    assert state["status"] == "pausada" and state["nextStage"] == "review"
+    assert state["round"] == 1
+
+    pipeline.resume()
+    assert pipeline.status()["status"] == "en curso"
+    pipeline.router_factory = lambda role: FakeRouter(
+        lambda *args: "VEREDICTO: OK\nRIESGO: bajo"
+    )
+    assert pipeline.step()["ok"]
+    assert pipeline.status()["nextStage"] == "gate"
+
+
 def test_provider_failure_never_claims_a_successful_round(pipeline):
     pipeline.next()
     def failed(*args):
@@ -236,6 +261,20 @@ def test_gate_failure_retries_then_blocks_and_timeout_is_real(pipeline):
     assert result == {"passed": False, "exhausted": True, "timeout": True}
     assert pipeline.status()["nextStage"] == "block"
     assert "Tests del motor en rojo" in (pipeline.logs / "T-1-feedback.txt").read_text()
+
+
+def test_gate_failure_retries_before_exhausting_round_limit(pipeline):
+    pipeline.config = pipeline.config.model_copy(update={
+        "MaxRounds": 2,
+        "TestCmd": f'"{sys.executable}" -c "raise SystemExit(1)"',
+    })
+    pipeline.next()
+    pipeline.step()
+    pipeline.step()
+    result = pipeline.step()
+    assert result == {"passed": False, "exhausted": False, "timeout": False}
+    assert pipeline.status()["nextStage"] == "build"
+    assert pipeline.status()["round"] == 1
 
 
 @pytest.mark.parametrize("command,timeout", [
@@ -542,6 +581,31 @@ def test_build_claims_without_file_list_exhaust_and_block(pipeline):
     assert not result["ready"] and result["exhausted"]
     assert result["claims"] == "sin-declaracion"
     assert pipeline.status()["nextStage"] == "block"
+
+
+def test_builder_retries_until_round_limit_then_cleans_blocked_task(pipeline):
+    pipeline.config = pipeline.config.model_copy(update={"MaxRounds": 2})
+
+    def no_claims(tools, prompt, invocation):
+        tools.write_file("source.txt", "after")
+        return "RESULTADO: LISTO"
+
+    pipeline.router_factory = lambda role: FakeRouter(no_claims)
+    pipeline.next()
+    first = pipeline.step()
+    assert not first["ready"] and not first["exhausted"] and first["round"] == 1
+    assert pipeline.status()["nextStage"] == "build"
+
+    second = pipeline.step()
+    assert not second["ready"] and second["exhausted"] and second["round"] == 2
+    assert pipeline.status()["nextStage"] == "block"
+    assert pipeline.step() == {"blocked": True}
+    assert (pipeline.vault / TASKS / "blocked" / "T-1-task.md").exists()
+    assert not (pipeline.vault / TASKS / "pending" / "T-1-task.md").exists()
+    assert pipeline.status() == {"none": True}
+    notes = list((pipeline.vault / "revisar").glob("*-bloqueada.md"))
+    assert len(notes) == 1
+    assert "Builder/claims no valido tras las vueltas permitidas" in notes[0].read_text()
 
 
 def test_build_claims_include_both_sides_of_rename(pipeline):

@@ -180,7 +180,7 @@ class ProjectRegistry:
 
     def project(self, name: str) -> Project:
         if not isinstance(name, str) or not NAME.fullmatch(name):
-            raise ConfigurationError("Nombre de proyecto no valido")
+            raise FileNotFoundError("Proyecto no registrado")
         entries = self.entries()
         if name not in entries:
             raise FileNotFoundError("Proyecto no registrado")

@@ -40,6 +40,10 @@ def test_assignment_preserves_every_unrelated_byte_and_does_not_change_publicati
     response = post(api, "asignar", porRol={}, respaldo=[])
     assert response.status_code == 200
     assert config(api).json()["porRol"] == {} and config(api).json()["respaldo"] == []
+    values = parse_psd1(path.read_bytes().decode("utf-8"))
+    assert not any(key.casefold() in {"providers", "providerfallback"} for key in values)
+    assert values["AutoPR"] is False and values["PrRemote"] == "dont-touch"
+    assert values["Extra"]["Providers"] == "nested"
 
 
 def test_vault_prompt_assignment_preserves_model_and_publication_settings(store, api):
@@ -54,8 +58,22 @@ def test_vault_prompt_assignment_preserves_model_and_publication_settings(store,
     assert result["porRol"] == dict(builder="claude", vault_prompt="codex")
     assert result["modelos"]["vault_prompt"] == "explicit-model"
     expected = replace_settings(original, dict(Providers=dict(builder="claude", vault_prompt="codex"),
-                                               ProviderFallback=[]))
+                                               ProviderFallback=[]), ("ProviderFallback",))
     assert path.read_text() == expected
+
+
+def test_removing_empty_provider_settings_preserves_comments_and_other_psd1_bytes():
+    source = ("\ufeff@{\r\n# keep\r\nProviders = @{} # role\r\n"
+              "ProviderFallback = @() # fallback\r\n"
+              "Extra = @{ Providers = 'nested' }\r\nAutoPR=$false\r\nPrRemote='keep'\r\n}\r\n")
+    updated = replace_settings(source, dict(Providers={}, ProviderFallback=[]),
+                               ("Providers", "ProviderFallback"))
+    values = parse_psd1(updated)
+    assert not any(key.casefold() in {"providers", "providerfallback"} for key in values)
+    assert values["Extra"]["Providers"] == "nested"
+    assert values["AutoPR"] is False and values["PrRemote"] == "keep"
+    assert updated.startswith("\ufeff") and "\r\n# keep\r\n" in updated
+    assert "# role\r\n" in updated and "# fallback\r\n" in updated
 
 
 @pytest.mark.parametrize("source", [
@@ -143,8 +161,8 @@ def test_external_config_change_during_preparation_is_preserved(store, api, monk
     original = project_settings.replace_settings
     path = store.home / "factory.psd1"
     external = b"@{ProjectName='demo';MaxRounds=9;AutoPR=$false}"
-    def changed(source, updates):
-        result = original(source, updates)
+    def changed(source, updates, removals=()):
+        result = original(source, updates, removals)
         path.write_bytes(external)
         return result
     monkeypatch.setattr(project_settings, "replace_settings", changed)

@@ -42,6 +42,15 @@ def test_http_part_snapshot_is_additive_readonly_and_visible_in_status(store, ac
     before = snapshot(store)
     index = target.path / ".git" / "index"
     git_before = index.read_bytes(), index.stat().st_mtime_ns
+    assert actions.post(
+        "/api/estado/parte", json=dict(project="demo", notas="x"),
+        headers={"x-factory-token": ""},
+    ).status_code == 403
+    assert actions.post(
+        "/api/estado/parte", json=dict(project="demo", notas="x"),
+        headers={"x-factory-token": actions.headers["x-factory-token"],
+                 "origin": "http://evil.example"},
+    ).status_code == 403
     paths = []
     for _ in range(2):
         response = actions.post("/api/estado/parte", json=dict(project="demo", notas="Business", horas="1.25", fase="F1"))
@@ -59,8 +68,10 @@ def test_http_part_snapshot_is_additive_readonly_and_visible_in_status(store, ac
 
 
 @pytest.mark.parametrize("fields", [
-    dict(horas=-1), dict(horas=200.001), dict(horas="NaN"), dict(horas=True),
+    dict(), dict(horas=-1), dict(horas=200.001), dict(horas=500), dict(horas="NaN"),
+    dict(horas="mucho"), dict(horas=True),
     dict(horas={}), dict(notas=[]), dict(notas=""), dict(fase="F1\ninjection", horas=1),
+    dict(fase="F1; rm", horas=1),
 ])
 def test_invalid_parts_write_nothing(store, actions, fields):
     before = snapshot(store)

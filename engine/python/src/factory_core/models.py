@@ -189,6 +189,7 @@ class Usage(CoreModel):
     output: CounterInt = 0
     cacheRead: CounterInt = 0
     cacheWrite: CounterInt = 0
+    premiumRequests: CounterInt | None = None
 
     @model_validator(mode="after")
     def known_cost(self):

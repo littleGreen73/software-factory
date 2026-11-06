@@ -1,4 +1,5 @@
 import asyncio
+import base64
 import json
 import shutil
 import time
@@ -8,12 +9,14 @@ from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel
 
 from factory_api import chat_runtime
+from factory_api.chat_routes import parse_changes
 from factory_api.chat_runtime import ChatRuntimeError, chat_configuration, describe
 from factory_api.console_worker import execute
 from factory_core.budget import BudgetLedger
 from factory_core.configuration import load_configuration
 from factory_core.providers import ProviderConfig, ProviderPaused, invoke_api
 from factory_core.tools import ToolDenied
+from factory_p0.dpapi import PROTECTION
 from factory_p0.inventory import ROOT
 from test_objects import store, client
 from test_task_actions import actions, snapshot
@@ -55,7 +58,7 @@ def fake_router(monkeypatch, fn):
 
 def records(store):
     return [json.loads(line) for line in
-            (store.home / ".factory" / "chat" / "native01.jsonl").read_text(encoding="utf-8").splitlines()]
+            (store.home / ".factory" / "chat" / "native01.jsonl").read_text(encoding="utf-8-sig").splitlines()]
 
 
 def test_preview_describes_effective_assistant_and_does_not_spend_or_append(store, console, chat):
@@ -109,6 +112,21 @@ def test_message_exact_utf16_boundary_and_invalid_unicode(console, chat, message
     assert response.status_code == (200 if valid else 400), response.text
 
 
+def test_invalid_chat_conversations_and_change_blocks_reject_or_parse(console, chat):
+    invalid = [
+        chat | dict(args=dict(conv="../outside", mensaje="valid")),
+        chat | dict(args=dict(conv="native01", mensaje="   ")),
+    ]
+    for body in invalid:
+        assert console.post("/api/console/preview", json=body).status_code == 400
+    text = ("Done.\n<<<CAMBIO a.md>>>\nuno\ndos\n<<<FIN>>>\n"
+            "<<<CAMBIO nueva/b.md>>>\n# B\n<<<FIN>>>")
+    assert parse_changes(text) == [
+        dict(ruta="a.md", markdown="uno\ndos"),
+        dict(ruta="nueva/b.md", markdown="# B"),
+    ]
+
+
 def test_missing_assistant_model_fails_before_spawning(store, console, chat):
     (store.home / "factory.psd1").write_text("@{Models=@{builder='not-an-assistant-model'}}")
     response = console.post("/api/console/preview", json=chat)
@@ -132,7 +150,12 @@ def test_native_chat_function_model_reads_vault_and_only_proposes_changes(store,
         def invoke(self, tools, text, invocation):
             return asyncio.run(invoke_api(ProviderConfig(kind="openai-api", model="fake"),
                                           tools, text, invocation, model=FunctionModel(model)))
-    monkeypatch.setattr(chat_runtime, "load_router", lambda *args, **kwargs: NativeRouter())
+    def factory(config, role, registry, *, enabled):
+        assert enabled is True and role == "chat"
+        assert config.Providers["chat"] == "claude"
+        assert config.Models["chat"] == "fake"
+        return NativeRouter()
+    monkeypatch.setattr(chat_runtime, "load_router", factory)
     execute(body)
     saved = records(store)
     assert [row["rol"] for row in saved] == ["usuario", "asistente"]
@@ -216,10 +239,14 @@ def test_only_last_twelve_messages_are_bounded_and_unterminated_valid_source_is_
 ):
     path = store.home / ".factory" / "chat" / "native01.jsonl"
     path.parent.mkdir()
-    original = "\n".join(json.dumps(dict(rol="usuario" if i % 2 == 0 else "asistente",
-                                         texto=f"sentinel-{i:02} " + "x" * 5000)) for i in range(20)).encode()
+    original = b"\xef\xbb\xbf" + "\n".join(
+        json.dumps(dict(rol="usuario" if i % 2 == 0 else "asistente",
+                        texto=f"sentinel-{i:02} " + "x" * 5000)) for i in range(20)
+    ).encode()
     path.write_bytes(original)
+    calls = []
     def answer(tools, text, invocation):
+        calls.append(text)
         assert "sentinel-07" not in text and "sentinel-08" in text and "sentinel-19" in text
         assert "x" * 3001 not in text
         assert text.endswith(chat["args"]["mensaje"])
@@ -232,6 +259,11 @@ def test_only_last_twelve_messages_are_bounded_and_unterminated_valid_source_is_
     execute(payload(console, chat))
     assert path.read_bytes().startswith(original + b"\n")
     assert len(records(store)) == 22
+    partial = path.read_bytes() + b'{"rol":"asistente","texto":'
+    path.write_bytes(partial)
+    with pytest.raises(ValueError):
+        execute(payload(console, chat))
+    assert path.read_bytes() == partial and len(calls) == 1
 
 
 @pytest.mark.parametrize("suffix", ['{"rol":"usuario"', '{"rol":"usuario","texto":42}\n', 'not json\n'])
@@ -310,6 +342,22 @@ def test_fallback_models_in_preview_match_p2_router_without_decrypting_secrets(s
     assert [(item["adapter"], item["model"]) for item in shown] == [
         (provider.kind, provider.model) for provider in router.providers]
     assert [item["model"] for item in shown] == ["provider-explicit", "local-explicit"]
+    secret = "synthetic-private-value"
+    protected = dict(protection=PROTECTION, data=base64.b64encode(secret.encode()).decode(), hint="alue")
+    (engine / "providers.json").write_text(json.dumps({
+        "backup": dict(adaptador="ollama", modelo="local-explicit", env={"API_KEY": protected}),
+    }))
+    (store.home / "factory.psd1").write_text(
+        "@{ProjectName='demo';Provider='backup';Model='local-explicit'}")
+    preview = console.post("/api/console/preview", json=chat)
+    assert preview.status_code == 200, preview.text
+    assert secret not in preview.text
+    version = preview.json()["version"]
+    (engine / "providers.json").write_text(json.dumps({
+        "backup": dict(adaptador="ollama", modelo="changed", env={}),
+    }))
+    assert console.post("/api/console/start", json=chat | dict(
+        reviewedVersion=version, confirmar=True)).status_code == 409
 
 
 def test_budget_pause_is_persisted_without_fake_success(store, console, chat, monkeypatch):

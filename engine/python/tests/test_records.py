@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 
 import pytest
@@ -56,6 +57,15 @@ def test_phase_normalization_keeps_legacy_codes(value, expected):
     assert norm_phase(value) == expected
 
 
+def test_status_phase_normalization_matches_node():
+    values = ["Fase 1: MVP", "F1 · MVP", "Fase 5a: Extra", "Proyecto completo"]
+    expected = oracle(f"""
+        const values = {json.dumps(values)};
+        console.log(JSON.stringify(values.map(legacy.normPhase)));
+    """)
+    assert [norm_phase(value) for value in values] == expected == ["F1", "F1", "F5a", None]
+
+
 def test_fr_rf_titles_and_line_destinations_match_node():
     text = ("# Requirement\r\n## RF-01: **Readable title**\r\n"
             "| RF-02 | [[source|Another title]] | State |\r\n"
@@ -69,6 +79,17 @@ def test_fr_rf_titles_and_line_destinations_match_node():
     assert dict(fr=fr_detail(text), rf=rf_definitions(text)) == expected
     assert fr_detail(text)[0]["linea"] == 4
     assert len(rf_definitions(text)[-1]["titulo"]) == 90
+
+
+def test_requirement_templates_and_review_prompt_require_short_titles():
+    spec = (ROOT / "template" / "vault" / "02_Requisitos_y_Consultoria"
+            / "SPEC-01_PLANTILLA_ESPECIFICACIONES.md").read_text(encoding="utf-8-sig")
+    requirement = (ROOT / "template" / "vault" / "02_Requisitos_y_Consultoria"
+                   / "REQ-F1-01_PLANTILLA_REQUISITOS.md").read_text(encoding="utf-8-sig")
+    prompt = (ROOT / "template" / "vault" / "prompts" / "spec_revision.md").read_text(encoding="utf-8-sig")
+    assert re.search(r"^- \*\*FR-001\*\*: \[Título corto\] — ", spec, re.M)
+    assert re.search(r"^- \*\*RF-NN\*\*: \[Título corto\]", requirement, re.M)
+    assert "título corto" in prompt.lower()
 
 
 def test_tec_task_columns_phase_and_dependencies_match_node():

@@ -30,6 +30,7 @@ _COST = TypeAdapter(Amount | None)
 class ProviderConfig(CoreModel):
     kind: ProviderKind
     model: str = Field(min_length=1, max_length=200)
+    alias: str | None = Field(default=None, min_length=1, max_length=80)
     endpoint: str | None = None
     credential: dict | None = Field(default=None, exclude=True, repr=False)
     timeout: int = Field(default=900, ge=1, le=3600)
@@ -133,17 +134,20 @@ class Invocation:
 
     def complete(self, reservation: str, provider: ProviderConfig, start: float,
                  *, cost: float | None = None, input_tokens: int = 0,
-                 output_tokens: int = 0, timed_out: bool = False):
+                 output_tokens: int = 0, premium_requests: int | None = None,
+                 timed_out: bool = False):
         self.ledger.complete(reservation, cost)
         usage = Usage(
             ts=datetime.now().isoformat(timespec="seconds"), engineVersion=self.version,
-            task=self.task, agent=self.role, provider=provider.kind, model=provider.model,
+            task=self.task, agent=self.role, provider=provider.alias or provider.kind, model=provider.model,
             promptVersion=self.prompt.version, promptHash=self.prompt.hash,
             retry=self.retry,
             wallMs=round((time.monotonic() - start) * 1000), timedOut=timed_out,
             usdKnown=cost is not None, costUSD=cost,
-            measured=input_tokens > 0 or output_tokens > 0 or cost is not None,
+            measured=(input_tokens > 0 or output_tokens > 0 or cost is not None
+                      or premium_requests is not None),
             input=input_tokens, output=output_tokens,
+            premiumRequests=premium_requests,
         )
         # Budget lock also serializes usage appends across tasks/chat.
         from .storage import file_lock
@@ -198,10 +202,12 @@ def cli_arguments(config: ProviderConfig, prompt_file: Path, output_file: Path,
     raise ValueError("Adaptador no CLI")
 
 
-def parse_cli(kind: str, raw: str, last: str | None = None) -> tuple[str, float | None, int, int]:
+def parse_cli(kind: str, raw: str, last: str | None = None
+              ) -> tuple[str, float | None, int, int, int | None]:
     message = last or ""
     cost = None
     input_tokens = output_tokens = 0
+    premium_requests = None
     completed = False
 
     def usage_counts(event):
@@ -245,6 +251,16 @@ def parse_cli(kind: str, raw: str, last: str | None = None) -> tuple[str, float 
             elif event.get("type") == "result":
                 if event.get("exitCode") != 0:
                     raise ProviderFailure("Copilot no termino correctamente")
+                usage = event.get("usage")
+                if usage is not None:
+                    if not isinstance(usage, dict):
+                        raise ProviderFailure("Copilot con metricas no validas")
+                    try:
+                        premium_requests = _TOKENS.validate_python(usage["premiumRequests"])
+                    except KeyError:
+                        pass
+                    except ValidationError:
+                        raise ProviderFailure("Copilot con metricas no validas") from None
                 completed = True
         elif kind == "codex":
             if event.get("type") == "item.completed":
@@ -263,7 +279,7 @@ def parse_cli(kind: str, raw: str, last: str | None = None) -> tuple[str, float 
         if reason:
             raise ProviderPaused(reason, "CLI requiere cuota o autenticacion")
         raise ProviderFailure("CLI sin resultado final verificable")
-    return message, cost, input_tokens, output_tokens
+    return message, cost, input_tokens, output_tokens, premium_requests
 
 
 def invoke_cli(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
@@ -318,12 +334,13 @@ def invoke_cli(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                     raise ProviderPaused(reason, "CLI requiere cuota o autenticacion")
                 raise ProviderFailure("CLI termino con error; no se certifica resultado")
             last = output_file.read_text(encoding="utf-8") if output_file.exists() else None
-            text, cost, incoming, outgoing = parse_cli(config.kind, raw, last)
+            text, cost, incoming, outgoing, premium_requests = parse_cli(config.kind, raw, last)
         except (ProviderPaused, ProviderFailure):
             invocation.complete(reservation, config, start)
             raise
         invocation.complete(reservation, config, start, cost=cost,
-                            input_tokens=incoming, output_tokens=outgoing)
+                            input_tokens=incoming, output_tokens=outgoing,
+                            premium_requests=premium_requests)
         return text
 
 

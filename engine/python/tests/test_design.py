@@ -89,6 +89,12 @@ def test_empty_design_stages_placeholder_and_auto_match_node_without_git(store, 
     assert "STATUS sin rellenar" in response["stages"]["propuesta"]["resumen"]
 
 
+@pytest.mark.parametrize("project", ["missing", "../../outside"])
+def test_unknown_or_traversal_project_is_not_found(client, project):
+    response = client.get("/api/design", params={"project": project})
+    assert response.status_code == 404
+
+
 def test_design_does_not_read_state_or_usage_or_reopen_cached_markdown(store, client, monkeypatch):
     (store.home / ".factory" / "state.json").write_text("{")
     (store.home / ".factory" / "usage.jsonl").write_text("{\n")

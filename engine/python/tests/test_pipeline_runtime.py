@@ -67,6 +67,29 @@ def output_panel(lines, status):
     return json.loads(completed.stdout)
 
 
+def test_native_empty_queue_output_is_human_readable_and_dashboard_compatible(
+        store, console, runtime, monkeypatch, capsys):
+    pending = store.vault / "03_Arquitectura_y_Codigo" / "tasks" / "pending"
+    pending.mkdir(parents=True, exist_ok=True)
+    for task in pending.glob("*.md"):
+        task.write_text(task.read_text(encoding="utf-8") + "\nen_espera: true\n", encoding="utf-8")
+    (pending / "T-999-waiting.md").write_text(
+        "id: T-999\nproyecto: demo\nen_espera: true\n", encoding="utf-8"
+    )
+    runtime["reviewedVersion"] = pipeline_runtime.version(
+        store.home, console.app.state.engine, store.vault, runtime["args"],
+        load_configuration(store.home / "factory.psd1"))
+    monkeypatch.setattr(pipeline_runtime, "load_router", lambda *args, **kwargs: pytest.fail("No agent"))
+
+    pipeline_runtime.execute(runtime)
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[0] == "Cola vacía."
+    assert any("T-999" in line and "no se ejecutan hasta que se reanuden" in line for line in lines)
+    parsed = output_panel(lines, "ok")
+    assert parsed["avisos"] == lines
+    assert "T-999" in parsed["html"] and '{"empty"' not in parsed["html"]
+
+
 def test_native_runner_reviews_and_tests_but_preserves_high_risk_branch(store, console, runtime, monkeypatch, capsys):
     calls = []
     def respond(tools, text, invocation):
@@ -89,6 +112,7 @@ def test_native_runner_reviews_and_tests_but_preserves_high_risk_branch(store, c
     assert [stage["etapa"] for stage in parsed["tareas"][0]["etapas"]] == ["build", "review", "gate", "finish"]
     assert parsed["tareas"][0]["cierre"] == dict(riesgo="alto", resultado="pr-pendiente")
     assert "Tests en verde" in parsed["html"] and "en marcha…" not in parsed["html"]
+    assert '{"round"' not in parsed["html"] and parsed["avisos"] == []
 
 
 def test_runner_rejects_missing_consent_or_stale_prompt_before_agent(store, console, runtime, monkeypatch):

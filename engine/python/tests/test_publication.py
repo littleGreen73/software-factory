@@ -45,6 +45,59 @@ def test_publication_is_idempotent_and_never_auto_merges(tmp_path, monkeypatch, 
                                  "a" * 40 + ":refs/heads/factory/T-1")
 
 
+def test_publication_pushes_task_ref_and_creates_verified_draft(tmp_path, monkeypatch):
+    target = tmp_path / "target"
+    target.mkdir()
+    remote = tmp_path / "remote.git"
+    real_run = subprocess.run
+
+    def git(*args):
+        return real_run(["git", *map(str, args)], check=True, capture_output=True,
+                        text=True).stdout.strip()
+
+    git("init", "--bare", remote)
+    git("-C", target, "init", "-b", "main")
+    git("-C", target, "config", "user.name", "Factory Test")
+    git("-C", target, "config", "user.email", "factory-test@example.invalid")
+    (target / "README.md").write_text("synthetic\n", encoding="utf-8")
+    git("-C", target, "add", "README.md")
+    git("-C", target, "commit", "-m", "synthetic base")
+    git("-C", target, "remote", "add", "origin", remote)
+    git("-C", target, "push", "-u", "origin", "main")
+    approved_head = git("-C", target, "rev-parse", "HEAD")
+
+    class LocalGitHubRepository(Repository):
+        def git(self, *args, cwd=None):
+            if args[:2] == ("remote", "get-url"):
+                return "https://github.com/example/project.git"
+            return super().git(*args, cwd=cwd)
+
+    repo = LocalGitHubRepository(target)
+    calls = []
+
+    def gh(args, **kwargs):
+        calls.append(args)
+        output = (b"[]" if args[1:3] == ["pr", "list"] else
+                  b"https://github.com/example/project/pull/42\n")
+        return subprocess.CompletedProcess(args, 0, stdout=output, stderr=b"")
+
+    monkeypatch.setattr("factory_core.publication.subprocess.run", gh)
+    url = publish_review(repo, "T-1", "main", "origin", True, approved_head)
+
+    assert url == "https://github.com/example/project/pull/42"
+    assert calls == [
+        ["gh", "pr", "list", "--repo", "example/project", "--head", "factory/T-1",
+         "--base", "main", "--state", "open", "--json", "url"],
+        ["gh", "pr", "create", "--repo", "example/project", "--base", "main",
+         "--head", "factory/T-1", "--title", "factory T-1", "--body",
+         "Tarea T-1. Riesgo alto: requiere revision humana. Tests del motor en verde. "
+         "No fusionar sin revisar.", "--draft"],
+    ]
+    assert git("--git-dir", remote, "rev-parse", "refs/heads/main") == approved_head
+    assert git("--git-dir", remote, "rev-parse", "refs/heads/factory/T-1") == approved_head
+    assert git("-C", target, "rev-parse", "HEAD") == approved_head
+
+
 @pytest.mark.parametrize("url,push_url", [
     ("file:///private", None),
     ("https://user:password@github.com/example/project.git", None),

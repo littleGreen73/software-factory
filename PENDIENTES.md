@@ -1,6 +1,6 @@
 # Pendientes de la Software Factory (MVP)
 
-## Estado vigente (2026-11-03) — fuente única de pendientes
+## Estado vigente (2026-11-06) — fuente única de pendientes
 
 Esta sección prevalece sobre todo lo que sigue. El resto del documento es **histórico**:
 conserva decisiones y evidencias, pero sus «pendiente», «falta» o «hoy no» pueden estar ya resueltos.
@@ -103,7 +103,7 @@ aserciones tambien pasan en P6. La issue #29 se cerro con esta evidencia. La
 prueba Windows limpio/wheelhouse continua diferida a P6; no se habilita el
 motor productivo ni se cambia main.
 
-### P6 activa — primera equivalencia de presupuesto
+### P6 activa — matriz de paridad
 
 Rama `feat/py-p6-paridad`, basada en el merge `2313c74` de
 `integracion/python-engine`. `engine/python/contracts/python-parity.json`
@@ -236,18 +236,543 @@ que `MaxDiffChars` en vez de truncarlo. Verificacion: `reviewer-independence.tes
 37 suites sin registrar. El motor sigue experimental, sin llamadas reales ni
 corte de produccion.
 
+La suite Node `salida.test.js` queda parcialmente mapeada: el runtime Python
+produce una salida de cola vacia legible (en espera/manual/fase/dependencia)
+en vez de volcar JSON, y el E2E verifica que las lineas de tarea cerrada se
+separan y muestran sin JSON ni estado ficticio «en marcha». Los estados de UI
+que pertenecen al renderer Node, el escape HTML y la accion de publicar
+permanecen sin equivalencia Python; tampoco se crean enlaces PR ficticios.
+Verificacion: `salida.test.js` — 8/8; regresion Python runtime dirigida —
+3 aprobados; contrato de paridad — 1 aprobado; `git diff --check` — limpio.
+Estado P6: 13 de 49 suites (6 completas, 7 parciales), 169 de 192
+comprobaciones enlazadas; 23 sin equivalencia y 36 suites sin registro. Sin
+proveedores reales ni habilitacion de `Engine=py`.
+
+La suite `server.test.js` queda completamente enlazada: rutas de Diseño y
+Desarrollo, autorización, alta/carga de documentos, handoff idempotente,
+documentos/wiki, chat, tutorial y paginación. Se añadieron pruebas Python para
+los recursos públicos sin credenciales de IA, la autorización de carga,
+consultas profundas del índice, alertas/dudas de Diseño y la repetición del
+handoff sin duplicados. La suite Node `server.test.js` pasó 24/24; la
+regresión Python de APIs, contratos enlazados, configuración y documentos
+pasó 202 pruebas con 2 omitidas por privilegios de symlink no disponibles en
+Windows; `git diff --check` pasó. Estado P6: 14 de 49 suites (7 completas,
+7 parciales), 193 de 216 comprobaciones enlazadas; 23 sin equivalencia y
+35 suites sin registro. No se ejecutan proveedores reales ni se habilita
+`Engine=py`.
+
+`ampliacion.test.js` queda parcial: Python verifica títulos y metadatos de
+dudas, extracción FR/RF con línea, resolución de dudas y los títulos cortos
+de plantillas/prompts. Las utilidades de renderizado HTML/chips/editor y el
+helper Node que acepta rutas absolutas bajo una unión no tienen equivalente
+Python y quedan documentados como diferencias, no como paridad. Verificación:
+`ampliacion.test.js` — 11/11; regresión Python de vistas, registros, Markdown
+y contrato — 43 aprobadas, 1 omitida por privilegio de symlink no disponible
+en Windows; `git diff --check` — limpio. Estado P6: 15 de 49 suites
+(7 completas, 8 parciales), 198 de 227 comprobaciones enlazadas; 29 sin
+equivalencia y 34 suites sin registro. No se habilita `Engine=py`.
+
+`api-runner.test.js` queda parcial: Python ya cubre rondas de herramientas
+allowlist, bloqueo de lectura/escritura de metadatos Git y errores API
+sanitizados con uso desconocido en 429. Se dejan sin equivalencia la prueba
+agregada de los cuatro protocolos y la integración del proveedor API elegido
+desde el pipeline, porque no hay una prueba Python end-to-end equivalente.
+Verificación: `api-runner.test.js` — 5/5, usando solo servidores HTTP
+locales; regresión Python de proveedores y contrato — 70 aprobadas;
+`git diff --check` — limpio. Estado P6: 16 de 49 suites (7 completas,
+9 parciales), 201 de 232 comprobaciones enlazadas; 31 diferencias explícitas
+y 33 suites sin registro. No se usaron proveedores reales ni se gastó cuota.
+
+`chat-context.tests.ps1` queda parcial: Python preserva BOM y registro final
+sin salto, rechaza historiales parciales y procesa registros mayores de 64 KiB.
+El límite de contexto difiere intencionadamente (12 mensajes previos en Python
+frente a 13 en la suite legacy) y permanece sin equivalencia. Verificación:
+`chat-context.tests.ps1` — 4/4; regresión Python dirigida de chat/historial y
+contrato — 6 aprobadas; `git diff --check` — limpio. Estado P6: 17 de 49
+suites (7 completas, 10 parciales), 204 de 236 comprobaciones enlazadas;
+32 diferencias explícitas y 32 suites sin registro. Sin proveedores reales,
+cuota ni habilitación de `Engine=py`.
+
+`chat.test.js` queda parcial: Python cubre validación de mensajes y bloques,
+lectura/aplicación confirmada de propuestas, errores de historial, enlaces y
+apéndices JSONL. El renderer del diff y el envío del formulario son del cliente
+compartido; además, el endpoint Python de aplicación no liga la solicitud a la
+versión del historial mostrada antes de confirmar, por lo que esa aserción queda
+sin equivalencia y requiere revisión antes de afirmar paridad de propuestas
+obsoletas. Verificación: `node --test --test-timeout=30000
+engine/tests/chat.test.js` — 8/8; `python -m pytest
+engine\python\tests\test_chat_runtime.py engine\python\tests\test_chat_apply.py
+engine\python\tests\test_chat_history.py engine\python\tests\test_parity_contract.py
+-q --tb=short -x` — 85 aprobadas, 1 omitida por privilegio symlink no disponible
+en Windows. Estado P6: 18 de 49 suites (7 completas, 11 parciales), 209 de 244
+comprobaciones enlazadas; 35 diferencias explícitas y 31 suites sin registro.
+Sin proveedores reales, cuota ni habilitación de `Engine=py`.
+
+`console.test.js` queda parcial: Python prueba el contrato de acciones, la vista
+previa y los cambios obsoletos de proveedor, la validación/auth, el sondeo y la
+parada de trabajos, y el catálogo de prompts. No se declara paridad para el
+renderer de confirmación, clasificación visual de facturación, propagación del
+registro al entorno hijo ni los constructores de comandos PowerShell. La acción
+remota `publicar` sigue ausente intencionadamente. Verificación:
+`node --test --test-timeout=30000 engine/tests/console.test.js` — 17/17;
+`python -m pytest engine\python\tests\test_console_jobs.py
+engine\python\tests\test_chat_runtime.py engine\python\tests\test_vault_runtime.py
+engine\python\tests\test_project_commands.py engine\python\tests\test_api.py
+engine\python\tests\test_parity_contract.py -q --tb=short -x` — 111 aprobadas.
+Estado P6: 19 de 49 suites (7 completas, 12 parciales), 219 de 261
+comprobaciones enlazadas; 42 diferencias explícitas y 30 suites sin registro.
+Sin proveedores reales, cuota ni habilitación de `Engine=py`.
+
+`contrast.test.js` queda parcial por pertenecer a la capa de presentación: sus
+6 comprobaciones (cada una aplicada a tema claro y oscuro) de tokens CSS y
+contraste WCAG no tienen equivalente en el runtime Python, que no renderiza ni define el CSS del
+dashboard. Se mantienen como cobertura de interfaz, sin fingir paridad del
+motor. Verificación: `node --test --test-timeout=30000
+engine/tests/contrast.test.js` — 12/12; `python -m pytest
+engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada.
+Estado P6: 20 de 49 suites (7 completas, 13 parciales),
+219 de 267 comprobaciones enlazadas; 48 diferencias explícitas y 29 suites sin
+registro. Sin proveedores reales, cuota ni habilitación de `Engine=py`.
+
+`core.tests.ps1` ya estaba registrada en la matriz; esta revalidación confirmó
+su suite y reforzó el vínculo de la aserción de reintento del gate. Se mantienen
+las diferencias para metadata de agentes en `status`, procesos descendientes
+huérfanos, `ErrorRecord` y versiones de agentes en la bitácora de cierre. Verificación:
+`powershell -NoProfile -NonInteractive -File engine\tests\core.tests.ps1` —
+32/32; `python -m pytest engine\python\tests\test_providers.py::test_core_prompt_templates_are_versioned_and_security_scoped
+engine\python\tests\test_providers.py::test_prompt_version_and_additive_override
+engine\python\tests\test_core_selection.py::test_queue_orders_tasks_ignores_template_and_preserves_risk
+engine\python\tests\test_pipeline.py::test_gate_failure_retries_before_exhausting_round_limit
+engine\python\tests\test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real
+engine\python\tests\test_pipeline.py::test_bootstrap_runs_before_tests_without_modifying_reviewed_tree
+engine\python\tests\test_project_commands.py::test_tests_timeout_reaps_owned_command_without_success
+engine\python\tests\test_pipeline_repository.py::test_worktree_idempotence_and_existing_branch_recovery
+engine\python\tests\test_pipeline.py::test_claims_incomplete_with_uncommitted_changes_retries
+engine\python\tests\test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit
+-q --tb=short` — 10 aprobadas en 328,50 s; contrato de paridad — 1 aprobada.
+P6 permanece en 20 de 49 suites (7 completas, 13 parciales), 219 de 267
+comprobaciones enlazadas; 48 diferencias explícitas y 29 suites sin registro.
+Sin proveedores reales, cuota ni habilitación de `Engine=py`.
+
+`document-index.test.js` queda parcial: seis de siete comprobaciones se enlazan
+con pruebas Python. Node 7/7 con un fixture sintético de 721 documentos; la
+regresión Python focalizada pasó 19/19 y el contrato de paridad 1/1. Se añadieron pruebas de paginación,
+reconstrucción, cambios externos, Unicode/FTS, exclusión de archivos grandes,
+migración de esquema 1 y propiedad de tareas compartidas. El servicio worker
+persistente y su ciclo de conexiones no tienen equivalente Python. Comandos:
+`node --test --test-timeout=120000 engine\tests\document-index.test.js`;
+`python -m pytest engine\python\tests\test_document_index.py engine\python\tests\test_development.py::test_shared_indexed_queue_excludes_foreign_waiting_tasks engine\python\tests\test_traceability.py::test_oversized_structured_note_never_becomes_a_successful_empty_model -q --tb=short`;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`.
+P6 queda en 21/49 suites (7 completas, 14 parciales), 225/274
+comprobaciones enlazadas; 49 diferencias explícitas y 28 suites sin registro.
+Sin proveedores reales, cuota ni habilitación de `Engine=py`.
+
+`editor-unico.test.js` queda parcial: sus cinco comprobaciones prueban el
+renderer compartido (delegación `data-md`, navegación, pestañas y estado de
+editor), no el runtime Python. Node 5/5; regresión de API documental Python
+9/9, sin contarla como equivalencia de UI; contrato de paridad 1/1.
+Comandos: `node --test --test-timeout=120000
+engine\tests\editor-unico.test.js`; `python -m pytest
+engine\python\tests\test_document_views.py -q --tb=short`; `python -m pytest
+engine\python\tests\test_parity_contract.py -q --tb=short`.
+P6 queda en 22/49 suites (7 completas, 15 parciales), 225/279 comprobaciones
+enlazadas; 54 diferencias explícitas y 27 suites sin registro. Sin proveedores
+reales, cuota ni habilitación de `Engine=py`.
+
+`estado.test.js` queda parcial: nueve de diez comprobaciones enlazadas. Node
+10/10; regresión Python enfocada 64/64 y contrato de paridad 1/1. Se añadieron
+comparación exacta de normalización de fases, 404 para proyecto inexistente y
+cobertura de autenticación, origen, validación, efectos y formato de partes.
+La caché de snapshots Git de Node (por firma, hasta 30 s) queda como diferencia:
+Python recalcula la auditoría en cada petición. Comandos:
+`node --test --test-timeout=120000 engine\tests\estado.test.js`;
+`python -m pytest engine\python\tests\test_records.py engine\python\tests\test_declared_status.py engine\python\tests\test_project_state.py engine\python\tests\test_progress_parts.py engine\python\tests\test_parity_contract.py -q --tb=short`;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`;
+`git diff --check`.
+P6 queda en 23/49 suites (7 completas, 16 parciales), 234/289 comprobaciones
+enlazadas; 55 diferencias explícitas y 26 suites sin registro. Sin proveedores
+reales, cuota ni habilitación de `Engine=py`.
+
+`github-workflows.test.js` queda parcial: sus tres comprobaciones no tienen
+equivalente en el runtime Python porque cubren una acción GitHub Actions, el
+procesamiento de referencias PR/incidencia y la configuración de CI/distribución.
+La consulta Python `ci-status` no implementa esos contratos. Node 3/3 con API
+GitHub simulada; contrato de paridad 1/1; `git diff --check` limpio. Comandos:
+`node --test --test-timeout=120000 engine\tests\github-workflows.test.js`;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`;
+`git diff --check`.
+P6 queda en 24/49 suites (7 completas, 17 parciales), 234/292 comprobaciones
+enlazadas; 58 diferencias explícitas y 25 suites sin registro. Sin llamadas
+reales a GitHub, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+`history-index.test.js` queda verificada: las cuatro comprobaciones se enlazan
+con pruebas Python. Node 4/4; regresión Python de historial/contrato: 50
+aprobadas y 1 omitida por privilegio symlink no disponible en Windows. Se
+verifican ordinales estables, anexado idempotente, líneas parciales/corruptas,
+truncado/reemplazo, agregación de uso y límites de eventos/ejecuciones.
+Comandos:
+`node --test --test-timeout=120000 engine\tests\history-index.test.js`;
+`python -m pytest engine\python\tests\test_history_index.py engine\python\tests\test_chat_history.py engine\python\tests\test_parity_contract.py -q --tb=short`;
+`git diff --check`.
+P6 queda en 25/49 suites (8 completas, 17 parciales), 238/296 comprobaciones
+enlazadas; 58 diferencias explícitas y 24 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+`issue-reference.tests.ps1` queda parcial: sus siete aserciones se registran
+ahora por nombre, pero ninguna tiene equivalente en Python. Comprueban la
+referencia cualificada, la forma corta del repositorio local, issues externas,
+ausencia de vínculo y rechazo de URL de PR/host ajeno/número cero. Python no
+publica commits o PR ni transforma referencias de tareas para cierres; la
+importación de issues de solo lectura no sustituye ese contrato. PowerShell
+7/7, sin operaciones remotas; contrato de paridad 1/1; `git diff --check`
+limpio. Comandos:
+`powershell -NoProfile -NonInteractive -File engine\tests\issue-reference.tests.ps1`;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`;
+`git diff --check`.
+P6 queda en 26/49 suites (8 completas, 18 parciales), 238/303 comprobaciones
+enlazadas; 65 diferencias explícitas y 23 suites sin registro. Sin GitHub real,
+proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+`live.test.js` queda verificada: seis de seis aserciones enlazadas con Python.
+Node 6/6; `test_activity.py` 11/11; contrato de paridad 1/1; `git diff
+--check` limpio. Se cubren humanización de herramientas, actividad vacía y en
+curso, llamada más reciente, pausa/etapa del motor y resumen HTTP/404; la prueba
+HTTP también verifica ingestión incremental, estado inválido y autenticación.
+Comandos:
+`node --test --test-timeout=120000 engine\tests\live.test.js`;
+`python -m pytest engine\python\tests\test_activity.py -q --tb=short`;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`;
+`git diff --check`.
+P6 queda en 28/49 suites (10 completas, 18 parciales), 248/313 comprobaciones
+enlazadas; 65 diferencias explícitas y 21 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `mdstore.test.js` verificado: lectura y escritura confinadas a Markdown
+de la bóveda, guardado con copia previa y control de versión, creación de
+borradores no destructiva, duplicado, búsqueda, backlinks y renombrado que
+actualiza wikilinks. El contrato agrupa varias pruebas Python para la aserción
+compuesta de operaciones documentales; no atribuye la cobertura de API a la UI.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\mdstore.test.js` — 4/4;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_markdown.py engine\python\tests\test_document_index.py -q` — 37 aprobadas, 1 omitida por privilegio de symlink no disponible en Windows;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`;
+`git diff --check`.
+P6 queda en 28/49 suites (10 verificadas, 18 parciales), 248/313 aserciones
+enlazadas, 65 diferencias explícitas y 21 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `methodology.test.js` parcial: Node 7/7. Sus contratos de plantillas,
+confirmaciones, filtros por fase, resumen de planes/hallazgos y paginación
+validan contenido compartido y funciones del renderer JavaScript. No se
+atribuyen como paridad Python: el runtime no implementa diálogos, chips,
+presentación HTML ni controles de página. Las pruebas Python adyacentes de
+creación, prompts, datos de Diseño/objetos y acciones se ejecutaron por
+separado; no sustituyen esos contratos visuales.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\methodology.test.js` — 7/7;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_design.py::test_complete_native_design_http_matches_node_phases_pages_quality_and_scopes engine\python\tests\test_objects.py::test_authenticated_object_http_pages_filters_and_legacy_full_shape_match_node_server engine\python\tests\test_task_actions.py::test_all_seven_preview_effects_match_legacy_without_writing_notes engine\python\tests\test_design_writes.py::test_four_native_creations_match_legacy_templates engine\python\tests\test_providers.py::test_core_prompt_templates_are_versioned_and_security_scoped -q --tb=short` — 9 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada;
+`git diff --check` — limpio.
+P6 queda en 29/49 suites (10 verificadas, 19 parciales), 248/320 aserciones
+enlazadas; 72 diferencias explícitas y 20 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `mutation-recovery.test.js` parcial: Node 7/7. La suite valida el flujo
+de confirmación del navegador para recuperar una mutación pendiente. Python sí
+prueba el estado del journal, la propiedad de la marca, el token de transacción
+y el rechazo de conflictos en sus endpoints; esos tests no implementan la
+confirmación, cancelación, avisos ni propagación de errores del cliente.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\mutation-recovery.test.js` — 7/7;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_task_actions.py::test_reviewed_recovery_survives_losing_the_original_http_body engine\python\tests\test_task_actions.py::test_completed_journal_does_not_claim_another_projects_pending_marker engine\python\tests\test_task_actions.py::test_http_recovers_interrupted_change_with_the_same_request -q --tb=short` — 3 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada;
+`git diff --check`.
+P6 queda en 30/49 suites (10 verificadas, 20 parciales), 248/325 aserciones
+enlazadas; 77 diferencias explícitas y 19 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `nav.test.js` parcial: Node 4/4. Sus cuatro aserciones cubren
+validación de destinos, atributos HTML/IDs, tipo de ficha y wikilinks,
+frontmatter y esquema en el cliente. Python tiene pruebas adyacentes de
+resolución y vistas de wiki, pero no equivalen a los helpers ni al renderer;
+las cuatro se mantienen como diferencias explícitas.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\nav.test.js` — 4/4;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_document_index.py::test_index_reconciliation_pagination_literals_and_ambiguity engine\python\tests\test_document_views.py::test_native_wiki_groups_keep_frontmatter_separate_and_direct_notes_only -q --tb=short` — 2 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada;
+`git diff --check`.
+P6 queda en 31/49 suites (10 verificadas, 21 parciales), 248/329 aserciones
+enlazadas; 81 diferencias explícitas y 18 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `newproject.test.js` parcial: Node 16/16 en fixtures temporales. Siete
+de sus 16 aserciones quedan enlazadas a pruebas Python de adopción/repositorio,
+validación sin escrituras, autenticación/errores y aislamiento de bóveda
+compartida. Las nueve diferencias restantes cubren detalles del preflight,
+contenido del prompt, grupos Wiki y ruta real de la ficha que Python no prueba
+en la misma capa. Verificación:
+`node --test --test-timeout=120000 engine\tests\newproject.test.js` — 16/16;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_project_creation.py engine\python\tests\test_document_views.py::test_native_wiki_groups_keep_frontmatter_separate_and_direct_notes_only engine\python\tests\test_document_views.py::test_fixed_documents_and_guides_use_allowlists_and_report_missing_files engine\python\tests\test_core_selection.py::test_shared_vault_selects_only_owned_tasks_and_reports_skipped_rows engine\python\tests\test_development.py::test_shared_indexed_queue_excludes_foreign_waiting_tasks engine\python\tests\test_development.py::test_complete_development_http_without_git_matches_real_node_server engine\python\tests\test_api.py::test_write_token_type_and_streamed_body_bounds -q --tb=short` — 32 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada;
+`git diff --check`.
+P6 queda en 33/49 suites (10 verificadas, 23 parciales), 273/371 aserciones
+enlazadas; 98 diferencias explícitas y 16 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `objetos.test.js` parcial: Node 26/26. Dieciocho de sus 26 grupos
+quedan enlazados con pruebas Python de modelos, filtros/paginación, fichas,
+prioridad y acciones. Ocho diferencias mantienen explícitos los gaps de
+descarte/restauración masiva, devolución con proyección del handoff, estados
+de espera con TEC, entorno manual y cierre manual con todos sus efectos.
+Se añadieron pruebas Python para proyecto desconocido en objetos/fichas y
+para que estado corrupto también bloquee el descarte sin modificar la bóveda.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\objetos.test.js` — 26/26;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_objects.py engine\python\tests\test_details.py engine\python\tests\test_records.py engine\python\tests\test_core_selection.py engine\python\tests\test_design.py engine\python\tests\test_task_actions.py engine\python\tests\test_development.py -q --tb=short` — 151 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada;
+`git diff --check`.
+
+Bloque `offline-package.test.js` parcial: Node 13/13 en la repetición completa.
+Sus 13 grupos quedan como diferencias porque Python solo sondea un runtime ZIP,
+no implementa el paquete instalable de la aplicación, su firma, desinstalador
+ni actualización offline. El primer run tuvo un `EPERM` transitorio al renombrar
+un directorio en Windows; el caso aislado y el rerun completo pasaron. `test_packaging.py`
+pasó 10/10, pero no es equivalente por cubrir otra capa. Verificación:
+`node --test --test-timeout=120000 engine\tests\offline-package.test.js` — 13/13
+en la repetición; `$env:PYTHONPATH='engine\python\src'; python -m pytest
+engine\python\tests\test_packaging.py -q --tb=short` — 10 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada;
+`git diff --check`.
+P6 queda en 34/49 suites (10 verificadas, 24 parciales), 273/384 aserciones
+enlazadas; 111 diferencias explícitas y 15 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `optional-agents.tests.ps1` parcial: PowerShell 63/63 sin llamadas IA.
+Diez de sus 18 grupos se enlazan con contratos de salida JSON, opt-in,
+propuestas sin aplicación, versión del prompt y permisos de solo lectura.
+Ocho diferencias cubren texto libre, metadatos del modelo, contexto de bóveda,
+estado/no escritura end-to-end, rechazo y reintento integrados y coherencia
+SemVer/tipo. Verificación:
+`powershell -NoProfile -NonInteractive -File engine\tests\optional-agents.tests.ps1` — 63/63;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_cli_advisors.py engine\python\tests\test_cli.py::test_advisor_requires_cost_confirmation_and_validates_its_read_only_result engine\python\tests\test_providers.py::test_read_only_roles_never_receive_write_git_or_shell engine\python\tests\test_providers.py::test_prompt_version_and_additive_override engine\python\tests\test_parity_contract.py -q --tb=short` — 22 aprobadas;
+`git diff --check`.
+P6 queda en 35/49 suites (10 verificadas, 25 parciales), 283/402 aserciones
+enlazadas; 119 diferencias explícitas y 14 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `pilot-e2e.tests.ps1` parcial: simulación PowerShell 32/32, con
+proyecto y Git temporales, agentes falsos y sin cuota. Once de sus 32 grupos
+se enlazan con pruebas Python de puerta de fase/dependencias/spec, riesgo alto,
+reintento/bloqueo del gate, pausa y fin de pipeline. Veintiuna diferencias
+conservan explícitos los contratos de CLI PowerShell, lote exacto, logs/
+bitácora, pruebas sobre `main` y ciclo de copia/restauración/reanudación.
+Verificación:
+`powershell -NoProfile -NonInteractive -File engine\tests\pilot-e2e.tests.ps1` — 32/32;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_core_selection.py::test_phase_gate_counts_open_waiting_and_blocked_tasks_and_releases_closed_phases engine\python\tests\test_core_selection.py::test_dependency_gate_skips_ready_predecessor_and_releases_only_resolved_dependencies engine\python\tests\test_core_selection.py::test_draft_spec_waits_without_blocking_next_task_or_disappearing engine\python\tests\test_core_selection.py::test_linked_approved_spec_starts_at_build_with_design_origin engine\python\tests\test_pipeline_runtime.py::test_native_runner_reviews_and_tests_but_preserves_high_risk_branch engine\python\tests\test_pipeline.py::test_high_declared_risk_never_merges_or_publishes engine\python\tests\test_pipeline.py::test_gate_failure_retries_before_exhausting_round_limit engine\python\tests\test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real engine\python\tests\test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit engine\python\tests\test_pipeline.py::test_provider_pause_preserves_stage_round_and_changes engine\python\tests\test_parity_contract.py -q --tb=short` — 15 aprobadas;
+`git diff --check`.
+P6 queda en 36/49 suites (10 verificadas, 26 parciales), 294/434 aserciones
+enlazadas; 140 diferencias explícitas y 13 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `plegables.test.js` parcial: Node 3/3. Las tres comprobaciones quedan
+como diferencias respecto al runtime Python porque cubren interacciones del
+renderer (estado de tarjetas, repetición de teclado) y layout CSS, no lógica
+del motor. Se conservan en su suite de UI; no se atribuye paridad por compartir
+el dashboard. Verificación:
+`node --test --test-timeout=120000 engine\tests\plegables.test.js` — 3/3;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada;
+`git diff --check`.
+P6 queda en 37/49 suites (10 verificadas, 27 parciales), 294/437 aserciones
+enlazadas; 143 diferencias explícitas y 12 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `pr.tests.ps1` parcial: la simulación legacy pasó 28/28 con remoto bare
+temporal y `gh` falso. Se enlazan cinco aserciones sobre resultado/URL del PR,
+publicación draft y conservación del target; 23 diferencias mantienen sin
+equivalencia el push integrado, argumentos/cuerpo, estados del worktree, rutas
+de AutoPR y remoto ausente/fallido, y referencias de cierre de issues.
+Verificación:
+`powershell -NoProfile -NonInteractive -File engine\tests\pr.tests.ps1` — 28/28;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_publication.py engine\python\tests\test_pipeline.py -q --tb=short` — 53 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada.
+La simulación solo usó fixtures temporales y no modificó los remotos del checkout,
+ni publicó en GitHub ni consumió cuota.
+P6 queda en 38/49 suites (10 verificadas, 28 parciales), 299/465 aserciones
+enlazadas; 166 diferencias explícitas y 11 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `project-backup.test.js` parcial: Node pasó 10/10. Las diez aserciones
+pertenecen al backup/restauración completa del proyecto y a la inspección
+segura de su layout Git, capacidades sin equivalente Python. Las pruebas Python
+de snapshots de repositorio (15/15) validan recuperación de otra capa, por lo
+que no se enlazan como sustituto. La suite solo creó repositorios sintéticos
+temporales; sus referencias `origin`/`PrRemote` no afectan clones reales.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\project-backup.test.js` — 10/10;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_pipeline_repository.py -q --tb=short` — 15 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada.
+P6 queda en 39/49 suites (10 verificadas, 29 parciales), 299/475 aserciones
+enlazadas; 176 diferencias explícitas y 10 suites sin registro. Sin proyectos
+reales, proveedores ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `provconfig.test.js` parcial: Node pasó 3/3. Las tres comprobaciones
+validan HTML del renderer (aviso de privacidad y visibilidad condicional de
+asignaciones); las pruebas Python de configuración cubren API/almacenamiento,
+no equivalencia visual, así que quedan sin enlace.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\provconfig.test.js` — 3/3;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada.
+Antes del bloque `proveedores-store.test.js`, P6 estaba en 40/49 suites
+(10 verificadas, 30 parciales), 299/478 aserciones enlazadas; 179 diferencias
+explícitas y 9 suites sin registro. Sin proyectos reales, proveedores ni cuota;
+`Engine=py` sigue deshabilitado.
+
+Bloque `proveedores-store.test.js` parcial: Node pasó 10/10. Se enlazan seis
+aserciones sobre cifrado/listado, edición vacía, validación, URL HTTPS,
+concurrencia y asignación PSD1; quedan cuatro diferencias de renderer,
+idempotencia de migración y valores/formulario de límites. Se corrigió la
+asignación vacía para retirar `Providers` y `ProviderFallback` del PSD1,
+preservando comentarios, BOM/CRLF, `AutoPR`, `PrRemote` y otras propiedades.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\proveedores-store.test.js` — 10/10;
+`python -m pytest engine\python\tests\test_provider_api.py engine\python\tests\test_project_settings.py engine\python\tests\test_dpapi.py engine\python\tests\test_parity_contract.py -q --tb=short` — 70 aprobados, 1 omitido por privilegio symlink Windows.
+P6 queda en 41/49 suites (10 verificadas, 31 parciales), 305/488 aserciones
+enlazadas; 183 diferencias explícitas y 8 suites sin registro. Sin proveedores
+reales ni cuota; `Engine=py` sigue deshabilitado.
+
+Bloque `providers.tests.ps1` parcial: PowerShell pasó 27/27 con CLI falsos.
+Se enlazan 22 aserciones; cinco diferencias siguen explícitas: Python conserva
+el coste Codex como desconocido en vez de cero, no emite eventos live.jsonl
+desde el proveedor, deniega shell en Copilot en lugar de traducir permisos
+`Bash(git:*)`, y no tiene una regresión agregada de las cuatro acciones. Se
+añadió el registro de `premiumRequests`, el alias personalizado en el uso y
+pruebas de DPAPI, argumentos y fallback agotado. Verificación:
+`powershell -NoProfile -NonInteractive -File engine\tests\providers.tests.ps1`
+— 27/27;
+`python -m pytest engine\python\tests\test_providers.py engine\python\tests\test_provider_registry.py engine\python\tests\test_provider_api.py engine\python\tests\test_chat_runtime.py engine\python\tests\test_queries.py engine\python\tests\test_vault_runtime.py engine\python\tests\test_history_index.py -q --tb=short`
+— 219 aprobados, 1 omitido por symlink Windows;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`
+— 1 aprobado. Todo con datos sintéticos, sin proveedores reales ni cuota.
+P6 queda en 42/49 suites (10 verificadas, 32 parciales), 327/515 aserciones
+enlazadas; 188 diferencias explícitas y 7 suites sin registro.
+
+Bloque `publish.tests.ps1` parcial: PowerShell pasó 21/21 usando remoto bare
+temporal y `gh` falso. Se enlazan cinco aserciones: push de la rama de tarea,
+creación del PR draft sobre `main`, URL devuelta y conservación de `main`.
+Dieciséis diferencias mantienen explícitos el modo simulación, referencias
+`Closes`, selección de tareas, apilado automático, mensajes de reparación de
+remoto y la política legacy de `AutoMergeBajo`; Python no la activa ni fusiona.
+Verificación:
+`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File engine\tests\publish.tests.ps1`
+— 21/21;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_publication.py -q --tb=short`
+— 9 aprobadas;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`
+— 1 aprobada. El test añadido usa Git local bare y `gh` falso; no publica,
+modifica remotos existentes, AutoPR/PrRemote, invoca proveedores ni consume cuota.
+P6 queda en 43/49 suites (10 verificadas, 33 parciales), 332/536 aserciones
+enlazadas; 204 diferencias explícitas y 6 suites sin registro. `Engine=py`
+sigue deshabilitado.
+
+Bloque `resilience.tests.ps1` verificado: PowerShell pasó 20/20 con proveedor y
+CLI falsos. Las 20 aserciones se enlazan a pruebas Python de pausa por cuota,
+reanudación en la misma etapa, clasificación de auth, reintentos del builder,
+bloqueo/limpieza de tarea y timeout que termina el proceso sin efecto tardío.
+Verificación:
+`powershell -NoProfile -NonInteractive -ExecutionPolicy Bypass -File engine\tests\resilience.tests.ps1`
+— 20/20;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_pipeline.py::test_provider_pause_preserves_stage_round_and_changes engine\python\tests\test_pipeline.py::test_review_pause_preserves_stage_and_resumes_to_gate engine\python\tests\test_pipeline.py::test_build_claims_without_file_list_exhaust_and_block engine\python\tests\test_pipeline.py::test_builder_retries_until_round_limit_then_cleans_blocked_task engine\python\tests\test_providers.py::test_unstructured_cli_issue_is_pause_not_success engine\python\tests\test_providers.py::test_cli_real_subprocess_and_timeout_use_fakes_only -q --tb=short`
+— 10 aprobadas;
+`$env:PYTHONPATH='engine\python\src'; python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`
+— 1 aprobada. Sin llamadas a proveedores, cuota, red ni cambios a remotos.
+P6 queda en 44/49 suites (11 verificadas, 33 parciales), 352/556 aserciones
+enlazadas; 204 diferencias explícitas y 5 suites sin registro. `Engine=py`
+sigue deshabilitado.
+
+Bloque `traza.test.js` verificado: Node pasó 9/9. Las nueve aserciones quedan
+enlazadas con pruebas Python de lectura de RF, agregación por fase, tareas de
+cola, specs autogeneradas, clasificación/orden de huecos, proyecto vacío y
+respuesta HTTP; se añadieron checks explícitos de RF cubierto, spec aprobada sin
+tareas y contador de huecos en `/api/estado`.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\traza.test.js` — 9/9;
+`python -m pytest engine\python\tests\test_traceability.py engine\python\tests\test_project_state.py::test_authenticated_full_state_and_parts_match_real_node_http engine\python\tests\test_parity_contract.py -q`
+— 12 aprobadas. Solo fixtures locales; sin proveedores ni cuota.
+P6 queda en 45/49 suites (12 verificadas, 33 parciales), 361/565 aserciones
+enlazadas; 204 diferencias explícitas y 4 suites sin registro. `Engine=py`
+sigue deshabilitado.
+
+Bloque `tutorial-demo.test.js` parcial: Node pasó 9/9; Python pasó 18/18 y el
+contrato 1/1. Ocho aserciones se enlazan: autorización, diseño/dependencias,
+simulación local y cierre, pausa/reanudación, diff de chat, regeneración y
+retirada. Diferencia explícita: Python rechaza el demo preexistente no propio
+en vez de moverlo automáticamente a respaldo.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\tutorial-demo.test.js` — 9/9;
+`python -m pytest engine\python\tests\test_tutorial_demo.py -q` — 18 aprobadas
+en 126.63 s;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`
+— 1 aprobada. Solo fixtures temporales y Git local; sin proveedores ni cuota.
+P6 queda en 46/49 suites (12 verificadas, 34 parciales), 369/565 aserciones
+enlazadas; 205 diferencias explícitas y 3 suites sin registro. `Engine=py`
+sigue deshabilitado.
+
+Bloque `tutorial.test.js` parcial: Node pasó 6/6; Python diagnostics 5/5 y
+contrato 1/1. Se enlaza la protección del diagnóstico (descubre comandos con
+dobles, no ejecuta proveedores ni expone rutas). Las cinco diferencias son del
+cliente: etiqueta de runtime, pasos/comprobaciones, avance del tutorial y
+persistencia local versionada.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\tutorial.test.js` — 6/6;
+`python -m pytest engine\python\tests\test_diagnostics.py -q` — 5 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short`
+— 1 aprobada. Sin proveedores ni cuota.
+P6 queda en 47/49 suites (12 verificadas, 35 parciales), 370/565 aserciones
+enlazadas; 210 diferencias explícitas y 2 suites sin registro. `Engine=py`
+sigue deshabilitado.
+
+Bloque `usage.test.js` parcial: Node pasó 6/6. Cinco de sus seis grupos se
+enlazan con el resumen Python, el proveedor por defecto, el historial vacío y
+la recuperación HTTP; el formato monetario pertenece al renderer. Se conserva
+como diferencia que `usageSummary` ignora líneas JSON rotas, mientras Python
+rechaza una línea terminada inválida con 503 y preserva el índice; ambos
+aceptan BOM. `usage.tests.ps1` pasó 20/20 comprobaciones con CLI falso y
+directorio temporal aislado. Once de sus 19 grupos se enlazan con contratos de
+proveedores Python; quedan explícitos el stub de agente, salida plana no medida,
+campos de caché/vueltas, extracción de `modelUsage` del stream de Claude y la
+emisión de eventos `live.jsonl`. No se invocaron proveedores reales ni se gastó
+cuota.
+Verificación:
+`node --test --test-timeout=120000 engine\tests\usage.test.js` — 6/6;
+`powershell -NoProfile -NonInteractive -File engine\tests\usage.tests.ps1 -TempRoot <temporal>` — 20/20;
+`python -m pytest engine\python\tests\test_history_index.py -q --tb=short` — 21 aprobadas;
+`python -m pytest engine\python\tests\test_project_state.py -q --tb=short` — 21 aprobadas;
+`python -m pytest engine\python\tests\test_providers.py::test_codex_usage_records_tokens_with_unknown_cost engine\python\tests\test_providers.py::test_codex_review_contract_uses_fake_cli_and_validates_final_message engine\python\tests\test_providers.py::test_invalid_marker_retry_is_counted_and_recorded -q --tb=short` — 3 aprobadas;
+`python -m pytest engine\python\tests\test_parity_contract.py -q --tb=short` — 1 aprobada.
+P6 queda en 49/49 suites (12 verificadas, 37 parciales), 387/605 aserciones
+enlazadas; 226 diferencias explícitas y ninguna suite sin registro. `Engine=py`
+sigue deshabilitado.
+
 ### Requiere usuario
 
 - La acción Node **Publicar en GitHub** no se expone en la consola Python
   experimental: ejecutarla escribe en un remoto. No portarla/activarla hasta
   recibir autorización expresa para ese alcance; mantener intactos AutoPR,
   PrRemote y los remotos configurados.
+- **PR stack P6 en curso:** el PR [#31](https://github.com/littleGreen73/software-factory/pull/31)
+  está abierto contra `integracion/python-engine`, con sus tres checks de GitHub
+  aprobados. La capa siguiente se prepara en `feat/py-p6-coverage`, basada en
+  el commit del PR #31. Esta capa pasa 177 pruebas Python focalizadas (una
+  omitida por privilegio symlink), las suites legacy Node y las pruebas
+  PowerShell de consumo/referencias. La suite Python completa no terminó y
+  mostró un fallo sin traceback recuperable; queda pendiente confirmar el
+  resultado del check de regresión de esta capa. Se excluye `propuestas/`.
 - Cierre documental de P5: ya existe la bóveda local
   `Software-Factory-vault` bajo la raíz de bóvedas; la documentación de estado
-  y validación está en borrador. Completarla y transferir solo una síntesis
-  anonimizada a `Knowledge-vault` cuando P5 cierre. No se ha transferido nada
-  a la bóveda general. `factory-piloto\vault` conserva solo `.obsidian` y no se
-  utiliza como destino documental.
+  y validación está en borrador. Completarla y transferir su síntesis
+  anonimizada a `Knowledge-vault` cuando P5 cierre; las síntesis de bloques P6
+  ya transferidas no sustituyen ese cierre. `factory-piloto\vault` conserva
+  solo `.obsidian` y no se utiliza como destino documental.
 - Antes de corte: VM/equipo Windows limpio, wheelhouse offline y paridad
   nativa en limpio. Diferidos de P0, no se sustituyen por CI Windows.
 - Antes de activar cuota real: consentimiento de piloto y presupuesto.
@@ -860,7 +1385,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
 | **P4: integrado, PR #26** | FastAPI local experimental; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | PR #26 integrado solo en `integracion/python-engine`; CI Windows 914/50 y replay 26 verdes. No acredita paridad global ni habilita produccion |
 | **P5: integrado, PR #28** | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | PR #28 integrado solo en `integracion/python-engine`; 32 pruebas enfocadas, CI verde y suite Python final 943/54 sin fallos. Sin cuota real ni notificaciones externas |
-| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | Tres de 49 suites legacy y 18 aserciones tienen equivalencia registrada y validada. Las otras 46 suites siguen pendientes. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
+| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | 49/49 suites legacy registradas (12 verificadas, 37 parciales), 387/605 aserciones enlazadas; 226 diferencias explícitas y ninguna suite pendiente de registro. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
 
 **P0 no acredita paridad:** `legacy-suites.json` congela hashes/aserciones y
 pytest ofrece su ejecucion legacy. La paridad se registra en
