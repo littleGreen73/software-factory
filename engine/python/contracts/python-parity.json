@@ -862,7 +862,7 @@
     },
     {
       "path": "engine/tests/server.test.js",
-      "sha256": "7f744bb658107b871a89a5394f27f999ca083a99e68ba220f1082ce293241600",
+      "sha256": "2521cb65e0c96dec7ec47c9753b03e8bfb3ef43a1ae42a132cae343d3d0d1333",
       "status": "verified",
       "cases": [
         {
@@ -1066,12 +1066,16 @@
     },
     {
       "path": "engine/tests/chat.test.js",
-      "sha256": "d65826a92ff56ac5bd1561f0428f8438c78af51bf10c3762e1fdbfa022bab090",
+      "sha256": "147fd85faea002ae5592a61a7da47940666b636fc30e4cba25e7d50e50049145",
       "status": "partial",
       "cases": [
         {
           "legacy_assertion": "new chat sends exactly the conversation and message reviewed before confirmation",
           "unmapped_reason": "El envio desde el navegador y la vinculacion exacta del formulario con su confirmacion pertenecen al cliente JS compartido; Python no implementa ni prueba ese renderer."
+        },
+        {
+          "legacy_assertion": "chat apply sends the history version shown with the proposal",
+          "unmapped_reason": "El envio del hash de historial desde el boton del renderer es parte del cliente JS compartido y no tiene equivalente en el runtime Python."
         },
         {
           "legacy_assertion": "mensajes inválidos y parseo de bloques",
@@ -1091,7 +1095,7 @@
         },
         {
           "legacy_assertion": "indexed proposal selection is bounded and stale histories cannot be applied",
-          "unmapped_reason": "Python acota el indice y detecta cambios durante la propia aplicacion, pero la peticion de aplicar no vincula el historial con la version del diff que vio la persona; la seleccion vuelve a leer el registro actual por ordinal."
+          "python_test": "test_chat_apply.py::test_stale_history_version_cannot_apply_a_reindexed_proposal"
         },
         {
           "legacy_assertion": "chat read/write reject linked history directories",

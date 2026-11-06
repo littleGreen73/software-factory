@@ -19,7 +19,8 @@ def proposal(store, api):
              "<<<CAMBIO wiki/temas/new.md>>>\n# New\n<<<FIN>>>"),
     ])
     before = get(api, id="apply01").json()["mensajes"][1]["cambios"]
-    body = dict(project="demo", id="apply01", msg=1, i=0, version=before[0]["version"])
+    body = dict(project="demo", id="apply01", msg=1, i=0, version=before[0]["version"],
+                historyVersion=before[0]["historyVersion"])
     return path, body
 
 
@@ -38,8 +39,10 @@ def test_apply_uses_only_saved_proposal_creates_backup_and_marks_it_once(store, 
     assert len(backups) == 1 and backups[0].read_bytes() == before
     assert apply(api, body).status_code == 409
     assert len([json.loads(line) for line in path.read_text().splitlines() if '"aplicado"' in line]) == 1
-    assert get(api, id="apply01").json()["mensajes"][1]["cambios"][0]["aplicado"]
-    assert apply(api, body, i=1, version="").status_code == 200
+    refreshed = get(api, id="apply01").json()
+    assert refreshed["mensajes"][1]["cambios"][0]["aplicado"]
+    assert apply(api, body, i=1, version="",
+                 historyVersion=refreshed["mensajes"][1]["cambios"][1]["historyVersion"]).status_code == 200
     assert (store.vault / "wiki/temas/new.md").read_bytes() == b"# New"
     url = "/api/chat?project=demo&id=apply01"
     assert api.get(url).json() == oracle(store, [url])[0]
@@ -78,6 +81,26 @@ def test_stale_diff_and_external_creation_are_preserved(store, api, proposal):
     assert path.read_bytes() == source
     assert store.read("wiki/temas/existing.md")["markdown"] == "# External"
     assert store.read("wiki/temas/new.md")["markdown"] == "# External new"
+
+
+def test_stale_history_version_cannot_apply_a_reindexed_proposal(store, api, proposal):
+    path, body = proposal
+    before = path.read_bytes()
+    lines = before.splitlines(keepends=True)
+    inserted = json.dumps(dict(
+        rol="asistente", texto="<<<CAMBIO wiki/temas/reindexed.md>>>\n# Reindexed\n<<<FIN>>>"
+    ), ensure_ascii=False).encode("utf-8") + b"\n"
+    path.write_bytes(lines[0] + inserted + b"".join(lines[1:]))
+    changed = get(api, id="apply01").json()
+    assert changed["historyVersion"] != body["historyVersion"]
+    assert apply(api, body).status_code == 409
+    assert store.read("wiki/temas/existing.md")["markdown"] == "\ufeff# Original\r\n"
+    assert not (store.home / ".factory/chat-apply.json").exists()
+    current = changed["mensajes"][1]["cambios"][0]
+    assert current["ruta"] == "wiki/temas/reindexed.md"
+    result = apply(api, body | dict(version=current["version"], historyVersion=changed["historyVersion"]))
+    assert result.status_code == 200 and result.json() == dict(ruta="wiki/temas/reindexed.md")
+    assert store.read("wiki/temas/reindexed.md")["markdown"] == "# Reindexed"
 
 
 @pytest.mark.parametrize("point", ["before-document", "after-document", "partial-event", "after-event"])

@@ -208,7 +208,8 @@ def test_tutorial_saved_diff_uses_normal_confirmed_apply_and_preserves_backup(se
     text = (home / "vault/wiki/temas/cantidades.md").read_bytes()
     chat = client.get("/api/chat", params=dict(project="demo", id="tutorialdemo")).json()
     change = chat["mensajes"][1]["cambios"][0]
-    body = dict(project="demo", id="tutorialdemo", msg=1, i=0, version=change["version"])
+    body = dict(project="demo", id="tutorialdemo", msg=1, i=0, version=change["version"],
+                historyVersion=change["historyVersion"])
     assert client.post("/api/chat/aplicar", json=body | dict(version="stale")).status_code == 400
     assert (home / "vault/wiki/temas/cantidades.md").read_bytes() == text
     response = client.post("/api/chat/aplicar", json=body)

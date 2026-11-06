@@ -36,6 +36,7 @@ def messages(store: MarkdownStore, page: dict) -> dict:
         if record["rol"] == "asistente":
             message["texto"] = BLOCKS.sub("", record["texto"]).strip() or "(propuesta de cambios)"
             message["cambios"] = []
+            history_version = page["historyVersion"]
             for number, change in enumerate(parse_changes(record["texto"])):
                 current, version, error = None, "", ""
                 try:
@@ -46,18 +47,22 @@ def messages(store: MarkdownStore, page: dict) -> dict:
                         error = str(failure)
                 message["cambios"].append(dict(
                     i=number, ruta=change["ruta"], nuevo=change["markdown"], actual=current,
-                    version=version, existe=current is not None, error=error,
+                    version=version, historyVersion=history_version,
+                    existe=current is not None, error=error,
                     aplicado=f"{ordinal}:{number}" in applied))
                 if pending and (pending.msg, pending.i) == (ordinal, number):
                     message["cambios"][-1].update(
-                        version=pending.expected, aplicado=False, recuperable=True)
+                        version=pending.expected,
+                        historyVersion=pending.historyVersion or history_version,
+                        aplicado=False, recuperable=True)
         texts = [message["texto"], *[text for change in message.get("cambios", [])
                                     for text in (change["nuevo"], change["actual"] or "")]]
         size += sum(len(text.encode("utf-16-le")) // 2 for text in texts)
         if size > 4_000_000:
             raise MarkdownError(413, "Pagina de chat demasiado grande; solicita menos mensajes")
         result.append(message)
-    response = dict(id=page["id"], mensajes=result, before=page["before"])
+    response = dict(id=page["id"], mensajes=result, before=page["before"],
+                    historyVersion=page["historyVersion"])
     if page.get("pendingBytes"):
         response["pendingBytes"] = page["pendingBytes"]
     return response

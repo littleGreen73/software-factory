@@ -288,7 +288,15 @@ class HistoryIndex:
             applied = [f"{row[0]}:{row[1]}" for row in self.db.execute("""SELECT msg,proposal FROM history_events
                 WHERE source=? AND kind='aplicado' AND msg>=? AND msg<?""", (source, first, bound))]
         result = dict(id=identifier, records=records, applied=applied,
-                      before=first if more else None)
+                      before=first if more else None, historyVersion=self.history_version(source))
         if pending:
             result["pendingBytes"] = pending
         return result
+
+    def history_version(self, source: str) -> str:
+        digest = hashlib.sha256()
+        rows = self.db.execute(
+            "SELECT ordinal,body FROM history_events WHERE source=? ORDER BY ordinal", (source,))
+        for row in rows:
+            digest.update(f"{row['ordinal']}\0{row['body']}\n".encode("utf-8"))
+        return digest.hexdigest()

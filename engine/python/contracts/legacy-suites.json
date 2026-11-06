@@ -160,9 +160,10 @@
     {
       "path": "engine/tests/chat.test.js",
       "kind": "node",
-      "sha256": "d65826a92ff56ac5bd1561f0428f8438c78af51bf10c3762e1fdbfa022bab090",
+      "sha256": "147fd85faea002ae5592a61a7da47940666b636fc30e4cba25e7d50e50049145",
       "assertions": [
         "new chat sends exactly the conversation and message reviewed before confirmation",
+        "chat apply sends the history version shown with the proposal",
         "mensajes inválidos y parseo de bloques",
         "leer muestra el diff base; aplicar solo con petición explícita, una vez, y confinado",
         "diff por líneas y la acción de chat no aparece en la lista de la consola",
@@ -1111,7 +1112,7 @@
     {
       "path": "engine/tests/server.test.js",
       "kind": "node",
-      "sha256": "7f744bb658107b871a89a5394f27f999ca083a99e68ba220f1082ce293241600",
+      "sha256": "2521cb65e0c96dec7ec47c9753b03e8bfb3ef43a1ae42a132cae343d3d0d1333",
       "assertions": [
         "Diseño sobre la plantilla vacía: todo vacío y la siguiente acción es la propuesta",
         "proyecto inexistente o con ../ → 404",
@@ -1298,7 +1299,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\usage.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "pending"
     },
     {
       "path": "engine/tests/usage.tests.ps1",
@@ -1332,7 +1333,7 @@
         "-File",
         "{repo}\\engine\\tests\\usage.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "pending"
     }
   ],
   "production": "ps",

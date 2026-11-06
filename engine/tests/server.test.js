@@ -367,9 +367,11 @@ test('chat API paginates history with stable proposal references and requires th
   assert.ok(older.json.mensajes.at(-1).idx < r.json.mensajes[0].idx);
   assert.equal((await get('/api/chat/lista?project=p')).json.total, 1);
   assert.equal((await get('/api/chat?project=p&id=..%2Fx')).status, 400);
+  const historyVersion = r.json.mensajes.at(-1).cambios[0].historyVersion;
   assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0 })).status, 409);
   assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '' }, {})).status, 403);
-  assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '' })).status, 200);
+  assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '', historyVersion: 'b'.repeat(64) })).status, 409);
+  assert.equal((await post('/api/chat/aplicar', { id: 'api123', msg: 60, i: 0, version: '', historyVersion })).status, 200);
 });
 
 test('ampliación: Diseño da títulos, rel y avisos; wiki «dudas» por páginas; resolver duda con token y confirmación', async () => {

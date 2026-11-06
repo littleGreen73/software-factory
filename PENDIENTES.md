@@ -753,6 +753,24 @@ P6 queda en 49/49 suites (12 verificadas, 37 parciales), 387/605 aserciones
 enlazadas; 226 diferencias explícitas y ninguna suite sin registro. `Engine=py`
 sigue deshabilitado.
 
+`chat.test.js` ahora verifica que el boton envía el hash del historial completo
+que se mostró. Node y Python comparan ese hash con los registros indexados
+antes de guardar: si el historial cambió y el ordinal ahora apunta a otra
+propuesta, responden 409 sin tocar el documento ni crear journal. Las rutas
+inválidas siguen rechazándose antes de exigir un token de historial. Verificación:
+`node --test --test-timeout=30000 engine\tests\chat.test.js` — 9/9;
+`node --test --test-name-pattern="chat API paginates history"
+--test-timeout=30000 engine\tests\server.test.js` — 1/1;
+`python -m pytest engine\python\tests\test_chat_runtime.py
+engine\python\tests\test_chat_apply.py engine\python\tests\test_chat_history.py
+engine\python\tests\test_tutorial_demo.py engine\python\tests\test_parity_contract.py
+engine\python\tests\test_contracts.py -q --tb=short -x` — 114 aprobadas,
+1 omitida por privilegio symlink no disponible
+en Windows. P6 se actualiza a
+49/49 suites (12 verificadas, 37 parciales), 388/606 aserciones enlazadas;
+226 diferencias explícitas y ninguna suite sin registro. Sin proveedores
+reales ni cuota; `Engine=py` sigue deshabilitado.
+
 ### Requiere usuario
 
 - La acción Node **Publicar en GitHub** no se expone en la consola Python
@@ -760,13 +778,11 @@ sigue deshabilitado.
   recibir autorización expresa para ese alcance; mantener intactos AutoPR,
   PrRemote y los remotos configurados.
 - **PR stack P6 en curso:** el PR [#31](https://github.com/littleGreen73/software-factory/pull/31)
-  está abierto contra `integracion/python-engine`, con sus tres checks de GitHub
-  aprobados. La capa siguiente se prepara en `feat/py-p6-coverage`, basada en
-  el commit del PR #31. Esta capa pasa 177 pruebas Python focalizadas (una
-  omitida por privilegio symlink), las suites legacy Node y las pruebas
-  PowerShell de consumo/referencias. La suite Python completa no terminó y
-  mostró un fallo sin traceback recuperable; queda pendiente confirmar el
-  resultado del check de regresión de esta capa. Se excluye `propuestas/`.
+  sigue abierto contra `integracion/python-engine`; el PR #33 está apilado
+  encima. Su fallo de `feasibility` por inventario de suites se reparó en el
+  commit `ac42c05`; los checks de #33 se están repitiendo. La nueva
+  capa `feat/py-p6-chat-integrity` parte del commit del PR #33; no se publicará
+  hasta que su base esté reparada y revalidada. Se excluye `propuestas/`.
 - Cierre documental de P5: ya existe la bóveda local
   `Software-Factory-vault` bajo la raíz de bóvedas; la documentación de estado
   y validación está en borrador. Completarla y transferir su síntesis
@@ -1385,7 +1401,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
 | **P4: integrado, PR #26** | FastAPI local experimental; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | PR #26 integrado solo en `integracion/python-engine`; CI Windows 914/50 y replay 26 verdes. No acredita paridad global ni habilita produccion |
 | **P5: integrado, PR #28** | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | PR #28 integrado solo en `integracion/python-engine`; 32 pruebas enfocadas, CI verde y suite Python final 943/54 sin fallos. Sin cuota real ni notificaciones externas |
-| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | 49/49 suites legacy registradas (12 verificadas, 37 parciales), 387/605 aserciones enlazadas; 226 diferencias explícitas y ninguna suite pendiente de registro. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
+| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | 49/49 suites legacy registradas (12 verificadas, 37 parciales), 388/606 aserciones enlazadas; 226 diferencias explícitas y ninguna suite pendiente de registro. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
 
 **P0 no acredita paridad:** `legacy-suites.json` congela hashes/aserciones y
 pytest ofrece su ejecucion legacy. La paridad se registra en

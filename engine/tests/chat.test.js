@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import * as chat from '../dashboard/chat.js';
-import { diffLineas, bindChat, chatCargar } from '../dashboard/chat-ui.js';
+import { diffLineas, bindChat, chatCargar, chatHTML } from '../dashboard/chat-ui.js';
 import { listActions } from '../dashboard/console.js';
 import { DocumentIndex } from '../dashboard/document-index.js';
 import { HistoryIndex } from '../dashboard/history-index.js';
@@ -67,6 +67,50 @@ test('new chat sends exactly the conversation and message reviewed before confir
   assert.equal(requests[1].confirmar, true);
 });
 
+test('chat apply sends the history version shown with the proposal', async t => {
+  const originalDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const originalConfirm = Object.getOwnPropertyDescriptor(globalThis, 'confirm');
+  const historyVersion = 'a'.repeat(64), requests = [];
+  const toast = { textContent: '', className: '' };
+  globalThis.document = {
+    getElementById: id => id === 'toast' ? toast : null,
+    querySelector: () => ({ content: 'synthetic-token' }),
+  };
+  globalThis.confirm = () => true;
+  t.after(() => {
+    if (originalDocument) Object.defineProperty(globalThis, 'document', originalDocument);
+    else delete globalThis.document;
+    if (originalConfirm) Object.defineProperty(globalThis, 'confirm', originalConfirm);
+    else delete globalThis.confirm;
+  });
+  t.mock.method(globalThis, 'fetch', async (url, options = {}) => {
+    let result = {};
+    if (url.startsWith('/api/chat?')) {
+      result = { mensajes: [{ idx: 7, rol: 'asistente', texto: 'Propuesta', cambios: [{
+        i: 0, ruta: 'nuevo.md', nuevo: '# Nuevo', actual: null, version: '',
+        historyVersion, existe: false, error: '', aplicado: false,
+      }] }], before: null };
+    } else if (url === '/api/chat/aplicar') {
+      requests.push(JSON.parse(options.body)); result = { ruta: 'nuevo.md' };
+    } else if (url.startsWith('/api/chat/lista')) {
+      result = { conversaciones: [], nextOffset: null };
+    }
+    return { ok: true, json: async () => result };
+  });
+  const listeners = {};
+  bindChat({ addEventListener: (name, handler) => { listeners[name] = handler; } },
+    () => 'ui-history', () => {});
+  await chatCargar('ui-history');
+  await listeners.change({ target: { id: 'ch-sel', value: 'ui-history' } });
+  assert.match(chatHTML(), new RegExp(`data-history-version="${historyVersion}"`));
+  await listeners.click({ target: { closest: () => ({ dataset: {
+    ch: 'aplicar', msg: '7', i: '0', version: '', historyVersion,
+  } }) } });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].historyVersion, historyVersion);
+  await new Promise(resolve => setTimeout(resolve, 1));
+});
+
 test('mensajes inválidos y parseo de bloques', () => {
   assert.equal(cod(() => chat.mensajeUsuario(home, '../x', 'hola')), 400);
   assert.equal(cod(() => chat.mensajeUsuario(home, id, '   ')), 400);
@@ -121,8 +165,10 @@ test('indexed proposal selection is bounded and stale histories cannot be applie
   try {
     const selected = history.proposal(conv, 1);
     assert.equal(selected.record.rol, 'asistente');
-    chat.aplicar(home, { id: conv, msg: 1, i: 0, version: '' }, selected);
-    assert.equal(cod(() => chat.aplicar(home, { id: conv, msg: 1, i: 0, version: '' }, selected)), 409);
+    const historyVersion = selected.historyVersion;
+    assert.equal(cod(() => chat.aplicar(home, { id: conv, msg: 1, i: 0, version: '', historyVersion: 'b'.repeat(64) }, selected)), 409);
+    chat.aplicar(home, { id: conv, msg: 1, i: 0, version: '', historyVersion }, selected);
+    assert.equal(cod(() => chat.aplicar(home, { id: conv, msg: 1, i: 0, version: '', historyVersion }, selected)), 409);
     assert.deepEqual(history.proposal(conv, 1).applied, [0]);
     assert.equal(history.proposal(conv, 0).record, null);
   } finally { index.close(); }
