@@ -45,7 +45,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\ampliacion.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/api-runner.test.js",
@@ -64,7 +64,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\api-runner.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/bridge.tests.ps1",
@@ -94,7 +94,7 @@
         "-File",
         "{repo}\\engine\\tests\\bridge.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/budget-integration.tests.ps1",
@@ -113,7 +113,7 @@
         "-File",
         "{repo}\\engine\\tests\\budget-integration.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/budget.tests.ps1",
@@ -136,7 +136,7 @@
         "-File",
         "{repo}\\engine\\tests\\budget.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/chat-context.tests.ps1",
@@ -155,7 +155,7 @@
         "-File",
         "{repo}\\engine\\tests\\chat-context.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/chat.test.js",
@@ -177,7 +177,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\chat.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/console.test.js",
@@ -208,7 +208,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\console.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/contract.tests.ps1",
@@ -239,7 +239,7 @@
         "-File",
         "{repo}\\engine\\tests\\contract.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/contrast.test.js",
@@ -259,7 +259,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\contrast.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/core.tests.ps1",
@@ -306,7 +306,7 @@
         "-File",
         "{repo}\\engine\\tests\\core.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/document-index.test.js",
@@ -327,7 +327,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\document-index.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/editor-unico.test.js",
@@ -346,7 +346,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\editor-unico.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/estado.test.js",
@@ -370,7 +370,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\estado.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/findings.tests.ps1",
@@ -407,7 +407,7 @@
         "-File",
         "{repo}\\engine\\tests\\findings.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/github-workflows.test.js",
@@ -424,7 +424,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\github-workflows.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/guard.tests.ps1",
@@ -450,7 +450,7 @@
         "-File",
         "{repo}\\engine\\tests\\guard.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/history-index.test.js",
@@ -468,7 +468,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\history-index.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/issue-reference.tests.ps1",
@@ -490,7 +490,7 @@
         "-File",
         "{repo}\\engine\\tests\\issue-reference.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/live.test.js",
@@ -510,7 +510,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\live.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/mdstore.test.js",
@@ -528,7 +528,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\mdstore.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/methodology.test.js",
@@ -549,7 +549,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\methodology.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/mutation-recovery.test.js",
@@ -568,7 +568,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\mutation-recovery.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/nav.test.js",
@@ -586,7 +586,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\nav.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/newproject.test.js",
@@ -616,7 +616,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\newproject.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/objetos.test.js",
@@ -656,7 +656,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\objetos.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/offline-package.test.js",
@@ -683,7 +683,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\offline-package.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/optional-agents.tests.ps1",
@@ -716,7 +716,7 @@
         "-File",
         "{repo}\\engine\\tests\\optional-agents.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/pilot-e2e.tests.ps1",
@@ -763,7 +763,7 @@
         "-File",
         "{repo}\\engine\\tests\\pilot-e2e.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/plegables.test.js",
@@ -780,7 +780,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\plegables.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/pr.tests.ps1",
@@ -823,7 +823,7 @@
         "-File",
         "{repo}\\engine\\tests\\pr.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/project-backup.test.js",
@@ -847,7 +847,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\project-backup.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/provconfig.test.js",
@@ -864,7 +864,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\provconfig.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/proveedores-store.test.js",
@@ -888,7 +888,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\proveedores-store.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/providers.tests.ps1",
@@ -930,7 +930,7 @@
         "-File",
         "{repo}\\engine\\tests\\providers.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/publish.tests.ps1",
@@ -966,7 +966,7 @@
         "-File",
         "{repo}\\engine\\tests\\publish.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/queue.tests.ps1",
@@ -987,7 +987,7 @@
         "-File",
         "{repo}\\engine\\tests\\queue.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/resilience.tests.ps1",
@@ -1022,7 +1022,7 @@
         "-File",
         "{repo}\\engine\\tests\\resilience.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/review-integrity.tests.ps1",
@@ -1060,7 +1060,7 @@
         "-File",
         "{repo}\\engine\\tests\\review-integrity.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/reviewer-independence.tests.ps1",
@@ -1084,7 +1084,7 @@
         "-File",
         "{repo}\\engine\\tests\\reviewer-independence.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/salida.test.js",
@@ -1106,7 +1106,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\salida.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/server.test.js",
@@ -1144,7 +1144,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\server.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/shared.tests.ps1",
@@ -1181,7 +1181,7 @@
         "-File",
         "{repo}\\engine\\tests\\shared.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/taskcontext.tests.ps1",
@@ -1212,7 +1212,7 @@
         "-File",
         "{repo}\\engine\\tests\\taskcontext.tests.ps1"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/traza.test.js",
@@ -1235,7 +1235,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\traza.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/tutorial-demo.test.js",
@@ -1258,7 +1258,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\tutorial-demo.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/tutorial.test.js",
@@ -1278,7 +1278,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\tutorial.test.js"
       ],
-      "python_parity": "pending"
+      "python_parity": "partial"
     },
     {
       "path": "engine/tests/usage.test.js",
