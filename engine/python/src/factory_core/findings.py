@@ -15,6 +15,7 @@ class Finding(CoreModel):
     evidencia: str = ""
     arreglo: str = ""
     estado: str = ""
+    motivo: str = ""
 
 
 def parse_findings(text: str) -> tuple[int, list[Finding]]:
@@ -56,9 +57,11 @@ def parse_findings(text: str) -> tuple[int, list[Finding]]:
 def confirm_findings(findings: list[Finding], verification: VerificationResult | None):
     candidates = [finding for finding in findings if finding.estado == "candidato"]
     for index, finding in enumerate(candidates, 1):
-        finding.estado = ("refutado" if verification is not None
-                          and verification.findings.get(f"H{index}") == "REFUTADO"
-                          else "confirmado")
+        identifier = f"H{index}"
+        refuted = verification is not None and verification.findings.get(identifier) == "REFUTADO"
+        finding.estado = "refutado" if refuted else "confirmado"
+        if refuted:
+            finding.motivo = verification.reasons.get(identifier, "")
 
 
 def feedback(findings: list[Finding]) -> str:

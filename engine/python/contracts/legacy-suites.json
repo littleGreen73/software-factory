@@ -245,7 +245,14 @@
       "path": "engine/tests/contrast.test.js",
       "kind": "node",
       "sha256": "81c784a35b1e243ce6848d7cd686c802cc9870826d90def5e38069283255027c",
-      "assertions": [],
+      "assertions": [
+        "${name}: están todos los tokens",
+        "${name}: texto y texto atenuado ≥ 4,5:1 sobre sus fondos",
+        "${name}: el texto de cada chip de estado ≥ 4,5:1 sobre su tinte",
+        "${name}: botones y avisos (texto sobre relleno) ≥ 4,5:1",
+        "${name}: engranajes, anillos y barras ≥ 3:1 sobre la tarjeta y el fondo",
+        "${name}: el glifo de las insignias (≥ 3:1) se distingue de su relleno"
+      ],
       "command": [
         "node",
         "--test",

@@ -193,6 +193,44 @@ def test_same_process_exclusion_and_release(tmp_path):
         pass
 
 
+def test_separate_python_processes_serialize_engine_operations(tmp_path):
+    events = tmp_path / "events.txt"
+    script = (
+        "import sys, time; from pathlib import Path; "
+        "from factory_core.storage import file_lock; "
+        "lock, events, name = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]; "
+        "\nwith file_lock(lock, timeout=10):"
+        "\n with events.open('a', encoding='utf-8') as stream: stream.write(name + ':start\\n')"
+        "\n time.sleep(.2)"
+        "\n with events.open('a', encoding='utf-8') as stream: stream.write(name + ':end\\n')"
+    )
+    env = dict(os.environ, PYTHONPATH=str(ROOT / "engine" / "python" / "src"))
+    lock = tmp_path / "global-run.lock"
+    first = subprocess.Popen([sys.executable, "-c", script, str(lock), str(events), "first"],
+                             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    second = None
+    try:
+        deadline = time.monotonic() + 10
+        while (not events.exists() or "first:start" not in events.read_text()) and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert events.exists() and "first:start" in events.read_text()
+        second = subprocess.Popen([sys.executable, "-c", script, str(lock), str(events), "second"],
+                                  env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        first_output = first.communicate(timeout=20)
+        second_output = second.communicate(timeout=20)
+        assert first.returncode == second.returncode == 0, (first_output, second_output)
+        assert events.read_text().splitlines() == [
+            "first:start", "first:end", "second:start", "second:end",
+        ]
+    finally:
+        for process in (first, second):
+            if process is not None and process.poll() is None:
+                process.kill()
+                process.wait(timeout=10)
+    with file_lock(lock, timeout=0):
+        pass
+
+
 @pytest.mark.windows
 @pytest.mark.skipif(os.name != "nt", reason="PS FileShare.None interoperability")
 def test_python_lock_excludes_ps_and_ps_release_allows_python(tmp_path):

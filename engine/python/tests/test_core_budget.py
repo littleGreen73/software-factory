@@ -55,6 +55,12 @@ def test_task_cost_limit_does_not_block_other_task(tmp_path):
     assert ledger.read().total.calls == 2
 
 
+def test_invalid_budget_configuration_is_rejected_without_state(tmp_path):
+    with pytest.raises(ValidationError, match="Limite no valido"):
+        BudgetLedger(tmp_path).reserve(Configuration(MaxCallsPerTask=-1), "T-2")
+    assert not (tmp_path / "budget.json").exists()
+
+
 @pytest.mark.parametrize("cost", [-1, float("nan"), float("inf"), True, "0", []])
 def test_invalid_measurement_never_clears_reservation(tmp_path, cost):
     ledger = BudgetLedger(tmp_path)

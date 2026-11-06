@@ -326,7 +326,9 @@ class Pipeline(Core):
         ok = confirmed == 0 if findings else result.ok
         summary = dict(reportados=reported, unicos=len(findings), confirmados=confirmed,
                        refutados=sum(finding.estado == "refutado" for finding in findings),
-                       verificado=verification is not None, ronda=state.round,
+                       verificado=verification is not None,
+                       veredictoReviewer="OK" if result.ok else "FALLOS",
+                       ronda=state.round,
                        lista=[finding.model_dump() for finding in findings])
         state.hallazgos = {key: value for key, value in summary.items() if key != "lista"}
         write_json(self._log(state, "-hallazgos.json"), summary)

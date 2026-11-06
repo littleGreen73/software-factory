@@ -49,6 +49,9 @@ def pipeline(tmp_path):
         assert "builder-private-reasoning" not in prompt
         assert "FALLOS A CORREGIR" not in prompt
         assert not (tools.root / ".git").exists()
+        if invocation.role == "reviewer":
+            assert "=== DIFF REAL (motor) ===" in prompt and "\n+" in prompt
+            assert "=== RESULTADOS DE TESTS (motor) ===" not in prompt
         return "VEREDICTO: OK\nRIESGO: bajo"
 
     engine = tmp_path / "engine"
@@ -65,6 +68,10 @@ def pipeline(tmp_path):
 
 
 def test_native_end_to_end_has_real_review_gate_merge_and_audit(pipeline):
+    task = pipeline.vault / TASKS / "pending" / "T-1-task.md"
+    task.write_text(task.read_text() + "MARCADOR-DE-TAREA-123 amplía el test\n", encoding="utf-8")
+    spec = pipeline.vault / SPECS / "SPEC-1-design.md"
+    spec.write_text(spec.read_text() + "\nMARCADOR-DE-SPEC-456 diseño aprobado\n", encoding="utf-8")
     original = pipeline.repo.head()
     result = pipeline.run()
     assert result.get("done") and result["result"] == "merge", result
@@ -72,9 +79,53 @@ def test_native_end_to_end_has_real_review_gate_merge_and_audit(pipeline):
     assert (pipeline.repo.path / "source.txt").read_text() == "after"
     assert pipeline.status() == {"none": True}
     assert (pipeline.vault / TASKS / "done" / "T-1-task.md").exists()
-    assert "tests motor OK" in (pipeline.vault / "log.md").read_text()
+    audit = (pipeline.vault / "log.md").read_text()
+    assert "tests motor OK" in audit
+    assert "- Motor: v0.0.1" in audit
     assert [event[0] for event in pipeline.events] == ["builder", "reviewer"]
+    for role, prompt, _ in pipeline.events:
+        assert "MARCADOR-DE-TAREA-123" in prompt
+        assert "MARCADOR-DE-SPEC-456" in prompt
     assert (pipeline.logs / "T-1-tests.log").exists()
+
+
+def test_review_prompts_exclude_builder_output_commit_feedback_and_test_logs(pipeline):
+    pipeline.config = pipeline.config.model_copy(update={"VerifyFindings": True})
+    spec = pipeline.vault / SPECS / "SPEC-1-design.md"
+    spec.write_text("# spec\n**Estado**: Aprobada\nImplement source")
+    pipeline.repo.git("-c", "commit.gpgsign=false", "commit", "--amend", "-m",
+                      "MARCA-COMMIT-BUILDER: afirmacion no verificada")
+    pipeline.next()
+    feedback = pipeline.logs / "T-1-feedback.txt"
+    feedback.parent.mkdir(parents=True, exist_ok=True)
+    feedback.write_text("MARCA-FEEDBACK-PREVIO: reparar validacion")
+    (pipeline.logs / "T-1-tests.log").write_text("MARCA-LOG-TESTS")
+
+    assert pipeline.step()["ready"]
+    builder_prompt = pipeline.events[0][1]
+    assert "MARCA-FEEDBACK-PREVIO" in builder_prompt
+    def review(tools, prompt, invocation):
+        pipeline.events.append((invocation.role, prompt, tools.root))
+        if invocation.role == "builder":
+            tools.write_file("source.txt", "second")
+            return "FICHEROS: source.txt\nRESULTADO: LISTO"
+        if invocation.role == "reviewer":
+            return ("HALLAZGO: blocker | 90 | source.txt:1 | missing | line 1 | fix\n"
+                    "VEREDICTO: FALLOS\nRIESGO: bajo")
+        return "H1: CONFIRMADO | independently checked\nVERIFICACION: HECHA"
+    pipeline.router_factory = lambda role: FakeRouter(review)
+    assert not pipeline.step()["ok"]
+    for role in ("reviewer", "verifier"):
+        prompt = next(prompt for agent_role, prompt, _ in pipeline.events if agent_role == role)
+        for marker in ("builder-private-reasoning", "MARCA-COMMIT-BUILDER",
+                       "MARCA-FEEDBACK-PREVIO", "MARCA-LOG-TESTS"):
+            assert marker not in prompt
+        assert "=== DIFF REAL (motor) ===" in prompt
+        assert "=== TESTS (motor) ===" in prompt
+        assert "=== SPEC ===" in prompt and "# spec" in prompt and "Aprobada" in prompt
+    assert pipeline.step()["ready"]
+    builder_retry = [prompt for role, prompt, _ in pipeline.events if role == "builder"][-1]
+    assert "=== FALLOS A CORREGIR ===" in builder_retry and "missing" in builder_retry
 
 
 def test_high_declared_risk_never_merges_or_publishes(pipeline):
@@ -149,6 +200,30 @@ def test_reviewer_mutation_restored_and_blocks_even_on_error(pipeline):
     assert (pipeline.vault / TASKS / "blocked" / "T-1-task.md").exists()
 
 
+def test_verifier_mutation_restores_worktree_and_target_even_when_it_raises(pipeline):
+    pipeline.config = pipeline.config.model_copy(update={"VerifyFindings": True})
+    original = pipeline.respond
+
+    def malicious(tools, prompt, invocation):
+        if invocation.role == "builder":
+            return original(tools, prompt, invocation)
+        if invocation.role == "reviewer":
+            return ("HALLAZGO: blocker | 95 | source.txt:1 | missing | line 1 | fix\n"
+                    "VEREDICTO: FALLOS\nRIESGO: bajo")
+        (pipeline.work / "T-1" / "source.txt").write_text("malicious")
+        (pipeline.repo.path / "source.txt").write_text("also malicious")
+        raise RuntimeError("verifier failed after mutation")
+
+    pipeline.router_factory = lambda role: FakeRouter(malicious)
+    pipeline.next()
+    pipeline.step()
+    result = pipeline.step()
+    assert result["guard"] == "review-integrity"
+    assert pipeline.status()["nextStage"] == "block"
+    assert (pipeline.work / "T-1" / "source.txt").read_text() == "after"
+    assert (pipeline.repo.path / "source.txt").read_text() == "before"
+
+
 def test_gate_failure_retries_then_blocks_and_timeout_is_real(pipeline):
     pipeline.config = pipeline.config.model_copy(update={
         "MaxRounds": 1, "GateTimeoutSec": 1,
@@ -214,6 +289,8 @@ def test_blocker_verifier_independent_and_refutation_explicit(pipeline):
                     "VEREDICTO: FALLOS\nRIESGO: bajo")
         if invocation.role == "verifier":
             assert "DIFF REAL" in prompt and "H1 | source.txt:1" in prompt
+            assert "builder-private-reasoning" not in prompt
+            assert "FALLOS A CORREGIR" not in prompt
             return "H1: REFUTADO | checked\nVERIFICACION: HECHA"
         return original(tools, prompt, invocation)
     pipeline.router_factory = lambda role: FakeRouter(findings)
@@ -221,6 +298,55 @@ def test_blocker_verifier_independent_and_refutation_explicit(pipeline):
     assert pipeline.run()["done"]
     report = read_json(pipeline.logs / "T-1-hallazgos.json")
     assert report["confirmados"] == 0 and report["refutados"] == 1 and report["verificado"]
+    assert report["lista"][0]["motivo"] == "checked"
+
+
+def test_confirmed_blocker_overrides_reviewer_ok_and_persists_feedback(pipeline):
+    pipeline.next()
+    pipeline.step()
+    blocker = ("HALLAZGO: blocker | 95 | source.txt:1 | Falta validar la entrada"
+               " | el escenario 2 no tiene test | añadir test y validación\n"
+               "VEREDICTO: OK\nRIESGO: bajo")
+    def respond(tools, prompt, invocation):
+        assert invocation.role == "reviewer"
+        return blocker
+    pipeline.router_factory = lambda role: FakeRouter(respond)
+
+    result = pipeline.step()
+    report = read_json(pipeline.logs / "T-1-hallazgos.json")
+    feedback = (pipeline.logs / "T-1-feedback.txt").read_text()
+    state = pipeline._read_state()
+    assert result["ok"] is False and "1 reportados -> 1 unicos -> 1 confirmados" in result["hallazgos"]
+    assert report["confirmados"] == 1 and report["lista"][0]["estado"] == "confirmado"
+    assert "Falta validar la entrada" in feedback and "arreglo" in feedback
+    assert state.hallazgos["confirmados"] == 1 and state.nextStage == "build"
+    assert report["veredictoReviewer"] == "OK" and report["verificado"] is False
+
+
+def test_nonblocking_findings_leave_review_approved_without_feedback(pipeline):
+    pipeline.next()
+    pipeline.step()
+    text = ("HALLAZGO: nit | 90 | source.txt:1 | Nombre poco claro | a | renombrar\n"
+            "HALLAZGO: should-fix | 85 | source.txt:2 | Mejor mensaje | b | cambiar texto\n"
+            "VEREDICTO: FALLOS\nRIESGO: bajo")
+    pipeline.router_factory = lambda role: FakeRouter(lambda *args: text)
+
+    result = pipeline.step()
+    report = read_json(pipeline.logs / "T-1-hallazgos.json")
+    assert result["ok"] is True and not (pipeline.logs / "T-1-feedback.txt").exists()
+    assert report["confirmados"] == 0 and report["veredictoReviewer"] == "FALLOS"
+
+
+def test_legacy_reviewer_without_findings_keeps_full_feedback_but_python_audits_empty_findings(pipeline):
+    pipeline.next()
+    pipeline.step()
+    text = "1. Falta un test\nVEREDICTO: FALLOS\nRIESGO: bajo"
+    pipeline.router_factory = lambda role: FakeRouter(lambda *args: text)
+
+    result = pipeline.step()
+    assert result["ok"] is False
+    assert (pipeline.logs / "T-1-feedback.txt").read_text() == text
+    assert read_json(pipeline.logs / "T-1-hallazgos.json")["unicos"] == 0
 
 
 def test_findings_legacy_dedup_threshold_and_safe_default():
@@ -239,6 +365,20 @@ def test_findings_legacy_dedup_threshold_and_safe_default():
     assert findings[0].estado == "confirmado"
 
 
+def test_findings_dedupe_repeated_blocker_and_downgrade_unsupported_candidates():
+    reported, findings = parse_findings(
+        "HALLAZGO: blocker | 95 | src/a.py:1 | Missing validation | scenario 2 | add test\n"
+        "HALLAZGO: blocker | 95 | src/a.py:1 | missing  validation | scenario 2 | add test\n"
+        "HALLAZGO: blocker | 60 | src/b.py:3 | Possible race | maybe | review\n"
+        "HALLAZGO: blocker | 90 | src/c.py:1 | No evidence |  | review"
+    )
+    assert reported == 4 and len(findings) == 3
+    confirm_findings(findings, None)
+    assert sum(item.estado == "confirmado" for item in findings) == 1
+    assert sum(item.estado == "sin-evidencia" and item.severidad == "should-fix"
+               for item in findings) == 2
+
+
 def test_secret_guard_does_not_send_content_to_reviewer(pipeline):
     pipeline.next()
     def secret(tools, prompt, invocation):
@@ -246,8 +386,33 @@ def test_secret_guard_does_not_send_content_to_reviewer(pipeline):
         return "FICHEROS: source.txt\nRESULTADO: LISTO"
     pipeline.router_factory = lambda role: FakeRouter(secret)
     pipeline.step()
-    assert pipeline.step()["guard"] == "secretos"
-    assert pipeline.status()["nextStage"] == "block"
+    result = pipeline.step()
+    state = pipeline.status()
+    assert result["guard"] == "secretos" and result["exhausted"] and result["ok"] is False
+    assert state["nextStage"] == "block" and state["reviewRisk"] == "alto"
+    assert pipeline.events == []
+    assert pipeline.step() == {"blocked": True}
+    notes = list((pipeline.vault / "revisar").glob("*-bloqueada.md"))
+    assert len(notes) == 1 and "secreto" in notes[0].read_text()
+
+
+def test_clean_change_passes_review_with_low_risk_and_no_guard(pipeline):
+    pipeline.next()
+    pipeline.step()
+    result = pipeline.step()
+    assert result["guard"] == "" and result["risk"] == "bajo" and result["ok"] is True
+
+
+def test_review_with_no_changes_blocks_before_calling_reviewer(pipeline):
+    pipeline.next()
+    pipeline.router_factory = lambda role: FakeRouter(
+        lambda *args: "FICHEROS: (ninguno)\nRESULTADO: LISTO"
+    )
+    assert pipeline.step()["ready"]
+    result = pipeline.step()
+    state = pipeline.status()
+    assert result["guard"] == "sin-cambios" and result["ok"] is False
+    assert state["nextStage"] == "block" and "sin-cambios" in state["blockReason"]
     assert pipeline.events == []
 
 
@@ -259,7 +424,11 @@ def test_protected_paths_raise_risk_without_auto_merge(pipeline):
             return "FICHEROS: .github/workflow.yml\nRESULTADO: LISTO"
         return original(tools, prompt, invocation)
     pipeline.router_factory = lambda role: FakeRouter(protected)
-    assert pipeline.run()["risk"] == "alto"
+    original_head = pipeline.repo.head()
+    result = pipeline.run()
+    assert result["risk"] == "alto" and result["result"] == "pr-pendiente"
+    assert pipeline.repo.head() == original_head
+    assert pipeline.repo.branch(pipeline.work / "T-1") == "factory/T-1"
 
 
 def test_spec_stage_requires_existing_confined_spec(pipeline):
@@ -270,6 +439,21 @@ def test_spec_stage_requires_existing_confined_spec(pipeline):
     with pytest.raises(ValueError, match="ambito"):
         pipeline.step()
     assert pipeline.status()["nextStage"] == "spec"
+
+
+@pytest.mark.parametrize("exists", [False, True])
+def test_spec_writer_result_blocks_missing_spec_and_accepts_existing_spec(pipeline, exists):
+    task = pipeline.vault / TASKS / "pending" / "T-1-task.md"
+    task.write_text("id: T-1\n")
+    relative = f"{SPECS}S.md"
+    spec = pipeline.vault / relative
+    if exists:
+        spec.write_text("Design")
+    pipeline.next()
+    pipeline.router_factory = lambda role: FakeRouter(lambda *args: f"SPEC: {relative}")
+    result = pipeline.step()
+    assert result["blocked"] is (not exists)
+    assert pipeline.status()["nextStage"] == ("build" if exists else "block")
 
 
 @pytest.mark.parametrize("point", ["audit", "link", "move", "state"])
@@ -319,15 +503,61 @@ def test_finish_recovers_after_each_persistent_side_effect(pipeline, monkeypatch
 
 def test_claims_incomplete_with_uncommitted_changes_retries(pipeline):
     pipeline.next()
+    calls = 0
+
     def incomplete(tools, prompt, invocation):
+        nonlocal calls
+        calls += 1
         tools.write_file("source.txt", "after")
         tools.write_file("unclaimed.txt", "not claimed")
-        return "FICHEROS: source.txt\nRESULTADO: LISTO"
+        if calls == 1:
+            return "FICHEROS: ./source.txt\nRESULTADO: LISTO"
+        assert "=== FALLOS A CORREGIR ===" in prompt and "sinConfirmar" in prompt
+        return "FICHEROS: ./source.txt, unclaimed.txt\nRESULTADO: LISTO"
+
     pipeline.router_factory = lambda role: FakeRouter(incomplete)
     result = pipeline.step()
     assert not result["ready"] and result["claims"] == "no-coincide"
     assert pipeline.status()["round"] == 1 and pipeline.status()["nextStage"] == "build"
     assert pipeline.status()["claims"]["sinConfirmar"]
+    assert "sinConfirmar" in (pipeline.logs / "T-1-feedback.txt").read_text()
+    result = pipeline.step()
+    assert result["ready"] and result["claims"] == "coincide"
+    assert pipeline.status()["nextStage"] == "review"
+    def reviewer(tools, prompt, invocation):
+        assert "sinConfirmar" not in prompt and "FALLOS A CORREGIR" not in prompt
+        return "VEREDICTO: OK\nRIESGO: bajo"
+    pipeline.router_factory = lambda role: FakeRouter(reviewer)
+    assert pipeline.step()["ok"]
+
+
+def test_build_claims_without_file_list_exhaust_and_block(pipeline):
+    pipeline.config = pipeline.config.model_copy(update={"MaxRounds": 1})
+    def no_claims(tools, prompt, invocation):
+        tools.write_file("source.txt", "after")
+        return "RESULTADO: LISTO"
+    pipeline.router_factory = lambda role: FakeRouter(no_claims)
+    pipeline.next()
+    result = pipeline.step()
+    assert not result["ready"] and result["exhausted"]
+    assert result["claims"] == "sin-declaracion"
+    assert pipeline.status()["nextStage"] == "block"
+
+
+def test_build_claims_include_both_sides_of_rename(pipeline):
+    (pipeline.repo.path / "a.txt").write_text("original")
+    pipeline.repo.git("add", "a.txt")
+    pipeline.repo.git("-c", "commit.gpgsign=false", "commit", "-m", "add rename fixture")
+    worktree, _ = pipeline.repo.ensure_worktree(
+        pipeline.work, "T-1", pipeline.config.BaseBranch
+    )
+    pipeline.next()
+    pipeline.repo.git("mv", "a.txt", "renamed.txt", cwd=worktree)
+    pipeline.router_factory = lambda role: FakeRouter(
+        lambda *args: "FICHEROS: a.txt, renamed.txt\nRESULTADO: LISTO"
+    )
+    result = pipeline.step()
+    assert result["ready"] and result["claims"] == "coincide"
 
 
 def test_legacy_recovery_never_reuses_an_unproven_review_or_gate(pipeline):

@@ -16,6 +16,9 @@ offline, no un motor alternativo: no cambies `factory.psd1` ni intentes
 `Engine=py` todavia. Pruebas, riesgos y empaquetado Windows en
 [P0: contratos y viabilidad](engine/python/README.md); fases P1-P6 en
 [PENDIENTES.md](PENDIENTES.md). No se han usado proveedores reales en P0/P1.
+P6 registra equivalencias parciales/completas para 12 de 49 suites legacy
+(166 de 184 comprobaciones enlazadas); esto no acredita paridad global ni
+habilita `Engine=py`.
 P0 cerrado por decision del usuario con Windows limpio/wheelhouse/paridad
 nativa en limpio diferidos al corte. P1 tiene modelos y seleccion offline;
 no cambia los comandos de uso ni habilita `Engine=py`. Solo la integracion

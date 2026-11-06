@@ -94,13 +94,147 @@ completa tuvo una corrida con 942 aprobados, 54 omitidos y 1 fallo transitorio
 en `test_batch_journal_preserves_bom_crlf_and_archives_originals`; ese test y
 los 13 tests de `test_mutations.py` pasaron al repetirse aislados. Una segunda
 corrida completa se interrumpio sin resumen final y no permite certificar el
-resultado. Los checks CI del PR (`feasibility`, `linkage`, `regression`)
-quedaron verdes. La corrida local completa de Python tuvo 942 aprobados,
-54 omitidos y 1 fallo transitorio en mutaciones; el caso aislado y los 13
-tests del archivo pasaron, pero la repeticion completa se interrumpio sin
-resumen. Mantener el seguimiento en la issue #29 hasta contar con una corrida
-local concluyente. La prueba Windows limpio/wheelhouse continua diferida a P6;
-no se habilita el motor productivo ni se cambia main.
+resultado. Los checks CI del PR #28 (`feasibility`, `linkage`, `regression`)
+quedaron verdes. Validacion final: `python -m pytest engine\python` — 943
+aprobados, 54 omitidos y ningun fallo (997 casos, 1916.47 s); las omisiones
+corresponden a ejecuciones legacy explicitas y a privilegios symlink no
+disponibles en Windows. El test PowerShell `budget.tests.ps1` y sus ocho
+aserciones tambien pasan en P6. La issue #29 se cerro con esta evidencia. La
+prueba Windows limpio/wheelhouse continua diferida a P6; no se habilita el
+motor productivo ni se cambia main.
+
+### P6 activa — primera equivalencia de presupuesto
+
+Rama `feat/py-p6-paridad`, basada en el merge `2313c74` de
+`integracion/python-engine`. `engine/python/contracts/python-parity.json`
+registra las ocho aserciones de `engine/tests/budget.tests.ps1`, vinculadas
+con pruebas Python y el SHA-256 del contrato PowerShell. Una prueba nueva
+cubre el rechazo de limites invalidos sin crear estado; `test_parity_contract.py`
+invalida la equivalencia si cambian las aserciones, el hash o desaparece una
+prueba referenciada.
+
+Verificacion de presupuesto: `python -m pytest
+engine\python\tests\test_core_budget.py
+engine\python\tests\test_parity_contract.py -q --tb=short` — 26 aprobados;
+`powershell -NoProfile -NonInteractive -File engine\tests\budget.tests.ps1`
+— ocho aserciones aprobadas. Este primer bloque no habilita selector
+`Engine=py`, corte ni retiro del motor PowerShell.
+
+`budget-integration.tests.ps1` y `queue.tests.ps1` añadidos a la matriz con
+hashes y todas sus aserciones vinculadas. Se cubren fallback
+sin segunda llamada al agotar presupuesto, chat agotado tras reintento y
+exclusion/reentrada/liberacion del lock Python entre operaciones y procesos.
+Verificacion: suites Python dirigidas — 146 aprobados, 1 omitido por symlink
+Windows; `budget-integration.tests.ps1` — 4/4; `queue.tests.ps1` — 6/6;
+`test_core_storage.py` + `test_parity_contract.py` — 23 aprobados, 1 omitido.
+`core.tests.ps1` se incorporo como equivalencia parcial: 28 de sus 32
+comprobaciones enlazan a pruebas Python existentes o nuevas; cuatro se dejan
+sin equivalencia porque dependen de metadatos de agentes del estado PS, de
+inspeccion del proceso PING.EXE, de `ErrorRecord` o de un formato de bitacora
+con campos de agentes que Python no registra. Se agrego una prueba de cola que
+cubre orden, plantilla, etapa, riesgo y vaciado; y el E2E ahora verifica la
+version de motor en la bitacora. Verificacion: `core.tests.ps1` — 32/32;
+regresion Python dirigida — 51 aprobados en 167.97 s; `git diff --check` —
+limpio. El puente Diseño→Desarrollo se verifico completo: specs Aprobada e
+Implementada inician en build, las Borrador/inexistentes esperan sin bloquear
+otras tareas, y urgente/hotfix no omiten aprobacion. `bridge.tests.ps1` — 16
+comprobaciones aprobadas; `python -m pytest
+engine\python\tests\test_core_selection.py
+engine\python\tests\test_parity_contract.py -q --tb=short` — 49 aprobados.
+En total, 5 de 49 suites legacy tienen entradas en la matriz (4 completas y
+1 parcial), con 61 de 65 comprobaciones indexadas enlazadas; 44 suites aun
+no tienen registro de paridad. `contract.tests.ps1` se añade parcialmente:
+13 de 16 comprobaciones se enlazan, incluidos retry de reviewer valido,
+resolucion de specs y contexto estable/ordenado/limitado. Se documentan como
+diferencias, sin equiparar, los resultados legacy que convierten respuestas
+malformadas en `ok=false`/`ready=false`; Python rechaza esos contratos y falla
+cerrado. Verificacion: `contract.tests.ps1` — 16/16; regresion Python
+enfocada — 7 aprobados; `git diff --check` — limpio. La matriz suma 6 de 49
+suites (4 completas, 2 parciales), 74 de 81 comprobaciones enlazadas y 43
+suites aun sin registro.
+
+`findings.tests.ps1` se incorpora parcialmente: las pruebas Python validan
+blockers confirmados, hallazgos no bloqueantes, deduplicacion, umbral/evidencia,
+refutacion independiente y feedback legacy. Se amplio el contrato de
+verificacion para conservar el motivo de una refutacion y el diario ahora
+registra el veredicto original del reviewer aun si un finding confirmado
+prevalece. Cuatro puntos no se declaran equivalentes: version de agente en el
+estado PS; el comportamiento del verificador malformado (Python falla cerrado);
+y la ausencia del JSON/resumen cuando no hay lineas `HALLAZGO` (Python guarda
+auditoria estructurada). Verificacion: `findings.tests.ps1` — 22/22;
+regresion Python dirigida — 8 aprobados; `git diff --check` — limpio. La matriz
+suma 7 de 49 suites (4 completas, 3 parciales), 92 de 103 comprobaciones
+enlazadas y 42 suites aun sin registro.
+
+`guard.tests.ps1` queda verificada de extremo a extremo: el escaneo de
+secretos evita llamar al revisor y bloquea con nota; una ruta protegida sube
+riesgo y conserva rama sin merge; un cambio limpio sigue con riesgo bajo.
+Verificacion: `guard.tests.ps1` — 11/11; pruebas Python enfocadas + contrato
+de matriz — 4 aprobados; `git diff --check` — limpio. La matriz registra 8 de
+49 suites (5 completas, 3 parciales), 103 de 114 comprobaciones enlazadas y
+41 suites aun sin registro. Ninguna de estas equivalencias activa el motor
+Python en produccion.
+
+`shared.tests.ps1` queda verificada completa: ownership en boveda compartida
+y privada, tareas legacy sin ProjectName, espera/manual/entorno, puerta de
+fase con tareas pendientes y bloqueadas, excepciones urgente/hotfix, tareas
+sin fase y dependencias completadas/descartadas. Verificacion:
+`shared.tests.ps1` — 22/22; `python -m pytest
+engine\python\tests\test_core_selection.py
+engine\python\tests\test_parity_contract.py -q --tb=short` — 56 aprobados;
+`git diff --check` — limpio. La matriz registra 9 de 49 suites (6 completas,
+3 parciales), con 136 de 136 verificaciones enlazadas; 40 suites siguen sin
+registro. El contrato de paridad fuerza hash y casos completos para declarar
+una suite verificada, pero esto no significa que la migracion P6 global haya
+terminado: corte, Windows limpio y otras puertas siguen bloqueados.
+
+`taskcontext.tests.ps1` se añade parcialmente: la paridad Python cubre que
+builder/reviewer reciben tarea y spec, que sin cambios no se llama al revisor,
+que una revision limpia pasa a gate, y el prompt de boveda solo admite lectura
+y no se ejecuta con tarea activa. Queda sin equivalencia exacta el texto
+humano concreto del motivo de bloqueo (Python conserva el codigo `sin-cambios`).
+Verificacion: `taskcontext.tests.ps1` — 16/16; regresion Python del contrato,
+pipeline y prompts — 26 aprobados; `git diff --check` — limpio. La matriz
+registra 10 de 49 suites (6 completas, 4 parciales), 151 de 152
+comprobaciones enlazadas; 39 suites aun sin registro.
+
+`review-integrity.tests.ps1` queda parcialmente mapeada: snapshot y restauracion
+del contenido, indice Git, referencias, worktree/target incluso tras excepcion,
+integridad del verificador, claims y renombres. Cuatro comprobaciones se
+mantienen sin equivalencia exacta: el agente Python no recibe Git de solo
+lectura; los claims Python difieren en el registro de `faltan/sobran` y
+feedback; y la fixture de cambios previos con claims completos aun requiere
+un caso dedicado. Durante la prueba de renombre se detecto que Git rechaza
+`git add --all` con pathspec de un origen ya eliminado bajo
+`--literal-pathspecs`; `Repository.commit_build` ahora separa archivos
+existentes y eliminaciones, aplicando `git update-index --remove` a estas
+ultimas. Verificacion: `review-integrity.tests.ps1` — 23/23; regresion Python
+de claims/renombre y `test_pipeline_repository.py` — 19 aprobados; contrato
+completo de paridad — 1 aprobado; `git diff --check` — limpio. Estado en ese
+bloque: 11 de 49 suites en la matriz (6 completas, 5 parciales), con 159 de
+175 comprobaciones enlazadas y 38 suites sin registro. El motor Python sigue
+experimental; no se habilita el corte ni se ejecutan proveedores reales.
+
+La suite Node
+`contrast.test.js` revela que el inventario no detectaba titulos de prueba
+entre backticks: se corrigio el extractor y ahora detecta sus seis pruebas
+nombradas (12 ejecuciones claro/oscuro). Su regresion Node paso 12/12; el
+contrato congelado se regenero y `test_contracts.py` lo verifica. El corte y el selector siguen
+bloqueados.
+
+`reviewer-independence.tests.ps1` queda parcialmente mapeada: la cobertura
+Python comprueba que feedback previo llega al builder y que ni la salida del
+builder, ni mensajes de commit, feedback previo o logs de tests contaminan
+los prompts del reviewer/verifier; tambien comprueba spec aprobada, diff real,
+herramientas de lectura y retorno de findings confirmados al builder. Se dejan
+sin equivalencia exacta dos diferencias intencionales: Python presenta el
+comando de tests, no resultados certificados previos, y bloquea un diff mayor
+que `MaxDiffChars` en vez de truncarlo. Verificacion: `reviewer-independence.tests.ps1`
+— aprobada; regresion Python dirigida + contrato — 4 aprobados;
+`git diff --check` — limpio. Estado P6: 12 de 49 suites (6 completas,
+6 parciales), 166 de 184 comprobaciones enlazadas; 18 sin equivalencia y
+37 suites sin registrar. El motor sigue experimental, sin llamadas reales ni
+corte de produccion.
 
 ### Requiere usuario
 
@@ -724,12 +858,14 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P1: integrado, PR #23** | Modelos Pydantic, configuracion por mapa compatible, cola, fases/dependencias, riesgo, bitacora, reservas/cuota y reanudacion | Lote P0+P1: 135 aprobados / 50 omitidos explicitamente; 88 casos P1 aprobados y CI verde. No acredita gate/providers/cierre P3 ni paridad de todas las suites |
 | **P2: integrado, PR #24** | PydanticAI, CLI existentes, API y Ollama; DPAPI, allowlist por rol, contabilidad/fallback | 82 casos P2 aprobados; lote P0-P2 217 aprobados / 50 omisiones explicitas; CI verde y merge solo a integracion. Fakes locales; USD desconocido no gratuito |
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
-| **P4: en desarrollo** | FastAPI local; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | CI d1b2f3c verde: 853/50 y replay 26. Vault-prompt en curso, sin exponer ejecucion parcial. Inventario 49 suites preservadas/ampliadas. Faltan otras acciones de consola y paridad; no habilitar produccion |
-| P5: CLI y extras | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | CLI/exit codes/reanudacion y payload minimo sin datos; nada automatico sin opt-in; instalacion offline reproducible |
-| P6: paridad y corte | Selector por proyecto `Engine=py|ps`, paquete firmado, rollback, metricas; Windows limpio, wheelhouse y paridad nativa en limpio diferidos de P0 | Todas las suites/aserciones portadas, fixtures, instalacion offline y smoke Windows limpio; no corte hasta superar PS; conserva rollback y proyectos |
+| **P4: integrado, PR #26** | FastAPI local experimental; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | PR #26 integrado solo en `integracion/python-engine`; CI Windows 914/50 y replay 26 verdes. No acredita paridad global ni habilita produccion |
+| **P5: integrado, PR #28** | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | PR #28 integrado solo en `integracion/python-engine`; 32 pruebas enfocadas, CI verde y suite Python final 943/54 sin fallos. Sin cuota real ni notificaciones externas |
+| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | Tres de 49 suites legacy y 18 aserciones tienen equivalencia registrada y validada. Las otras 46 suites siguen pendientes. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
 
 **P0 no acredita paridad:** `legacy-suites.json` congela hashes/aserciones y
-pytest ofrece su ejecucion legacy; cada suite sigue `python_parity: pending`.
+pytest ofrece su ejecucion legacy. La paridad se registra en
+`python-parity.json`; solo `budget.tests.ps1`, `budget-integration.tests.ps1`
+y `queue.tests.ps1` estan verificadas y el resto sigue pendiente.
 La cantidad inicial 19 PS + 23 Node era anterior: se descubren las 48 actuales,
 no se excluyen suites nuevas para encajar ese numero. Portar la implementacion
 de cada regla y su test corresponde a P1-P6.

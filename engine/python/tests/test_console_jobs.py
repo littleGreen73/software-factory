@@ -209,6 +209,23 @@ def test_context_shared_with_pipeline_preserves_limits_exclusions_and_normalized
     assert len(value) == 1000 + len("\n[contexto recortado]")
 
 
+def test_context_pack_is_deterministic_ordered_and_excludes_templates(store):
+    store.new("03_Arquitectura_y_Codigo/CONVENCIONES.md", "Conventions")
+    store.new("02_Requisitos_y_Consultoria/PRINCIPIOS.md", "Principles")
+    store.new("wiki/glosario.md", "Glossary")
+    store.new("03_Arquitectura_y_Codigo/DEC-00-template.md", "Template")
+    store.new("03_Arquitectura_y_Codigo/DEC-01-excluded.md", "Excluded")
+    store.new("03_Arquitectura_y_Codigo/DEC-02-decision.md", "Decision")
+    config = Configuration(ContextExclude=["DEC-01-excluded"])
+
+    first = context_pack(store.vault, config)
+    second = context_pack(store.vault, config)
+    assert first == second
+    assert first.index("CONVENCIONES") < first.index("PRINCIPIOS") < first.index("DEC-02")
+    assert all(value not in first for value in ("Template", "Excluded"))
+    assert "Decision" in first
+
+
 def test_oversized_context_fails_explicitly_instead_of_reading_unbounded_files(store):
     path = store.vault / "03_Arquitectura_y_Codigo" / "CONVENCIONES.md"
     path.write_bytes(b"x" * 1_600_001)

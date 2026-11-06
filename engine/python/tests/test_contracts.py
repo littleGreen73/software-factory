@@ -4,7 +4,7 @@ import json
 import pytest
 
 from factory_p0.contracts import ContractError, json_object, validate_observation
-from factory_p0.inventory import CONTRACTS, inventory
+from factory_p0.inventory import CONTRACTS, inventory, node_test_names
 
 CONTRACT = json.loads((CONTRACTS / "pipeline.json").read_text(encoding="utf-8"))
 
@@ -25,6 +25,15 @@ def test_malformed_stage_stdout_is_rejected(text):
 
 def test_powershell_bom_is_accepted():
     assert json_object("\ufeff{\"none\":true}") == {"none": True}
+
+
+def test_inventory_discovers_template_literal_node_test_names():
+    source = """
+        test('fixed name', () => {});
+        test("double quoted", () => {});
+        test(`${theme}: readable`, () => {});
+    """
+    assert node_test_names(source) == ["fixed name", "double quoted", "${theme}: readable"]
 
 
 def test_approval_cannot_stand_in_for_finish():

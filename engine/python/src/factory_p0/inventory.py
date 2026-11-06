@@ -16,6 +16,12 @@ def digest(path: Path) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def node_test_names(source: str) -> list[str]:
+    pattern = re.compile(r"\btest\(\s*(?:'([^']*)'|\"([^\"]*)\"|`([^`]*)`)")
+    return [next(value for value in match.groups() if value is not None)
+            for match in pattern.finditer(source)]
+
+
 def inventory(root: Path = ROOT) -> dict:
     suites = []
     for path in sorted((root / "engine" / "tests").iterdir()):
@@ -26,7 +32,7 @@ def inventory(root: Path = ROOT) -> dict:
             command = ["powershell", "-NoProfile", "-NonInteractive", "-File", str(path)]
         elif name.endswith(".test.js"):
             kind = "node"
-            assertions = re.findall(r"\btest\(\s*['\"]([^'\"]+)", path.read_text(encoding="utf-8-sig"))
+            assertions = node_test_names(path.read_text(encoding="utf-8-sig"))
             command = ["node", "--test", "--test-timeout=120000", str(path)]
         else:
             continue

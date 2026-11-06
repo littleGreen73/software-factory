@@ -31,6 +31,12 @@ def test_invalid_prompt_names_never_read_another_path(tmp_path, name):
     assert error.value.status == 400
 
 
+def test_missing_prompt_is_reported_as_not_found(tmp_path):
+    with pytest.raises(MarkdownError) as error:
+        vault_prompts.read(tmp_path, "missing.md")
+    assert error.value.status == 404
+
+
 def test_prompt_note_limits_keep_utf16_contract():
     assert vault_prompts.arguments(dict(prompt="wiki.md", nota="😀" * 150))["nota"] == "😀" * 150
     for args in (dict(prompt="wiki.md", nota="😀" * 151), dict(prompt="wiki.md", nota="\0"),

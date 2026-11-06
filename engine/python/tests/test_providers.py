@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -170,6 +171,33 @@ def test_fallback_only_quota_or_auth_and_each_attempt_accounted(setup, monkeypat
         router.invoke(tools, "data", invocation)
 
 
+def test_fallback_stops_when_shared_budget_is_exhausted(setup, monkeypatch):
+    tools, invocation = setup
+    invocation.config = Configuration(MaxCallsPerProject=1)
+    seen = []
+
+    def fake(config, tools, text, inv):
+        reservation = inv.reserve()
+        import time
+        inv.complete(reservation, config, time.monotonic())
+        seen.append(config.kind)
+        if config.kind == "claude":
+            raise ProviderPaused("cuota", "synthetic")
+        return "unexpected"
+
+    monkeypatch.setattr("factory_core.providers.invoke_cli", fake)
+    router = ProviderRouter(
+        [ProviderConfig(kind=kind, model="fake") for kind in ("claude", "codex")],
+        enabled=True,
+    )
+    with pytest.raises(ProviderPaused) as caught:
+        router.invoke(tools, "data", invocation)
+
+    assert caught.value.reason == "presupuesto"
+    assert seen == ["claude"]
+    assert invocation.ledger.read().total.calls == 1
+
+
 def test_invalid_marker_retry_is_counted_and_recorded(setup, monkeypatch):
     tools, invocation = setup
     count = 0
@@ -190,6 +218,24 @@ def test_invalid_marker_retry_is_counted_and_recorded(setup, monkeypatch):
     with pytest.raises(ProviderFailure):
         router.invoke_validated(tools, "data", invocation, lambda text: parse_result("reviewer", text))
     assert invocation.ledger.read().total.calls == 4
+
+
+def test_reviewer_contract_retries_malformed_output_then_parses_result(setup, monkeypatch):
+    tools, invocation = setup
+    answers = iter(("Todo parece bien.", "VEREDICTO: OK\nRIESGO: bajo"))
+    calls = []
+
+    def fake(config, workspace, text, inv):
+        calls.append(text)
+        return next(answers)
+
+    monkeypatch.setattr("factory_core.providers.invoke_cli", fake)
+    router = ProviderRouter([ProviderConfig(kind="claude", model="fake")], enabled=True)
+    result = router.invoke_validated(
+        tools, "review", invocation, lambda text: parse_result("reviewer", text)
+    )
+    assert result.ok and result.risk == "bajo"
+    assert len(calls) == 2
 
 
 @pytest.mark.parametrize("role", ["reviewer", "verifier", "chat", "triaje",
@@ -428,6 +474,7 @@ def test_prompt_version_and_additive_override(tmp_path):
     vault = tmp_path / "vault"
     (vault / "prompts").mkdir(parents=True)
     prompt = load_prompt(ROOT / "engine", vault, "reviewer")
+    assert "Seguridad (obligatorio)" in prompt.text
     (vault / "prompts" / "reviewer.override.md").write_text("extra")
     adjusted = load_prompt(ROOT / "engine", vault, "reviewer")
     assert prompt.version and prompt.hash != adjusted.hash
@@ -438,10 +485,18 @@ def test_prompt_version_and_additive_override(tmp_path):
         assert load_prompt(ROOT / "engine", vault, role).version
 
 
+def test_core_prompt_templates_are_versioned_and_security_scoped():
+    for role in ("spec_writer", "builder", "reviewer"):
+        prompt = (ROOT / "engine" / "prompts" / f"{role}.md").read_text(encoding="utf-8")
+        assert re.search(r"(?m)^<!--\s*prompt-version:\s*\d+\.\d+\.\d+\s*-->", prompt)
+        assert "Seguridad (obligatorio)" in prompt
+
+
 def test_typed_agent_contracts_are_legacy_compatible():
     assert parse_result("reviewer", "VEREDICTO: FALLOS\nRIESGO: alto").ok is False
     result = parse_result("verifier", "H1: REFUTADO | evidencia\nVERIFICACION: HECHA")
     assert result.findings == {"H1": "REFUTADO"}
+    assert result.reasons == {"H1": "evidencia"}
     assert parse_result("spec_writer", "RESULTADO: BLOQUEADA").blocked is True
     for role, text in [("builder", "claimed done"), ("reviewer", "VEREDICTO: OK"),
                        ("verifier", "H1: REFUTADO"), ("spec_writer", "approved"),

@@ -29,6 +29,22 @@ def test_native_next_replays_exact_output_and_state(case, tmp_path):
         assert actual == expected
 
 
+def test_queue_orders_tasks_ignores_template_and_preserves_risk():
+    documents = {
+        TASKS + "pending/_plantilla.md": "id: PLANTILLA",
+        TASKS + "pending/T-2-b.md": "id: T-2\nriesgo: alto",
+        TASKS + "pending/T-1-a.md": "id: T-1",
+    }
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.id == "T-1" and state.nextStage == "spec"
+    documents.pop(TASKS + "pending/T-1-a.md")
+    result, _ = select_next(documents, Configuration(), "test", "vault")
+    assert result.id == "T-2" and result.risk == "alto"
+    documents.pop(TASKS + "pending/T-2-b.md")
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.empty and state is None
+
+
 @pytest.mark.parametrize("case", [c for c in OBSERVATIONS if c["input"].get("state")],
                          ids=lambda c: c["name"])
 def test_accepts_legacy_state_without_dropping_metadata(case):
@@ -65,6 +81,105 @@ def test_manual_and_waiting_keep_earlier_phase_open():
     assert result.esperaFase == {"T-3": "fase F1 sin terminar"}
 
 
+def test_shared_vault_selects_only_owned_tasks_and_reports_skipped_rows():
+    documents = {
+        TASKS + "pending/T-1-ajena.md": "id: T-1\nproyecto: cribaengine",
+        TASKS + "pending/T-2-sin.md": "id: T-2",
+        TASKS + "pending/T-3-mia.md": "id: T-3\nproyecto: criba",
+    }
+    result, state = select_next(documents, Configuration(ProjectName="criba", SharedVault=True),
+                                "test", "vault")
+    assert result.id == "T-3" and state.id == "T-3"
+    documents.pop(TASKS + "pending/T-3-mia.md")
+    result, state = select_next(documents, Configuration(ProjectName="criba", SharedVault=True),
+                                "test", "vault")
+    assert result.empty and result.ajenas == 1 and result.sinProyecto == ["T-2"]
+    assert state is None
+
+
+def test_private_and_legacy_project_queues_keep_owner_compatibility():
+    documents = {
+        TASKS + "pending/T-1-ajena.md": "id: T-1\nproyecto: otro",
+        TASKS + "pending/T-2-sin.md": "id: T-2",
+    }
+    result, state = select_next(documents, Configuration(ProjectName="criba"), "test", "vault")
+    assert result.id == "T-2" and state.id == "T-2"
+    result, state = select_next(
+        {TASKS + "pending/T-1-x.md": "id: T-1\nproyecto: cualquiera"},
+        Configuration(), "test", "vault",
+    )
+    assert result.id == "T-1" and state.id == "T-1"
+
+
+def test_waiting_and_manual_tasks_are_reported_but_never_selected():
+    pending = TASKS + "pending/"
+    documents = {
+        pending + "T-1-pausada.md": "id: T-1\nen_espera: true",
+        pending + "T-2-libre.md": "id: T-2",
+    }
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.id == "T-2" and state.id == "T-2"
+    documents.pop(pending + "T-2-libre.md")
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.empty and result.enEspera == ["T-1"] and state is None
+
+    documents = {
+        pending + "T-1-mac.md": "id: T-1\nentorno: 🍎",
+        pending + "T-2-win.md": "id: T-2\nentorno: 🪟",
+    }
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.id == "T-2" and state.id == "T-2"
+    documents.pop(pending + "T-2-win.md")
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.empty and result.manuales == ["T-1"] and state is None
+
+
+def test_phase_gate_counts_open_waiting_and_blocked_tasks_and_releases_closed_phases():
+    pending = TASKS + "pending/"
+    blocked = TASKS + "blocked/"
+    done = TASKS + "done/"
+    discarded = TASKS + "discarded/"
+    phase1 = "origen: TEC-01 · F1 · X"
+    phase2 = "origen: TEC-01 · F2 · X"
+    documents = {
+        pending + "T-1-a.md": f"id: T-1\n{phase1}",
+        pending + "T-2-b.md": f"id: T-2\n{phase2}",
+    }
+    assert select_next(documents, Configuration(), "test", "vault")[0].id == "T-1"
+
+    documents[pending + "T-1-a.md"] += "\nen_espera: true"
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.empty and result.esperaFase == {"T-2": "fase F1 sin terminar"} and state is None
+    documents.pop(pending + "T-1-a.md")
+    documents[blocked + "T-1-a.md"] = f"id: T-1\n{phase1}"
+    assert select_next(documents, Configuration(), "test", "vault")[0].esperaFase == {
+        "T-2": "fase F1 sin terminar"
+    }
+
+    documents.pop(blocked + "T-1-a.md")
+    documents[done + "T-1-a.md"] = f"id: T-1\n{phase1}"
+    documents[discarded + "T-0-a.md"] = f"id: T-0\n{phase1}"
+    assert select_next(documents, Configuration(), "test", "vault")[0].id == "T-2"
+
+
+@pytest.mark.parametrize("flag", ["prioridad: urgente", "tipo: hotfix"])
+def test_fast_task_bypasses_phase_gate_but_phase_less_task_is_not_blocked(flag):
+    pending = TASKS + "pending/"
+    blocked = TASKS + "blocked/"
+    phase1 = "origen: TEC-01 · F1 · X"
+    phase2 = "origen: TEC-01 · F2 · X"
+    result, _ = select_next({
+        blocked + "T-1-a.md": f"id: T-1\n{phase1}",
+        pending + "T-2-b.md": f"id: T-2\n{phase2}\n{flag}",
+    }, Configuration(), "test", "vault")
+    assert result.id == "T-2"
+    result, _ = select_next({
+        blocked + "T-1-a.md": f"id: T-1\n{phase1}",
+        pending + "T-3-sinfase.md": "id: T-3",
+    }, Configuration(), "test", "vault")
+    assert result.id == "T-3"
+
+
 def test_priority_self_done_and_discarded_dependencies():
     documents = {
         TASKS + "pending/T-1-x.md": "id: T-1",
@@ -78,6 +193,22 @@ def test_priority_self_done_and_discarded_dependencies():
     assert select_next(documents, Configuration(), "test", "vault")[0].id == "T-1"
 
 
+def test_dependency_gate_skips_ready_predecessor_and_releases_only_resolved_dependencies():
+    pending = TASKS + "pending/"
+    documents = {
+        pending + "T-4-dep.md": "id: T-4\n(Depende de: T-5, T-6 · RF: —)",
+        pending + "T-5-x.md": "id: T-5\norigen: TEC-01 · F1 · X",
+    }
+    assert select_next(documents, Configuration(), "test", "vault")[0].id == "T-5"
+    documents.pop(pending + "T-5-x.md")
+    documents[TASKS + "done/T-5-x.md"] = "id: T-5"
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.empty and state is None
+    assert result.esperaDepende == {"T-4": "depende de T-6"}
+    documents[TASKS + "discarded/T-6-x.md"] = ""
+    assert select_next(documents, Configuration(), "test", "vault")[0].id == "T-4"
+
+
 def test_parser_matches_powershell_case_insensitive_keys():
     task = parse_task(TASKS + "pending/T-1.md",
                       'ID: T-1\nORIGEN: TEC f2\nRIESGO: ALTO\nPROYECTO: "DEMO"')
@@ -89,6 +220,44 @@ def test_implemented_spec_accepted_missing_spec_waits():
     assert select_next(documents, Configuration(), "test", "vault")[0].waiting
     documents[SPECS + "SPEC-001-x.md"] = "**Estado**: Implementada"
     assert select_next(documents, Configuration(), "test", "vault")[1].nextStage == "build"
+
+
+@pytest.mark.parametrize("status", ["Aprobada", "Implementada"])
+def test_linked_approved_spec_starts_at_build_with_design_origin(status):
+    task_path = TASKS + "pending/T-1-a.md"
+    spec_path = SPECS + "SPEC-007-prueba.md"
+    result, state = select_next({
+        task_path: "id: T-1\nspec: SPEC-007",
+        spec_path: f"**Estado**: {status}",
+    }, Configuration(), "test", "vault")
+    assert result.id == "T-1" and result.spec == spec_path
+    assert state.nextStage == "build" and state.spec == spec_path
+    assert state.specSource == "diseño"
+
+
+def test_draft_spec_waits_without_blocking_next_task_or_disappearing():
+    first = TASKS + "pending/T-1-a.md"
+    second = TASKS + "pending/T-2-b.md"
+    documents = {
+        first: "id: T-1\nspec: SPEC-009",
+        second: "id: T-2",
+        SPECS + "SPEC-009-prueba.md": "**Estado**: Borrador",
+    }
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.id == "T-2" and state.nextStage == "spec"
+    assert first in documents
+    documents.pop(second)
+    result, state = select_next(documents, Configuration(), "test", "vault")
+    assert result.empty and result.waiting == ["T-1"] and state is None
+
+
+@pytest.mark.parametrize("flag", ["prioridad: urgente", "tipo: hotfix"])
+def test_fast_task_does_not_bypass_spec_approval(flag):
+    result, state = select_next({
+        TASKS + "pending/T-1-a.md": f"id: T-1\nspec: SPEC-009\n{flag}",
+        SPECS + "SPEC-009-prueba.md": "**Estado**: Borrador",
+    }, Configuration(), "test", "vault")
+    assert result.empty and result.waiting == ["T-1"] and state is None
 
 
 @pytest.mark.parametrize("value", [-1, "NaN", "Infinity", True, "1,5", [], "1.5"])

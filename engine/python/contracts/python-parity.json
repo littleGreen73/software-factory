@@ -1,0 +1,825 @@
+{
+  "schema": 1,
+  "suites": [
+    {
+      "path": "engine/tests/budget.tests.ps1",
+      "sha256": "4b5b3fe797b313a383fadb98021c8a2d9a83649574a507672227c5c681ccbe4d",
+      "status": "verified",
+      "cases": [
+        {
+          "legacy_assertion": "reintentos cuentan y el limite persiste",
+          "python_test": "test_core_budget.py::test_budget_replays_legacy_caps_retries_unknown_and_chat"
+        },
+        {
+          "legacy_assertion": "chat y prompts cuentan contra el limite de proyecto",
+          "python_test": "test_core_budget.py::test_budget_replays_legacy_caps_retries_unknown_and_chat"
+        },
+        {
+          "legacy_assertion": "coste desconocido no se trata como cero",
+          "python_test": "test_core_budget.py::test_budget_replays_legacy_caps_retries_unknown_and_chat"
+        },
+        {
+          "legacy_assertion": "reserva y medicion acumuladas",
+          "python_test": "test_core_budget.py::test_budget_replays_legacy_caps_retries_unknown_and_chat"
+        },
+        {
+          "legacy_assertion": "configuracion invalida se rechaza",
+          "python_test": "test_core_budget.py::test_invalid_budget_configuration_is_rejected_without_state"
+        },
+        {
+          "legacy_assertion": "una reserva interrumpida conserva coste desconocido al reiniciar",
+          "python_test": "test_core_budget.py::test_crash_reservation_remains_unknown_after_restart"
+        },
+        {
+          "legacy_assertion": "dos procesos concurrentes no superan una llamada autorizada",
+          "python_test": "test_core_budget.py::test_separate_python_processes_share_budget"
+        },
+        {
+          "legacy_assertion": "contador corrupto no reinicia el presupuesto",
+          "python_test": "test_core_budget.py::test_corrupt_budget_fails_closed_without_reset"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/budget-integration.tests.ps1",
+      "sha256": "830efcf00bcb975422b69563e1bbc83e40bf44eeef83e99307d3b4d60c9b6f86",
+      "status": "verified",
+      "cases": [
+        {
+          "legacy_assertion": "el reintento se detiene antes de invocar el proveedor",
+          "python_test": "test_providers.py::test_tool_round_quota_does_not_make_second_request"
+        },
+        {
+          "legacy_assertion": "reanudar no reinicia el contador",
+          "python_test": "test_core_storage.py::test_quota_pause_persists_and_resume_never_refunds_calls"
+        },
+        {
+          "legacy_assertion": "el fallback comparte el presupuesto",
+          "python_test": "test_providers.py::test_fallback_stops_when_shared_budget_is_exhausted"
+        },
+        {
+          "legacy_assertion": "el chat muestra presupuesto agotado y no invoca otra llamada",
+          "python_test": "test_chat_runtime.py::test_native_project_quota_stops_tool_round_and_stays_exhausted_after_retry"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/queue.tests.ps1",
+      "sha256": "19ab488fdf7dec7c0ca612e164d31fb867608425f9f88e1b4b26af6b6c4bd4f8",
+      "status": "verified",
+      "cases": [
+        {
+          "legacy_assertion": "run.ps1 mantiene la exclusión durante toda la tarea",
+          "python_test": "test_core_storage.py::test_separate_python_processes_serialize_engine_operations"
+        },
+        {
+          "legacy_assertion": "las etapas directas del motor también usan la cola",
+          "python_test": "test_core_storage.py::test_same_core_operation_reuses_its_lock_but_other_core_cannot"
+        },
+        {
+          "legacy_assertion": "dos procesos adquieren el lock en serie, sin solaparse",
+          "python_test": "test_core_storage.py::test_separate_python_processes_serialize_engine_operations"
+        },
+        {
+          "legacy_assertion": "el lock se libera al terminar cada ejecución",
+          "python_test": "test_core_storage.py::test_same_process_exclusion_and_release"
+        },
+        {
+          "legacy_assertion": "run.ps1 puede llamar etapas internas mientras mantiene la cola",
+          "python_test": "test_core_storage.py::test_same_core_operation_reuses_its_lock_but_other_core_cannot"
+        },
+        {
+          "legacy_assertion": "run.ps1 restaura el propietario anterior de la cola",
+          "python_test": "test_core_storage.py::test_same_core_operation_reuses_its_lock_but_other_core_cannot"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/core.tests.ps1",
+      "sha256": "3c5e6d4167e325a87614844c2ca69ef1edf6e5cb20ed4c4d62f3779827f646cb",
+      "status": "partial",
+      "cases": [
+        {
+          "legacy_assertion": "$a lleva prompt-version",
+          "python_test": "test_providers.py::test_core_prompt_templates_are_versioned_and_security_scoped"
+        },
+        {
+          "legacy_assertion": "$a lleva la sección de seguridad",
+          "python_test": "test_providers.py::test_core_prompt_templates_are_versioned_and_security_scoped"
+        },
+        {
+          "legacy_assertion": "cabecera con versión y hash",
+          "python_test": "test_console_jobs.py::test_native_prompt_and_project_context_need_no_target_repository"
+        },
+        {
+          "legacy_assertion": "el marcador de versión no llega al agente",
+          "python_test": "test_providers.py::test_prompt_version_and_additive_override"
+        },
+        {
+          "legacy_assertion": "override detectado",
+          "python_test": "test_console_jobs.py::test_native_prompt_and_project_context_need_no_target_repository"
+        },
+        {
+          "legacy_assertion": "incluye el ajuste del proyecto",
+          "python_test": "test_console_jobs.py::test_native_prompt_and_project_context_need_no_target_repository"
+        },
+        {
+          "legacy_assertion": "conserva las reglas base (seguridad)",
+          "python_test": "test_providers.py::test_prompt_version_and_additive_override"
+        },
+        {
+          "legacy_assertion": "el hash cambia con el ajuste",
+          "python_test": "test_providers.py::test_prompt_version_and_additive_override"
+        },
+        {
+          "legacy_assertion": "agents.reviewer = versión, hash y modelo",
+          "unmapped_reason": "El formato de estado PowerShell no tiene equivalente en el contrato de ejecución Python; trazas de proveedor/modelo son un formato distinto."
+        },
+        {
+          "legacy_assertion": "la ejecución registra la versión del motor",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        },
+        {
+          "legacy_assertion": "toma T-1 primero",
+          "python_test": "test_core_selection.py::test_queue_orders_tasks_ignores_template_and_preserves_risk"
+        },
+        {
+          "legacy_assertion": "ignora _plantilla",
+          "python_test": "test_core_selection.py::test_queue_orders_tasks_ignores_template_and_preserves_risk"
+        },
+        {
+          "legacy_assertion": "nextStage = spec",
+          "python_test": "test_core_selection.py::test_queue_orders_tasks_ignores_template_and_preserves_risk"
+        },
+        {
+          "legacy_assertion": "después T-2 con riesgo alto",
+          "python_test": "test_core_selection.py::test_queue_orders_tasks_ignores_template_and_preserves_risk"
+        },
+        {
+          "legacy_assertion": "cola vacía",
+          "python_test": "test_core_selection.py::test_queue_orders_tasks_ignores_template_and_preserves_risk"
+        },
+        {
+          "legacy_assertion": "verde: passed",
+          "python_test": "test_pipeline.py::test_bootstrap_runs_before_tests_without_modifying_reviewed_tree"
+        },
+        {
+          "legacy_assertion": "verde: nextStage = finish",
+          "python_test": "test_pipeline.py::test_bootstrap_runs_before_tests_without_modifying_reviewed_tree"
+        },
+        {
+          "legacy_assertion": "rojo: passed = false",
+          "python_test": "test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real"
+        },
+        {
+          "legacy_assertion": "rojo: vuelve a build",
+          "python_test": "test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real"
+        },
+        {
+          "legacy_assertion": "rojo con vueltas agotadas: exhausted",
+          "python_test": "test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real"
+        },
+        {
+          "legacy_assertion": "y pasa a block",
+          "python_test": "test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real"
+        },
+        {
+          "legacy_assertion": "timeout = true y passed = false",
+          "python_test": "test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real"
+        },
+        {
+          "legacy_assertion": "cortó mucho antes de que acabara el comando (< 100 s, tardó $([int]$sw.Elapsed.TotalSeconds) s)",
+          "python_test": "test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real"
+        },
+        {
+          "legacy_assertion": "no queda ningún ping huérfano",
+          "unmapped_reason": "La verificación de proceso PING.EXE huérfano es específica del harness PowerShell; la prueba Python de timeout no inspecciona procesos descendientes."
+        },
+        {
+          "legacy_assertion": "ningún ErrorRecord",
+          "unmapped_reason": "ErrorRecord es un tipo de salida exclusivo de PowerShell y no tiene resultado semántico equivalente en Python."
+        },
+        {
+          "legacy_assertion": "el worktree se recreó",
+          "python_test": "test_pipeline_repository.py::test_worktree_idempotence_and_existing_branch_recovery"
+        },
+        {
+          "legacy_assertion": "build devuelve ready",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        },
+        {
+          "legacy_assertion": "result = merge",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        },
+        {
+          "legacy_assertion": "el merge llegó a main",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        },
+        {
+          "legacy_assertion": "tarea en done",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        },
+        {
+          "legacy_assertion": "bitácora anota versión del motor y agentes",
+          "unmapped_reason": "El diario Python registra la versión del motor, pero no agrega metadatos de agentes en el formato exigido por la suite PowerShell."
+        },
+        {
+          "legacy_assertion": "estado limpio",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/bridge.tests.ps1",
+      "sha256": "ffee9179511d1ba06574a7fb816b2cfd9f141b760a05d6d3347716cfc3c9ade4",
+      "status": "verified",
+      "cases": [
+        {
+          "legacy_assertion": "toma la tarea T-1",
+          "python_test": "test_core_selection.py::test_linked_approved_spec_starts_at_build_with_design_origin"
+        },
+        {
+          "legacy_assertion": "devuelve la ruta de la spec",
+          "python_test": "test_core_selection.py::test_linked_approved_spec_starts_at_build_with_design_origin"
+        },
+        {
+          "legacy_assertion": "nextStage = build (sin spec_writer)",
+          "python_test": "test_core_selection.py::test_linked_approved_spec_starts_at_build_with_design_origin"
+        },
+        {
+          "legacy_assertion": "state.spec rellenado",
+          "python_test": "test_core_selection.py::test_linked_approved_spec_starts_at_build_with_design_origin"
+        },
+        {
+          "legacy_assertion": "origen = diseño",
+          "python_test": "test_core_selection.py::test_linked_approved_spec_starts_at_build_with_design_origin"
+        },
+        {
+          "legacy_assertion": "se toma",
+          "python_test": "test_core_selection.py::test_implemented_spec_accepted_missing_spec_waits"
+        },
+        {
+          "legacy_assertion": "salta T-1 y toma T-2",
+          "python_test": "test_core_selection.py::test_draft_spec_waits_without_blocking_next_task_or_disappearing"
+        },
+        {
+          "legacy_assertion": "T-2 sigue el camino normal (spec)",
+          "python_test": "test_core_selection.py::test_draft_spec_waits_without_blocking_next_task_or_disappearing"
+        },
+        {
+          "legacy_assertion": "T-1 no se bloquea: sigue en pending",
+          "python_test": "test_core_selection.py::test_draft_spec_waits_without_blocking_next_task_or_disappearing"
+        },
+        {
+          "legacy_assertion": "sin más tareas: cola vacía",
+          "python_test": "test_core_selection.py::test_draft_spec_waits_without_blocking_next_task_or_disappearing"
+        },
+        {
+          "legacy_assertion": "informa de T-1 esperando",
+          "python_test": "test_core_selection.py::test_draft_spec_waits_without_blocking_next_task_or_disappearing"
+        },
+        {
+          "legacy_assertion": "$flag sigue esperando la spec",
+          "python_test": "test_core_selection.py::test_fast_task_does_not_bypass_spec_approval"
+        },
+        {
+          "legacy_assertion": "$flag no crea estado de ejecución",
+          "python_test": "test_core_selection.py::test_fast_task_does_not_bypass_spec_approval"
+        },
+        {
+          "legacy_assertion": "cola vacía con T-1 esperando",
+          "python_test": "test_core_selection.py::test_implemented_spec_accepted_missing_spec_waits"
+        },
+        {
+          "legacy_assertion": "se toma y empieza por spec",
+          "python_test": "test_core_selection.py::test_queue_orders_tasks_ignores_template_and_preserves_risk"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/contract.tests.ps1",
+      "sha256": "ea8ce9a5d538df7e8179f0706a327d468bbd4e107053fba84d026ff0aeb3260a",
+      "status": "partial",
+      "cases": [
+        {
+          "legacy_assertion": "ok = true tras el reintento",
+          "python_test": "test_providers.py::test_reviewer_contract_retries_malformed_output_then_parses_result"
+        },
+        {
+          "legacy_assertion": "risk = bajo",
+          "python_test": "test_providers.py::test_reviewer_contract_retries_malformed_output_then_parses_result"
+        },
+        {
+          "legacy_assertion": "ok = false",
+          "unmapped_reason": "El caso legacy convierte una respuesta malformada en ok=false; Python detiene la invocacion por contrato invalido y no fabrica un resultado de revision."
+        },
+        {
+          "legacy_assertion": "no agota vueltas con la primera",
+          "unmapped_reason": "La politica de vueltas para respuesta malformada no tiene un resultado Python equivalente: se pausa/falla cerrada en la validacion del proveedor."
+        },
+        {
+          "legacy_assertion": "ruta inexistente = blocked",
+          "python_test": "test_pipeline.py::test_spec_writer_result_blocks_missing_spec_and_accepts_existing_spec"
+        },
+        {
+          "legacy_assertion": "ruta real = no blocked",
+          "python_test": "test_pipeline.py::test_spec_writer_result_blocks_missing_spec_and_accepts_existing_spec"
+        },
+        {
+          "legacy_assertion": "sin marcador = ready false",
+          "unmapped_reason": "Una respuesta builder sin marcador en Python lanza error de contrato; no retorna un resultado ready=false."
+        },
+        {
+          "legacy_assertion": "con marcador = ready true",
+          "python_test": "test_pipeline.py::test_native_stage_json_matches_four_frozen_legacy_observations"
+        },
+        {
+          "legacy_assertion": "incluye CONVENCIONES",
+          "python_test": "test_console_jobs.py::test_context_shared_with_pipeline_preserves_limits_exclusions_and_normalized_newlines"
+        },
+        {
+          "legacy_assertion": "incluye PRINCIPIOS",
+          "python_test": "test_console_jobs.py::test_context_pack_is_deterministic_ordered_and_excludes_templates"
+        },
+        {
+          "legacy_assertion": "incluye la DEC",
+          "python_test": "test_console_jobs.py::test_context_pack_is_deterministic_ordered_and_excludes_templates"
+        },
+        {
+          "legacy_assertion": "CONVENCIONES va antes que PRINCIPIOS",
+          "python_test": "test_console_jobs.py::test_context_pack_is_deterministic_ordered_and_excludes_templates"
+        },
+        {
+          "legacy_assertion": "excluye la plantilla DEC-00",
+          "python_test": "test_console_jobs.py::test_context_pack_is_deterministic_ordered_and_excludes_templates"
+        },
+        {
+          "legacy_assertion": "excluye la DEC-01 genérica",
+          "python_test": "test_console_jobs.py::test_context_pack_is_deterministic_ordered_and_excludes_templates"
+        },
+        {
+          "legacy_assertion": "misma salida en dos ejecuciones",
+          "python_test": "test_console_jobs.py::test_context_pack_is_deterministic_ordered_and_excludes_templates"
+        },
+        {
+          "legacy_assertion": "respeta el tope de tamaño",
+          "python_test": "test_console_jobs.py::test_context_shared_with_pipeline_preserves_limits_exclusions_and_normalized_newlines"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/findings.tests.ps1",
+      "sha256": "c57e5ed77c6af399ab00aa700ac8189793245f29c051ac50a404a863405dd0b3",
+      "status": "partial",
+      "cases": [
+        {
+          "legacy_assertion": "ok = false",
+          "python_test": "test_pipeline.py::test_confirmed_blocker_overrides_reviewer_ok_and_persists_feedback"
+        },
+        {
+          "legacy_assertion": "resumen en la salida",
+          "python_test": "test_pipeline.py::test_confirmed_blocker_overrides_reviewer_ok_and_persists_feedback"
+        },
+        {
+          "legacy_assertion": "json con 1 confirmado",
+          "python_test": "test_pipeline.py::test_confirmed_blocker_overrides_reviewer_ok_and_persists_feedback"
+        },
+        {
+          "legacy_assertion": "feedback con el hallazgo y su arreglo",
+          "python_test": "test_pipeline.py::test_confirmed_blocker_overrides_reviewer_ok_and_persists_feedback"
+        },
+        {
+          "legacy_assertion": "resumen en el estado",
+          "python_test": "test_pipeline.py::test_confirmed_blocker_overrides_reviewer_ok_and_persists_feedback"
+        },
+        {
+          "legacy_assertion": "ok = true",
+          "python_test": "test_pipeline.py::test_nonblocking_findings_leave_review_approved_without_feedback"
+        },
+        {
+          "legacy_assertion": "sin feedback",
+          "python_test": "test_pipeline.py::test_nonblocking_findings_leave_review_approved_without_feedback"
+        },
+        {
+          "legacy_assertion": "veredicto del reviewer registrado",
+          "python_test": "test_pipeline.py::test_nonblocking_findings_leave_review_approved_without_feedback"
+        },
+        {
+          "legacy_assertion": "4 reportados -> 3 únicos",
+          "python_test": "test_pipeline.py::test_findings_dedupe_repeated_blocker_and_downgrade_unsupported_candidates"
+        },
+        {
+          "legacy_assertion": "solo 1 confirmado",
+          "python_test": "test_pipeline.py::test_findings_dedupe_repeated_blocker_and_downgrade_unsupported_candidates"
+        },
+        {
+          "legacy_assertion": "los dudosos bajan a should-fix",
+          "python_test": "test_pipeline.py::test_findings_dedupe_repeated_blocker_and_downgrade_unsupported_candidates"
+        },
+        {
+          "legacy_assertion": "ok = true",
+          "python_test": "test_pipeline.py::test_blocker_verifier_independent_and_refutation_explicit"
+        },
+        {
+          "legacy_assertion": "1 refutado, 0 confirmados, verificado",
+          "python_test": "test_pipeline.py::test_blocker_verifier_independent_and_refutation_explicit"
+        },
+        {
+          "legacy_assertion": "motivo guardado",
+          "python_test": "test_pipeline.py::test_blocker_verifier_independent_and_refutation_explicit"
+        },
+        {
+          "legacy_assertion": "versión del verificador registrada",
+          "unmapped_reason": "El estado Python no conserva metadatos de version/hash/modelo de agentes con la estructura agents del motor PowerShell."
+        },
+        {
+          "legacy_assertion": "ok = false",
+          "unmapped_reason": "Un verificador malformado provoca fallo de contrato Python; no se convierte silenciosamente en confirmacion como hace el fallback legacy."
+        },
+        {
+          "legacy_assertion": "confirmado",
+          "python_test": "test_pipeline.py::test_confirmed_blocker_overrides_reviewer_ok_and_persists_feedback"
+        },
+        {
+          "legacy_assertion": "ok = false",
+          "python_test": "test_pipeline.py::test_legacy_reviewer_without_findings_keeps_full_feedback_but_python_audits_empty_findings"
+        },
+        {
+          "legacy_assertion": "feedback con la salida completa",
+          "python_test": "test_pipeline.py::test_legacy_reviewer_without_findings_keeps_full_feedback_but_python_audits_empty_findings"
+        },
+        {
+          "legacy_assertion": "sin json de hallazgos",
+          "unmapped_reason": "Python mantiene un resumen JSON estructurado aunque la respuesta no incluya lineas HALLAZGO, para conservar trazabilidad."
+        },
+        {
+          "legacy_assertion": "sin resumen",
+          "unmapped_reason": "Python registra contadores vacios en state/hallazgos.json; el contrato de la UI nativa utiliza ese resumen estructurado."
+        },
+        {
+          "legacy_assertion": "ok = false y no verificado",
+          "python_test": "test_pipeline.py::test_confirmed_blocker_overrides_reviewer_ok_and_persists_feedback"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/guard.tests.ps1",
+      "sha256": "97c46a6dc001016dd3348d683d0bd8431da6b4b796db500b30028851377a6dba",
+      "status": "verified",
+      "cases": [
+        {
+          "legacy_assertion": "guard = secretos",
+          "python_test": "test_pipeline.py::test_secret_guard_does_not_send_content_to_reviewer"
+        },
+        {
+          "legacy_assertion": "exhausted = true",
+          "python_test": "test_pipeline.py::test_secret_guard_does_not_send_content_to_reviewer"
+        },
+        {
+          "legacy_assertion": "ok = false",
+          "python_test": "test_pipeline.py::test_secret_guard_does_not_send_content_to_reviewer"
+        },
+        {
+          "legacy_assertion": "nota en revisar/ con el motivo",
+          "python_test": "test_pipeline.py::test_secret_guard_does_not_send_content_to_reviewer"
+        },
+        {
+          "legacy_assertion": "guard = rutas-protegidas",
+          "python_test": "test_pipeline.py::test_protected_paths_raise_risk_without_auto_merge"
+        },
+        {
+          "legacy_assertion": "risk = alto",
+          "python_test": "test_pipeline.py::test_protected_paths_raise_risk_without_auto_merge"
+        },
+        {
+          "legacy_assertion": "cierre = pr-pendiente (no merge)",
+          "python_test": "test_pipeline.py::test_protected_paths_raise_risk_without_auto_merge"
+        },
+        {
+          "legacy_assertion": "rama factory/T-9 conservada",
+          "python_test": "test_pipeline.py::test_protected_paths_raise_risk_without_auto_merge"
+        },
+        {
+          "legacy_assertion": "sin guardia",
+          "python_test": "test_pipeline.py::test_clean_change_passes_review_with_low_risk_and_no_guard"
+        },
+        {
+          "legacy_assertion": "risk = bajo",
+          "python_test": "test_pipeline.py::test_clean_change_passes_review_with_low_risk_and_no_guard"
+        },
+        {
+          "legacy_assertion": "ok = true",
+          "python_test": "test_pipeline.py::test_clean_change_passes_review_with_low_risk_and_no_guard"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/shared.tests.ps1",
+      "sha256": "69dfe5daf16148d7d7fe7c5d6a7fcfb18c3c9a901fa8821785c523ebfa97c4f1",
+      "status": "verified",
+      "cases": [
+        {
+          "legacy_assertion": "toma T-3 (la suya) y salta la ajena y la que no dice de quién es",
+          "python_test": "test_core_selection.py::test_shared_vault_selects_only_owned_tasks_and_reports_skipped_rows"
+        },
+        {
+          "legacy_assertion": "cola vacía",
+          "python_test": "test_core_selection.py::test_shared_vault_selects_only_owned_tasks_and_reports_skipped_rows"
+        },
+        {
+          "legacy_assertion": "cuenta la tarea de otro proyecto",
+          "python_test": "test_core_selection.py::test_shared_vault_selects_only_owned_tasks_and_reports_skipped_rows"
+        },
+        {
+          "legacy_assertion": "avisa de la tarea sin proyecto",
+          "python_test": "test_core_selection.py::test_shared_vault_selects_only_owned_tasks_and_reports_skipped_rows"
+        },
+        {
+          "legacy_assertion": "no queda estado de tarea en curso",
+          "python_test": "test_core_selection.py::test_shared_vault_selects_only_owned_tasks_and_reports_skipped_rows"
+        },
+        {
+          "legacy_assertion": "salta la que dice otro proyecto y toma la que no dice ninguno",
+          "python_test": "test_core_selection.py::test_private_and_legacy_project_queues_keep_owner_compatibility"
+        },
+        {
+          "legacy_assertion": "toma la primera como antes",
+          "python_test": "test_core_selection.py::test_private_and_legacy_project_queues_keep_owner_compatibility"
+        },
+        {
+          "legacy_assertion": "salta la que está en espera y toma la siguiente",
+          "python_test": "test_core_selection.py::test_waiting_and_manual_tasks_are_reported_but_never_selected"
+        },
+        {
+          "legacy_assertion": "solo con tareas en espera: cola vacía y las nombra",
+          "python_test": "test_core_selection.py::test_waiting_and_manual_tasks_are_reported_but_never_selected"
+        },
+        {
+          "legacy_assertion": "no deja estado de tarea en curso",
+          "python_test": "test_core_selection.py::test_waiting_and_manual_tasks_are_reported_but_never_selected"
+        },
+        {
+          "legacy_assertion": "salta la de Mac y toma la de Windows",
+          "python_test": "test_core_selection.py::test_waiting_and_manual_tasks_are_reported_but_never_selected"
+        },
+        {
+          "legacy_assertion": "solo con tareas de Mac: cola vacía y las nombra como manuales",
+          "python_test": "test_core_selection.py::test_waiting_and_manual_tasks_are_reported_but_never_selected"
+        },
+        {
+          "legacy_assertion": "F1 abierta: toma T-1",
+          "python_test": "test_core_selection.py::test_phase_gate_counts_open_waiting_and_blocked_tasks_and_releases_closed_phases"
+        },
+        {
+          "legacy_assertion": "una tarea en espera de F1 mantiene F1 abierta: T-2 espera",
+          "python_test": "test_core_selection.py::test_phase_gate_counts_open_waiting_and_blocked_tasks_and_releases_closed_phases"
+        },
+        {
+          "legacy_assertion": "una bloqueada de F1 frena F2",
+          "python_test": "test_core_selection.py::test_phase_gate_counts_open_waiting_and_blocked_tasks_and_releases_closed_phases"
+        },
+        {
+          "legacy_assertion": "F1 hecha o descartada: F2 pasa",
+          "python_test": "test_core_selection.py::test_phase_gate_counts_open_waiting_and_blocked_tasks_and_releases_closed_phases"
+        },
+        {
+          "legacy_assertion": "urgente se salta la fase",
+          "python_test": "test_core_selection.py::test_fast_task_bypasses_phase_gate_but_phase_less_task_is_not_blocked"
+        },
+        {
+          "legacy_assertion": "hotfix se salta la fase",
+          "python_test": "test_core_selection.py::test_fast_task_bypasses_phase_gate_but_phase_less_task_is_not_blocked"
+        },
+        {
+          "legacy_assertion": "sin fase no se bloquea (aunque F1 siga abierta)",
+          "python_test": "test_core_selection.py::test_fast_task_bypasses_phase_gate_but_phase_less_task_is_not_blocked"
+        },
+        {
+          "legacy_assertion": "T-5 (sin dependencias) sale antes",
+          "python_test": "test_core_selection.py::test_dependency_gate_skips_ready_predecessor_and_releases_only_resolved_dependencies"
+        },
+        {
+          "legacy_assertion": "dependencia T-6 sin cerrar: espera",
+          "python_test": "test_core_selection.py::test_dependency_gate_skips_ready_predecessor_and_releases_only_resolved_dependencies"
+        },
+        {
+          "legacy_assertion": "dependencias hechas/descartadas: pasa",
+          "python_test": "test_core_selection.py::test_dependency_gate_skips_ready_predecessor_and_releases_only_resolved_dependencies"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/taskcontext.tests.ps1",
+      "sha256": "6a2b2f3cc35658384426e70818a4f74a6d0fb49032990986a0c607f04474b4de",
+      "status": "partial",
+      "cases": [
+        {
+          "legacy_assertion": "el builder ve MARCADOR-DE-TAREA-123",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        },
+        {
+          "legacy_assertion": "y también la spec",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        },
+        {
+          "legacy_assertion": "el reviewer ve MARCADOR-DE-TAREA-123",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        },
+        {
+          "legacy_assertion": "guard = sin-cambios y ok = false",
+          "python_test": "test_pipeline.py::test_review_with_no_changes_blocks_before_calling_reviewer"
+        },
+        {
+          "legacy_assertion": "nextStage = block",
+          "python_test": "test_pipeline.py::test_review_with_no_changes_blocks_before_calling_reviewer"
+        },
+        {
+          "legacy_assertion": "el motivo lo explica",
+          "unmapped_reason": "El comportamiento Python conserva el codigo estable `sin-cambios` en vez del mensaje en lenguaje natural que comprueba la suite PowerShell."
+        },
+        {
+          "legacy_assertion": "review ok",
+          "python_test": "test_pipeline.py::test_clean_change_passes_review_with_low_risk_and_no_guard"
+        },
+        {
+          "legacy_assertion": "nextStage = gate",
+          "python_test": "test_pipeline.py::test_clean_change_passes_review_with_low_risk_and_no_guard"
+        },
+        {
+          "legacy_assertion": "el agente recibe el texto del prompt",
+          "python_test": "test_vault_runtime.py::test_fake_sdk_readonly_tools_account_requests_and_apply_only_validated_batch"
+        },
+        {
+          "legacy_assertion": "y la indicación de la persona",
+          "python_test": "test_vault_runtime.py::test_fake_sdk_readonly_tools_account_requests_and_apply_only_validated_batch"
+        },
+        {
+          "legacy_assertion": "y sabe que el repo es de solo lectura",
+          "python_test": "test_vault_runtime.py::test_fake_sdk_readonly_tools_account_requests_and_apply_only_validated_batch"
+        },
+        {
+          "legacy_assertion": "la salida llega a la consola",
+          "python_test": "test_vault_runtime.py::test_fake_sdk_readonly_tools_account_requests_and_apply_only_validated_batch"
+        },
+        {
+          "legacy_assertion": "rechaza rutas raras",
+          "python_test": "test_vault_prompts.py::test_invalid_prompt_names_never_read_another_path"
+        },
+        {
+          "legacy_assertion": "rechaza los ajustes de agentes",
+          "python_test": "test_vault_prompts.py::test_invalid_prompt_names_never_read_another_path"
+        },
+        {
+          "legacy_assertion": "rechaza un prompt que no existe",
+          "python_test": "test_vault_prompts.py::test_missing_prompt_is_reported_as_not_found"
+        },
+        {
+          "legacy_assertion": "rechaza con una tarea en curso",
+          "python_test": "test_vault_runtime.py::test_active_task_is_checked_by_preview_and_worker_after_review"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/review-integrity.tests.ps1",
+      "sha256": "75164e3989a235531d57a71fbc37044c0b366d2a6920797a3f38afb6a5bcf805",
+      "status": "partial",
+      "cases": [
+        {
+          "legacy_assertion": "review fails and restores",
+          "python_test": "test_pipeline.py::test_reviewer_mutation_restored_and_blocks_even_on_error"
+        },
+        {
+          "legacy_assertion": "status restored",
+          "python_test": "test_pipeline_repository.py::test_snapshot_restores_content_index_refs_and_new_ignored_files"
+        },
+        {
+          "legacy_assertion": "index restored",
+          "python_test": "test_pipeline_repository.py::test_snapshot_restores_content_index_refs_and_new_ignored_files"
+        },
+        {
+          "legacy_assertion": "unstaged restored",
+          "python_test": "test_pipeline_repository.py::test_snapshot_restores_content_index_refs_and_new_ignored_files"
+        },
+        {
+          "legacy_assertion": "untracked restored",
+          "python_test": "test_pipeline_repository.py::test_snapshot_restores_content_index_refs_and_new_ignored_files"
+        },
+        {
+          "legacy_assertion": "ignored restored",
+          "python_test": "test_pipeline_repository.py::test_snapshot_restores_content_index_refs_and_new_ignored_files"
+        },
+        {
+          "legacy_assertion": "new file removed",
+          "python_test": "test_pipeline_repository.py::test_snapshot_restores_content_index_refs_and_new_ignored_files"
+        },
+        {
+          "legacy_assertion": "phase blocked",
+          "python_test": "test_pipeline.py::test_reviewer_mutation_restored_and_blocks_even_on_error"
+        },
+        {
+          "legacy_assertion": "commit restored",
+          "python_test": "test_pipeline_repository.py::test_snapshot_restores_content_index_refs_and_new_ignored_files"
+        },
+        {
+          "legacy_assertion": "branch restored",
+          "python_test": "test_pipeline_repository.py::test_snapshot_restores_content_index_refs_and_new_ignored_files"
+        },
+        {
+          "legacy_assertion": "verifier fails and restores",
+          "python_test": "test_pipeline.py::test_verifier_mutation_restores_worktree_and_target_even_when_it_raises"
+        },
+        {
+          "legacy_assertion": "read-only review accepted",
+          "unmapped_reason": "El agente Python no recibe herramientas Git ni shell de lectura; por ello no existe un caso equivalente que ejecute git status/diff desde el proceso del agente."
+        },
+        {
+          "legacy_assertion": "mutation restored even when agent throws",
+          "python_test": "test_pipeline.py::test_reviewer_mutation_restored_and_blocks_even_on_error"
+        },
+        {
+          "legacy_assertion": "file replaced with directory is restored",
+          "python_test": "test_pipeline_repository.py::test_snapshot_restores_file_replaced_by_directory"
+        },
+        {
+          "legacy_assertion": "matching normalized list accepted",
+          "python_test": "test_pipeline.py::test_claims_incomplete_with_uncommitted_changes_retries"
+        },
+        {
+          "legacy_assertion": "wrong claims rejected",
+          "python_test": "test_pipeline.py::test_claims_incomplete_with_uncommitted_changes_retries"
+        },
+        {
+          "legacy_assertion": "both differences recorded",
+          "unmapped_reason": "La verificacion Python rechaza cambios sin confirmar y conserva los paths declarados; no persiste el mismo par faltan/sobran del contrato PowerShell."
+        },
+        {
+          "legacy_assertion": "feedback explicit",
+          "unmapped_reason": "Python registra los claims y cambios sin confirmar como JSON en feedback, sin el marcador textual diff_matches_claims."
+        },
+        {
+          "legacy_assertion": "corrected claims accepted",
+          "python_test": "test_pipeline.py::test_claims_incomplete_with_uncommitted_changes_retries"
+        },
+        {
+          "legacy_assertion": "absent claims rejected",
+          "python_test": "test_pipeline.py::test_build_claims_without_file_list_exhaust_and_block"
+        },
+        {
+          "legacy_assertion": "exhausted claims block",
+          "python_test": "test_pipeline.py::test_build_claims_without_file_list_exhaust_and_block"
+        },
+        {
+          "legacy_assertion": "uncommitted changes rejected even with exact claims",
+          "unmapped_reason": "Python comprueba cambios sin confirmar tras hacer stage de los paths declarados; el escenario legacy de cambios preexistentes con lista completa no tiene una prueba equivalente."
+        },
+        {
+          "legacy_assertion": "renames declare both source and destination",
+          "python_test": "test_pipeline.py::test_build_claims_include_both_sides_of_rename"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/reviewer-independence.tests.ps1",
+      "sha256": "3f3b4c673023276aff4b22af3ade553a7ae20ce2c06005b2e5767b7689e36757",
+      "status": "partial",
+      "cases": [
+        {
+          "legacy_assertion": "el builder termina",
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit"
+        },
+        {
+          "legacy_assertion": "el feedback previo sí va al builder",
+          "python_test": "test_pipeline.py::test_review_prompts_exclude_builder_output_commit_feedback_and_test_logs"
+        },
+        {
+          "legacy_assertion": "$ag sin $m",
+          "python_test": "test_pipeline.py::test_review_prompts_exclude_builder_output_commit_feedback_and_test_logs"
+        },
+        {
+          "legacy_assertion": "$ag con la spec aprobada",
+          "python_test": "test_pipeline.py::test_review_prompts_exclude_builder_output_commit_feedback_and_test_logs"
+        },
+        {
+          "legacy_assertion": "$ag con el diff real",
+          "python_test": "test_pipeline.py::test_review_prompts_exclude_builder_output_commit_feedback_and_test_logs"
+        },
+        {
+          "legacy_assertion": "$ag con el estado de tests del motor",
+          "unmapped_reason": "El prompt Python incluye el comando de tests que ejecutara el motor, pero deliberadamente no afirma que haya resultados ya certificados; no equivale al bloque legacy de resultados."
+        },
+        {
+          "legacy_assertion": "$ag sin git log en sus herramientas",
+          "python_test": "test_providers.py::test_read_only_roles_never_receive_write_git_or_shell"
+        },
+        {
+          "legacy_assertion": "el feedback nuevo vuelve al builder",
+          "python_test": "test_pipeline.py::test_review_prompts_exclude_builder_output_commit_feedback_and_test_logs"
+        },
+        {
+          "legacy_assertion": "diff recortado",
+          "unmapped_reason": "Python bloquea la revision cuando el diff supera MaxDiffChars; no lo trunca para enviarlo, por lo que la politica legacy de recorte no tiene equivalencia."
+        }
+      ]
+    }
+  ]
+}

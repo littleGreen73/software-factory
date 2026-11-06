@@ -121,11 +121,16 @@ class Repository:
     def commit_build(self, worktree: Path, task: str, paths: list[str]):
         if self.branch(worktree) != self.task_branch(task):
             raise RepositoryError("Builder cambio la rama de trabajo")
+        existing, deleted = [], []
         for path in paths:
-            if confined(worktree, path).is_dir():
+            target = confined(worktree, path)
+            if target.is_dir():
                 raise RepositoryError("FICHEROS debe declarar archivos, no directorios")
-        if paths:
-            self.git("add", "--all", "--", *paths, cwd=worktree)
+            (existing if target.exists() else deleted).append(path)
+        if existing:
+            self.git("add", "--all", "--", *existing, cwd=worktree)
+        if deleted:
+            self.git("update-index", "--remove", "--", *deleted, cwd=worktree)
         if self.git("diff", "--cached", "--name-only", cwd=worktree).strip():
             self.git("-c", "commit.gpgsign=false", "commit", "-m",
                      f"factory: {task}", cwd=worktree)
