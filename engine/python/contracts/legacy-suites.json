@@ -684,7 +684,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\offline-package.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/optional-agents.tests.ps1",
@@ -764,7 +764,7 @@
         "-File",
         "{repo}\\engine\\tests\\pilot-e2e.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/plegables.test.js",
@@ -848,7 +848,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\project-backup.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/provconfig.test.js",
