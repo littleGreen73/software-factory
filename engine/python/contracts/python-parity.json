@@ -1378,35 +1378,35 @@
     {
       "path": "engine/tests/issue-reference.tests.ps1",
       "sha256": "27d6127c9f6dd9796d22ead13a093001f6bdf85f360a46900afe9c6856ff803d",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "qualified reference preserves owner and repository",
-          "unmapped_reason": "El runtime Python no implementa la extracción de referencias issue: para commits o PR; la publicación permanece fuera de su alcance."
+          "python_test": "test_parity_publication.py::test_issue_reference_qualified_preserves_owner_and_repository"
         },
         {
           "legacy_assertion": "reference to the current repository is concise",
-          "unmapped_reason": "La normalización a #N depende del repositorio destino de la publicación, una operación que el motor Python no ejecuta."
+          "python_test": "test_parity_publication.py::test_issue_reference_current_repository_is_concise"
         },
         {
           "legacy_assertion": "foreign issue remains repository-qualified",
-          "unmapped_reason": "La cualificación de incidencias externas pertenece a la composición de commits/PR del publicador legacy, no al runtime Python."
+          "python_test": "test_parity_publication.py::test_issue_reference_foreign_issue_stays_qualified"
         },
         {
           "legacy_assertion": "task without issue link has no reference",
-          "unmapped_reason": "Python no traduce metadatos de tarea a cierres de incidencia al completar o publicar tareas."
+          "python_test": "test_parity_publication.py::test_issue_reference_task_without_issue_link"
         },
         {
           "legacy_assertion": "rejects a GitHub pull URL",
-          "unmapped_reason": "El validador Python de publicación equivalente no existe; no se cuenta como sustituto la importación de issues de solo lectura."
+          "python_test": "test_parity_publication.py::test_issue_reference_rejects_invalid_urls"
         },
         {
           "legacy_assertion": "rejects a non-GitHub issue URL",
-          "unmapped_reason": "La validación de host de la referencia se realiza en el helper PowerShell y no tiene equivalente en el motor Python."
+          "python_test": "test_parity_publication.py::test_issue_reference_rejects_invalid_urls"
         },
         {
           "legacy_assertion": "rejects a zero issue number",
-          "unmapped_reason": "La validación de rango del número de issue se aplica al preparar publicación legacy; Python no implementa esa frontera."
+          "python_test": "test_parity_publication.py::test_issue_reference_rejects_invalid_urls"
         }
       ]
     },
@@ -2071,119 +2071,135 @@
     {
       "path": "engine/tests/pr.tests.ps1",
       "sha256": "2b7502568491353c06f474d89d4bdcff565af568dee28cd95abbe5b38f699dbf",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "result = pr-creado",
-          "python_test": "test_pipeline.py::test_autopr_requires_both_explicit_permissions_and_never_merges"
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft",
+          "python_tests": [
+            "test_pipeline.py::test_autopr_requires_both_explicit_permissions_and_never_merges"
+          ],
+          "divergence": "Divergencia aprobada (2026-12-09): Python exige ademas permiso explicito de publicacion (allow_publish) aparte de AutoPR; ver test_pipeline.py::test_configured_autopr_alone_does_not_authorize_publication."
         },
         {
           "legacy_assertion": "prUrl devuelta",
-          "python_test": "test_pipeline.py::test_autopr_requires_both_explicit_permissions_and_never_merges"
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft",
+          "python_tests": [
+            "test_pipeline.py::test_autopr_requires_both_explicit_permissions_and_never_merges"
+          ]
         },
         {
           "legacy_assertion": "la rama llegó al remoto",
-          "unmapped_reason": "La prueba de publicación Python inspecciona el comando push con un repositorio falso, pero no verifica que la rama exista en el remoto bare tras ejecutar el pipeline."
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft"
         },
         {
           "legacy_assertion": "gh recibió --draft",
-          "python_test": "test_publication.py::test_publication_is_idempotent_and_never_auto_merges"
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft",
+          "python_tests": [
+            "test_publication.py::test_publication_is_idempotent_and_never_auto_merges"
+          ]
         },
         {
           "legacy_assertion": "gh recibió --base main y --head factory/T-9",
-          "unmapped_reason": "La prueba Python comprueba que se crea un PR draft, pero no valida los argumentos exactos de base y head."
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft"
         },
         {
           "legacy_assertion": "el cuerpo avisa de revisión humana",
-          "unmapped_reason": "No hay una aserción Python equivalente sobre el texto de revisión humana incluido en el cuerpo del PR."
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft"
         },
         {
           "legacy_assertion": "la rama local se conserva",
-          "unmapped_reason": "La prueba del pipeline Python compara el HEAD del target, pero no verifica la conservación de la rama local tras publicar."
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft"
         },
         {
           "legacy_assertion": "worktree retirado",
-          "unmapped_reason": "No se verifica en Python el ciclo legacy de retirar el worktree después de abrir el PR."
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft"
         },
         {
           "legacy_assertion": "bitácora anota el PR",
-          "unmapped_reason": "La prueba Python de publicación no valida que la bitácora del proyecto registre la URL del PR."
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft"
         },
         {
           "legacy_assertion": "main NO se tocó (sin merge)",
-          "python_test": "test_pipeline.py::test_autopr_requires_both_explicit_permissions_and_never_merges"
+          "python_test": "test_parity_publication.py::test_pr_high_risk_autopr_pushes_branch_and_opens_draft",
+          "python_tests": [
+            "test_pipeline.py::test_autopr_requires_both_explicit_permissions_and_never_merges"
+          ]
         },
         {
           "legacy_assertion": "result = pr-pendiente",
-          "python_test": "test_pipeline.py::test_high_declared_risk_never_merges_or_publishes"
+          "python_test": "test_parity_publication.py::test_pr_autopr_disabled_does_not_push_or_call_gh",
+          "python_tests": [
+            "test_pipeline.py::test_high_declared_risk_never_merges_or_publishes"
+          ]
         },
         {
           "legacy_assertion": "nota: AutoPR desactivado",
-          "unmapped_reason": "La prueba Python confirma el resultado pendiente de riesgo alto, pero no valida el motivo legacy específico de AutoPR desactivado."
+          "python_test": "test_parity_publication.py::test_pr_autopr_disabled_does_not_push_or_call_gh"
         },
         {
           "legacy_assertion": "nada llegó al remoto",
-          "unmapped_reason": "No se comprueba en Python la ausencia de una rama en un remoto cuando AutoPR está desactivado."
+          "python_test": "test_parity_publication.py::test_pr_autopr_disabled_does_not_push_or_call_gh"
         },
         {
           "legacy_assertion": "gh no se llamó",
-          "unmapped_reason": "La prueba Python no observa una ejecución integrada con AutoPR desactivado y un ejecutable gh que deba permanecer sin invocar."
+          "python_test": "test_parity_publication.py::test_pr_autopr_disabled_does_not_push_or_call_gh"
         },
         {
           "legacy_assertion": "result = pr-pendiente",
-          "unmapped_reason": "No hay una prueba Python del resultado pendiente específico cuando AutoPR está habilitado pero falta un remoto."
+          "python_test": "test_parity_publication.py::test_pr_autopr_without_remote_stays_pending_and_closes_task"
         },
         {
           "legacy_assertion": "nota: sin remoto",
-          "unmapped_reason": "La publicación Python no valida el mensaje legacy para un proyecto sin remoto configurado."
+          "python_test": "test_parity_publication.py::test_pr_autopr_without_remote_stays_pending_and_closes_task"
         },
         {
           "legacy_assertion": "la tarea se cierra igualmente",
-          "unmapped_reason": "No se prueba en Python el cierre de la tarea legacy ante la ausencia de remoto."
+          "python_test": "test_parity_publication.py::test_pr_autopr_without_remote_stays_pending_and_closes_task"
         },
         {
           "legacy_assertion": "result = pr-pendiente",
-          "unmapped_reason": "Las pruebas Python no ejercitan el fallback integrado del pipeline tras un fallo del comando gh."
+          "python_test": "test_parity_publication.py::test_pr_gh_failure_keeps_pushed_branch_and_worktree"
         },
         {
           "legacy_assertion": "nota con el error de gh",
-          "unmapped_reason": "No se valida en Python la nota de error visible que deja el ejecutable gh fallido."
+          "python_test": "test_parity_publication.py::test_pr_gh_failure_keeps_pushed_branch_and_worktree"
         },
         {
           "legacy_assertion": "la rama sí está en el remoto",
-          "unmapped_reason": "No se prueba la persistencia de la rama remota cuando falla la creación del PR."
+          "python_test": "test_parity_publication.py::test_pr_gh_failure_keeps_pushed_branch_and_worktree"
         },
         {
           "legacy_assertion": "worktree conservado",
-          "unmapped_reason": "No se prueba que el flujo legacy conserve su worktree tras fallar gh."
+          "python_test": "test_parity_publication.py::test_pr_gh_failure_keeps_pushed_branch_and_worktree"
         },
         {
           "legacy_assertion": "result = merge",
-          "unmapped_reason": "La suite Python no compara el resultado normal de riesgo bajo con AutoPR habilitado y la ruta de publicación legacy."
+          "python_test": "test_parity_publication.py::test_pr_low_risk_with_autopr_merges_without_gh_or_push"
         },
         {
           "legacy_assertion": "gh no se llamó",
-          "unmapped_reason": "No hay una aserción Python integrada que confirme que la rama de riesgo bajo omite gh."
+          "python_test": "test_parity_publication.py::test_pr_low_risk_with_autopr_merges_without_gh_or_push"
         },
         {
           "legacy_assertion": "nada se empujó",
-          "unmapped_reason": "Las pruebas Python de publicación no verifican que el pipeline de riesgo bajo termine sin push."
+          "python_test": "test_parity_publication.py::test_pr_low_risk_with_autopr_merges_without_gh_or_push"
         },
         {
           "legacy_assertion": "merge de riesgo bajo",
-          "unmapped_reason": "El E2E Python valida un merge local, pero no el contrato legacy conjunto de riesgo bajo con AutoPR habilitado y sin publicación."
+          "python_test": "test_parity_publication.py::test_pr_issue_reference_in_merge_commit"
         },
         {
           "legacy_assertion": "el commit apunta a la issue exacta",
-          "unmapped_reason": "El pipeline Python no compone ni verifica referencias de cierre de issues en los commits."
+          "python_test": "test_parity_publication.py::test_pr_issue_reference_in_merge_commit"
         },
         {
           "legacy_assertion": "el cuerpo del PR apunta a la issue exacta",
-          "unmapped_reason": "La prueba Python no valida referencias Closes en el cuerpo publicado del PR."
+          "python_test": "test_parity_publication.py::test_pr_issue_reference_in_pr_body"
         },
         {
           "legacy_assertion": "sin Closes",
-          "unmapped_reason": "No se prueba en Python que una tarea sin issue omita el texto Closes en commits o PRs."
+          "python_test": "test_parity_publication.py::test_pr_task_without_issue_has_no_closes"
         }
       ]
     },
@@ -2447,91 +2463,107 @@
     {
       "path": "engine/tests/publish.tests.ps1",
       "sha256": "241fb0dcfd581233ee8d9c5ef9d2056614a6c60d83e214070d0b01790ba2dcfa",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "dice que es una simulación",
-          "unmapped_reason": "El modo simulación y su salida pertenecen al comando legacy; el runtime Python recibe una llamada de publicación ya autorizada."
+          "python_test": "test_parity_publication.py::test_publish_dry_run_announces_and_writes_nothing"
         },
         {
           "legacy_assertion": "anuncia T-9 sobre main y con Closes #12",
-          "unmapped_reason": "Python puede abrir un PR para una base recibida por parámetro, pero no ofrece el modo de simulación ni genera referencias de cierre desde tareas."
+          "python_test": "test_parity_publication.py::test_publish_dry_run_announces_and_writes_nothing"
         },
         {
           "legacy_assertion": "no empuja ninguna rama",
-          "unmapped_reason": "La publicación Python realiza el push cuando se invoca; no implementa el modo de simulación que evita ejecutar la acción."
+          "python_test": "test_parity_publication.py::test_publish_dry_run_announces_and_writes_nothing"
         },
         {
           "legacy_assertion": "no abre ningún PR",
-          "unmapped_reason": "No hay una interfaz Python equivalente a la simulación del script que lista acciones sin publicarlas."
+          "python_test": "test_parity_publication.py::test_publish_dry_run_announces_and_writes_nothing"
         },
         {
           "legacy_assertion": "la rama llegó al remoto",
-          "python_test": "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          "python_test": "test_parity_publication.py::test_publish_pushes_branch_and_opens_draft_with_closes",
+          "python_tests": [
+            "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          ]
         },
         {
           "legacy_assertion": "abre el PR en borrador sobre main",
-          "python_test": "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          "python_test": "test_parity_publication.py::test_publish_pushes_branch_and_opens_draft_with_closes",
+          "python_tests": [
+            "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          ]
         },
         {
           "legacy_assertion": "el cuerpo lleva Closes #12 y el aviso de revisión humana",
-          "unmapped_reason": "La prueba Python valida el aviso de revisión, pero el runtime no deriva ni añade Closes desde una issue."
+          "python_test": "test_parity_publication.py::test_publish_pushes_branch_and_opens_draft_with_closes"
         },
         {
           "legacy_assertion": "la salida da la URL del PR",
-          "python_test": "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          "python_test": "test_parity_publication.py::test_publish_pushes_branch_and_opens_draft_with_closes",
+          "python_tests": [
+            "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          ]
         },
         {
           "legacy_assertion": "main del remoto no se tocó",
-          "python_test": "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          "python_test": "test_parity_publication.py::test_publish_pushes_branch_and_opens_draft_with_closes",
+          "python_tests": [
+            "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          ]
         },
         {
           "legacy_assertion": "issue externa usa referencia cualificada",
-          "unmapped_reason": "Python no extrae ni cualifica referencias de issues durante la publicación."
+          "python_test": "test_parity_publication.py::test_publish_foreign_issue_uses_qualified_reference"
         },
         {
           "legacy_assertion": "referencia externa aparece en resultado",
-          "unmapped_reason": "La API Python solo devuelve la URL del PR; no produce un resumen de referencias de cierre."
+          "python_test": "test_parity_publication.py::test_publish_foreign_issue_uses_qualified_reference"
         },
         {
           "legacy_assertion": "T-9 sobre main",
-          "python_test": "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          "python_test": "test_parity_publication.py::test_publish_stacks_second_task_on_first",
+          "python_tests": [
+            "test_publication.py::test_publication_pushes_task_ref_and_creates_verified_draft"
+          ]
         },
         {
           "legacy_assertion": "T-10 sobre factory/T-9",
-          "unmapped_reason": "El pipeline Python publica sobre la base configurada y no calcula la cadena de PR apilados."
+          "python_test": "test_parity_publication.py::test_publish_stacks_second_task_on_first"
         },
         {
           "legacy_assertion": "T-8 (hecha a mano) ni se menciona",
-          "unmapped_reason": "La selección de tareas hechas por la factory es responsabilidad del comando legacy, no de publish_review."
+          "python_test": "test_parity_publication.py::test_publish_skips_manual_tasks"
         },
         {
           "legacy_assertion": "omite la que ya tiene PR (#7)",
-          "unmapped_reason": "Python reutiliza el PR abierto, pero hace push de la referencia aprobada antes de consultarlo; no omite la tarea ni su push."
+          "python_test": "test_parity_publication.py::test_publish_skips_task_with_existing_pr_without_pushing"
         },
         {
           "legacy_assertion": "y no empuja su rama",
-          "unmapped_reason": "A diferencia del script, publish_review actualiza la rama aprobada antes de resolver si el PR ya existe."
+          "python_test": "test_parity_publication.py::test_publish_skips_task_with_existing_pr_without_pushing"
         },
         {
           "legacy_assertion": "un remoto que no es GitHub se rechaza con el comando para arreglarlo",
-          "unmapped_reason": "Python rechaza destinos no reconocidos, pero no ofrece el mensaje legacy con el comando para reparar el remoto."
+          "python_test": "test_parity_publication.py::test_publish_rejects_non_github_remote_with_fix_command",
+          "divergence": "Divergencia aprobada (2026-12-09): Python no admite el atajo FACTORY_PUBLISH_ANY_REMOTE ni publica en remotos que no sean GitHub, y exige que el destino de push coincida con el remoto."
         },
         {
           "legacy_assertion": "bajo + activo: PR sin --draft",
-          "unmapped_reason": "Python no lee AutoMergeBajo ni activa auto-merge; la publicación permanece sin fusión automática."
+          "python_test": "test_parity_publication.py::test_publish_auto_merge_low_risk_opens_ready_pr"
         },
         {
           "legacy_assertion": "bajo + activo: activa el auto-merge squash",
-          "unmapped_reason": "El runtime Python no ejecuta gh pr merge --auto ni implementa la política AutoMergeBajo."
+          "python_test": "test_parity_publication.py::test_publish_auto_merge_low_risk_enables_squash_auto_merge"
         },
         {
           "legacy_assertion": "alto + activo: sigue en borrador y sin auto-merge",
-          "unmapped_reason": "Python no evalúa el riesgo ni AutoMergeBajo al publicar, por lo que no reproduce esta combinación condicional."
+          "python_test": "test_parity_publication.py::test_publish_auto_merge_high_risk_stays_draft"
         },
         {
           "legacy_assertion": "bajo + apagado (por defecto): borrador y sin auto-merge",
-          "unmapped_reason": "Python no modela el interruptor AutoMergeBajo; la publicación de revisión no solicita auto-merge en ningún caso."
+          "python_test": "test_parity_publication.py::test_publish_auto_merge_off_by_default_stays_draft"
         }
       ]
     },

@@ -656,7 +656,7 @@ def test_autopr_requires_both_explicit_permissions_and_never_merges(pipeline, mo
     task.write_text(task.read_text() + "riesgo: alto\n")
     before = pipeline.repo.head()
     calls = []
-    def publisher(*args):
+    def publisher(*args, **kwargs):
         calls.append(args)
         return "https://github.com/example/project/pull/42"
     monkeypatch.setattr("factory_core.pipeline.publish_review", publisher)

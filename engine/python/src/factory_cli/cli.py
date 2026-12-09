@@ -11,6 +11,8 @@ from factory_core.configuration import ConfigurationError, ProjectRegistry
 from factory_core.core import ActiveTaskError, Core
 from factory_core.mutations import MutationError, MutationTransaction, ensure_no_mutation
 from factory_core.providers import ProviderFailure, ProviderPaused
+from factory_core.publication import PublicationError
+from factory_core.publish_tasks import publish_tasks
 from factory_core.storage import atomic_write, read_json
 from .advisors import validate_advice
 from .ci_status import CIStatusError, read_ci_status
@@ -69,6 +71,10 @@ def parser() -> argparse.ArgumentParser:
     advise.add_argument("--evidence", required=True)
     advise.add_argument("--confirm-use", required=True,
                         help="Confirma que esta llamada puede consumir presupuesto/cuota")
+
+    publish = project_command("publish", "Publica en GitHub las tareas hechas por la factory (simula sin --publicar)")
+    publish.add_argument("--publicar", action="store_true",
+                         help="Empuja ramas y abre PR; sin esta opcion solo simula")
 
     ci = commands.add_parser("ci-status", help="Consulta los checks de CI de un PR sin escribir")
     ci.add_argument("--repo", required=True, help="Repositorio GitHub owner/repo")
@@ -205,6 +211,10 @@ def run(args) -> tuple[dict, int]:
     if args.command == "advise":
         return _advise(engine, version, selected, args.agent,
                        args.evidence, args.confirm_use), 0
+    if args.command == "publish":
+        report = publish_tasks(selected.target, selected.vault, selected.home / ".factory",
+                               selected.config, publish=args.publicar)
+        return dict(published=report.published, prs=report.prs, lines=report.lines), 0
     raise CLIError("Comando no disponible")
 
 
@@ -213,7 +223,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result, code = run(args)
     except (ActiveTaskError, CIStatusError, CLIError, ConfigurationError, FileNotFoundError,
-            MarkdownError, MutationError, NotificationError, OSError, TimeoutError, ValueError) as error:
+            MarkdownError, MutationError, NotificationError, OSError, PublicationError, TimeoutError, ValueError) as error:
         print(json.dumps({"error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 1
     except ProviderPaused as error:

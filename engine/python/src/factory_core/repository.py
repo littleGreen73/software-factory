@@ -135,7 +135,13 @@ class Repository:
             self.git("-c", "commit.gpgsign=false", "commit", "-m",
                      f"factory: {task}", cwd=worktree)
 
-    def merge(self, task: str, base: str, approved_head: str, base_commit: str):
+    def remove_worktree(self, path: Path):
+        # Without --force: a dirty worktree is kept for the person instead of discarded.
+        if path.exists():
+            self.git("worktree", "remove", str(path))
+
+    def merge(self, task: str, base: str, approved_head: str, base_commit: str,
+              message: str | None = None):
         self.clean()
         if self.branch() != base:
             raise RepositoryError("Target no esta en la rama base; no se cambia automaticamente")
@@ -144,4 +150,4 @@ class Repository:
             raise RepositoryError("La rama cambio despues de la puerta de tests")
         if self.head() != base_commit:
             raise RepositoryError("La base cambio: revisar y ejecutar tests de nuevo")
-        self.git("-c", "commit.gpgsign=false", "merge", "--no-ff", approved_head, "-m", f"factory: {task}")
+        self.git("-c", "commit.gpgsign=false", "merge", "--no-ff", approved_head, "-m", message or f"factory: {task}")
