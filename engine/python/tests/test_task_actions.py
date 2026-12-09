@@ -91,6 +91,9 @@ def test_waiting_stub_handoff_risk_owner_and_manual_closure(store, actions):
     assert response.status_code == 201, response.text
     text = (store.home / response.json()["creadas"][0]).read_text(encoding="utf-8")
     assert "riesgo: alto" in text and "proyecto: demo" in text and "origen:" in text
+    duplicate = post(actions, "handoff", ["T-006"])
+    assert duplicate.status_code == 201 and duplicate.json()["creadas"] == []
+    assert len(list((store.vault / "03_Arquitectura_y_Codigo/tasks/pending").glob("T-006*"))) == 1
     assert not list((store.vault / "03_Arquitectura_y_Codigo/tasks/waiting").glob("T-006*"))
     assert post(actions, "cerrar", ["T-003"], motivo="Manual").json()["cerradas"] == [dict(id="T-003")]
     completed = list((store.vault / "03_Arquitectura_y_Codigo/tasks/done").glob("T-003*"))
@@ -130,7 +133,10 @@ def test_active_corrupt_state_and_shared_ownership_are_not_bypassed(store, actio
     assert post(actions, "cerrar", ["T-001"]).json()["omitidas"][0]["motivo"] == "se está ejecutando ahora"
     assert snapshot(store) == before
     state.write_text("{")
+    corrupt = snapshot(store)
     assert post(actions, "pausar", ["T-001"]).status_code == 503
+    assert post(actions, "descartar", ["T-001"], confirmar=True, motivo="Synthetic").status_code == 503
+    assert snapshot(store) == corrupt
     state.unlink()
     (store.home / "factory.psd1").write_text("@{ SharedVault = $true; ProjectName = 'demo' }")
     assert "otro proyecto" in post(actions, "cerrar", ["T-007"]).json()["omitidas"][0]["motivo"]

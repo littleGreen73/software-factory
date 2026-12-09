@@ -16,17 +16,36 @@ def digest(path: Path) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def node_test_names(source: str) -> list[str]:
+    pattern = re.compile(
+        r"\b(?:test|it)\b(?:\.(?:only|skip|todo|concurrent))?\s*\(\s*"
+        r"(?:'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\"|`((?:[^`\\]|\\.)*)`)",
+        re.DOTALL,
+    )
+    names = []
+    for match in pattern.finditer(source):
+        value = next(group for group in match.groups() if group is not None)
+        names.append(value.replace("\\'", "'").replace('\\"', '"').replace("\\`", "`"))
+    return names
+
+
 def inventory(root: Path = ROOT) -> dict:
+    parity_path = root / "engine" / "python" / "contracts" / "python-parity.json"
+    parity = json.loads(parity_path.read_text(encoding="utf-8"))
+    parity_status = {suite["path"]: suite["status"] for suite in parity["suites"]}
     suites = []
     for path in sorted((root / "engine" / "tests").iterdir()):
         name = path.name
         if name.endswith(".tests.ps1"):
             kind = "powershell"
-            assertions = re.findall(r"(?m)^\s*Check\s+['\"]([^'\"]+)", path.read_text(encoding="utf-8-sig"))
+            assertions = re.findall(
+                r"(?im)^\s*check\s+['\"]([^'\"]+)",
+                path.read_text(encoding="utf-8-sig"),
+            )
             command = ["powershell", "-NoProfile", "-NonInteractive", "-File", str(path)]
         elif name.endswith(".test.js"):
             kind = "node"
-            assertions = re.findall(r"\btest\(\s*['\"]([^'\"]+)", path.read_text(encoding="utf-8-sig"))
+            assertions = node_test_names(path.read_text(encoding="utf-8-sig"))
             command = ["node", "--test", "--test-timeout=120000", str(path)]
         else:
             continue
@@ -36,7 +55,7 @@ def inventory(root: Path = ROOT) -> dict:
             "sha256": digest(path),
             "assertions": assertions,
             "command": [str(part).replace(str(root), "{repo}") for part in command],
-            "python_parity": "pending",
+            "python_parity": parity_status.get(path.relative_to(root).as_posix(), "pending"),
         })
     factory = root / "engine" / "scripts" / "factory.ps1"
     stages = re.search(r"\[ValidateSet\(([^)]*)\)\]\[string\]\$Stage", factory.read_text(encoding="utf-8-sig"))

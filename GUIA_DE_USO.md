@@ -16,6 +16,12 @@ offline, no un motor alternativo: no cambies `factory.psd1` ni intentes
 `Engine=py` todavia. Pruebas, riesgos y empaquetado Windows en
 [P0: contratos y viabilidad](engine/python/README.md); fases P1-P6 en
 [PENDIENTES.md](PENDIENTES.md). No se han usado proveedores reales en P0/P1.
+P6 registra equivalencias parciales/completas para 49 de 49 suites legacy
+(388 de 606 comprobaciones enlazadas; 226 diferencias explicitas y ninguna
+suite sin registro); esto no acredita paridad global ni habilita `Engine=py`.
+La aplicacion de propuestas del chat queda ligada al hash del historial
+completo revisado y se rechaza si cambia antes de confirmar, incluso si al
+cambiar mensajes el mismo ordinal apunta a otra propuesta.
 P0 cerrado por decision del usuario con Windows limpio/wheelhouse/paridad
 nativa en limpio diferidos al corte. P1 tiene modelos y seleccion offline;
 no cambia los comandos de uso ni habilita `Engine=py`. Solo la integracion

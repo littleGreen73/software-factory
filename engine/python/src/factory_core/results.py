@@ -25,6 +25,7 @@ class SpecResult(CoreModel):
 
 class VerificationResult(CoreModel):
     findings: dict[str, Literal["CONFIRMADO", "REFUTADO"]] = Field(default_factory=dict)
+    reasons: dict[str, str] = Field(default_factory=dict)
 
 
 def parse_result(role: Literal["spec_writer", "builder", "reviewer", "verifier"], text: str):
@@ -41,11 +42,14 @@ def parse_result(role: Literal["spec_writer", "builder", "reviewer", "verifier"]
     if role == "verifier":
         if not re.search(r"(?m)^VERIFICACION:\s*HECHA\s*$", text):
             raise ValueError("Verificador sin marcador final")
-        pairs = re.findall(r"(?m)^(H\d+):\s*(CONFIRMADO|REFUTADO)\b", text)
-        findings = dict(pairs)
+        pairs = re.findall(
+            r"(?m)^(H\d+):\s*(CONFIRMADO|REFUTADO)\b(?:\s*\|\s*([^\r\n]*))?", text
+        )
+        findings = {identifier: status for identifier, status, _ in pairs}
         if len(pairs) != len(findings):
             raise ValueError("Verificacion duplicada o contradictoria")
-        return VerificationResult(findings=findings)
+        reasons = {identifier: reason.strip() for identifier, _, reason in pairs if reason}
+        return VerificationResult(findings=findings, reasons=reasons)
     if role == "reviewer":
         verdict = re.findall(r"(?m)^VEREDICTO:\s*(OK|FALLOS)\s*$", text)
         risk = re.findall(r"(?m)^RIESGO:\s*(bajo|alto)\s*$", text)

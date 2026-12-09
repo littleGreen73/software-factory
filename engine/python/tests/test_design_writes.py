@@ -78,12 +78,20 @@ def test_four_native_creations_match_legacy_templates(store, actions, templates,
 
 def test_numbers_include_factory_specs_waiting_tasks_and_tec(store, actions, templates):
     store.new("02_Requisitos_y_Consultoria/specs/SPEC-120-auto.md", "# Auto")
-    assert "SPEC-121-" in new(actions, "spec", titulo="More").json()["creado"]
+    created_spec = new(actions, "spec", titulo="More").json()["creado"]
+    assert "SPEC-121-" in created_spec
+    spec_text = (store.home / created_spec).read_text(encoding="utf-8")
+    assert "**Estado**: Borrador" in spec_text and "Plantilla de spec" not in spec_text
     store.new("03_Arquitectura_y_Codigo/tasks/waiting/T-500-wait.md", "titulo: Waiting")
     assert "T-501-" in new(actions, "tarea", titulo="More").json()["creado"]
     store.new("03_Arquitectura_y_Codigo/TEC-99.md",
               "### F9\n| T-900 | Future | app | 1 | — | — | Windows | yes |\n")
     assert "T-901-" in new(actions, "tarea", titulo="More").json()["creado"]
+    response = new(actions, "tarea", titulo="Bounded", riesgo="critical",
+                   spec="SPEC-120; rm -rf", que="Do work")
+    assert response.status_code == 201
+    text = (store.home / response.json()["creado"]).read_text(encoding="utf-8")
+    assert "riesgo: bajo" in text and "spec:" not in text
 
 
 @pytest.mark.parametrize("kind,fields,status", [
@@ -114,6 +122,32 @@ def test_upload_confines_name_preserves_binary_and_never_overwrites(store, actio
         paths.append(relative)
     assert paths[0] != paths[1]
     assert not list(store.vault.rglob("_factory-*"))
+
+
+def test_upload_requires_local_authorization_before_creating_files(store, actions):
+    body = dict(project="demo", filename="read.md",
+                contentBase64=base64.b64encode(b"new content").decode())
+    before = snapshot(store)
+    assert actions.post("/api/design/upload", json=body,
+                        headers={"x-factory-token": ""}).status_code == 403
+    unauthorized = actions.post("/api/design/upload", json=body,
+                                headers={"x-factory-token": "invalid"})
+    assert unauthorized.status_code == 403
+    cross_origin = actions.post(
+        "/api/design/upload",
+        json=body,
+        headers={"x-factory-token": actions.headers["x-factory-token"],
+                 "origin": "http://example.invalid"},
+    )
+    assert cross_origin.status_code == 403
+    cross_host = actions.post(
+        "/api/design/upload",
+        json=body,
+        headers={"x-factory-token": actions.headers["x-factory-token"],
+                 "host": "example.invalid"},
+    )
+    assert cross_host.status_code == 403
+    assert snapshot(store) == before
 
 
 @pytest.mark.parametrize("filename,encoded,status", [

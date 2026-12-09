@@ -116,6 +116,14 @@ def test_preview_is_native_and_stale_configuration_is_not_executed(store, consol
     response = start(console, reviewedVersion=reviewed["version"])
     assert response.status_code == 409
     assert not console.app.state.console.jobs
+    (store.home / "factory.psd1").write_text("@{ProjectName='demo';Provider='claude';Model='fake'}")
+    prompt_dir = console.app.state.engine / "prompts"
+    prompt_dir.mkdir(exist_ok=True)
+    shutil.copy2(ROOT / "engine" / "prompts" / "chat.md", prompt_dir / "chat.md")
+    chat = dict(project="demo", action="chat", args=dict(conv="preview1", mensaje="no escribir"))
+    chat_preview = console.post("/api/console/preview", json=chat)
+    assert chat_preview.status_code == 200, chat_preview.text
+    assert not (store.home / ".factory" / "chat" / "preview1.jsonl").exists()
 
 
 @pytest.mark.parametrize("body", [
@@ -126,6 +134,14 @@ def test_preview_is_native_and_stale_configuration_is_not_executed(store, consol
 def test_unavailable_actions_and_command_injection_never_spawn(store, console, body):
     response = console.post("/api/console/start", json=dict(project="demo", **body))
     assert response.status_code == 400
+    assert not console.app.state.console.jobs
+
+
+def test_console_start_and_stop_require_local_auth_token(console):
+    headers = {"x-factory-token": ""}
+    body = dict(project="demo", action="status", args={})
+    assert console.post("/api/console/start", json=body, headers=headers).status_code == 403
+    assert console.post("/api/console/stop", json={}, headers=headers).status_code == 403
     assert not console.app.state.console.jobs
 
 
@@ -146,6 +162,18 @@ def fake_worker(monkeypatch, script):
     monkeypatch.setattr("factory_api.console_jobs.subprocess.Popen", launch)
 
 
+def test_successful_worker_streams_incremental_output_and_logs(store, console, monkeypatch):
+    fake_worker(monkeypatch, "import sys;sys.stdin.buffer.read();print('hola');print('adios')")
+    identifier = start(console).json()["id"]
+    result = wait_job(console, identifier)
+    assert result["status"] == "ok" and result["exit"] == 0
+    assert result["lineas"] == ["hola", "adios"]
+    page = console.get("/api/console/job", params=dict(id=identifier, desde=1)).json()
+    assert page["lineas"] == ["adios"] and page["total"] == 2
+    log = (store.home / ".factory" / "console.log").read_text(encoding="utf-8")
+    assert "INICIO status" in log and "FIN status" in log
+
+
 def test_one_active_worker_streams_and_cancels_only_its_owned_process(store, console, monkeypatch):
     fake_worker(monkeypatch, "import sys,time;sys.stdin.buffer.read();print('streaming',flush=True);time.sleep(30)")
     identifier = start(console).json()["id"]
@@ -160,6 +188,11 @@ def test_one_active_worker_streams_and_cancels_only_its_owned_process(store, con
     result = wait_job(console, identifier)
     assert result["status"] == "parado" and service.jobs[identifier].process.poll() is not None
     assert console.post("/api/console/stop", json={}).json() == dict(parado=False)
+    monkeypatch.undo()
+    next_job = start(console)
+    assert next_job.status_code == 202
+    assert wait_job(console, next_job.json()["id"])["status"] == "ok"
+    assert console.get("/api/console/job", params=dict(id="missing")).status_code == 404
 
 
 def test_output_pages_are_bounded_by_lines_and_utf16_units(store, console, monkeypatch):
@@ -207,6 +240,23 @@ def test_context_shared_with_pipeline_preserves_limits_exclusions_and_normalized
     assert "Conventions\nNext\n" in value and "\ufeff" not in value and "\r" not in value
     assert "Must not include" not in value and value.endswith("[contexto recortado]")
     assert len(value) == 1000 + len("\n[contexto recortado]")
+
+
+def test_context_pack_is_deterministic_ordered_and_excludes_templates(store):
+    store.new("03_Arquitectura_y_Codigo/CONVENCIONES.md", "Conventions")
+    store.new("02_Requisitos_y_Consultoria/PRINCIPIOS.md", "Principles")
+    store.new("wiki/glosario.md", "Glossary")
+    store.new("03_Arquitectura_y_Codigo/DEC-00-template.md", "Template")
+    store.new("03_Arquitectura_y_Codigo/DEC-01-excluded.md", "Excluded")
+    store.new("03_Arquitectura_y_Codigo/DEC-02-decision.md", "Decision")
+    config = Configuration(ContextExclude=["DEC-01-excluded"])
+
+    first = context_pack(store.vault, config)
+    second = context_pack(store.vault, config)
+    assert first == second
+    assert first.index("CONVENCIONES") < first.index("PRINCIPIOS") < first.index("DEC-02")
+    assert all(value not in first for value in ("Template", "Excluded"))
+    assert "Decision" in first
 
 
 def test_oversized_context_fails_explicitly_instead_of_reading_unbounded_files(store):

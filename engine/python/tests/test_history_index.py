@@ -47,6 +47,13 @@ def test_incremental_append_partial_last_line_and_corrupt_line_are_transactional
     assert caught.value.status == 503
     assert dict(history.db.execute("SELECT * FROM history_sources").fetchone()) == prior
     assert history.db.execute("SELECT count(*) FROM history_events").fetchone()[0] == 2
+
+
+def test_missing_usage_history_is_empty_and_has_no_errors(history):
+    summary = history.usage()
+    assert summary["hayDatos"] is False
+    assert summary["total"]["llamadas"] == 0
+    assert summary["porTarea"] == []
     assert not history.db.in_transaction
 
 
@@ -73,8 +80,10 @@ def test_native_usage_live_and_task_runs_match_node_on_same_sqlite_database(hist
         dict(task="T-002", agent="builder", model="api", provider="openai", usdKnown=True,
              costUSD=0.012345, input=4, output=2, cacheWrite=7),
         dict(task="", agent="chat", model="ollama", provider="ollama", usdKnown=False, costUSD=None),
+        dict(task="T-003", agent="builder", model="legacy", costUSD=0.005, input=1, output=1, wallMs=100),
     ]
     file = write_rows(history, rows)
+    file.write_bytes(b"\xef\xbb\xbf" + file.read_bytes())
     write_rows(history, [dict(kind="start", ts="first"), dict(kind="end", ts="last")], "live.jsonl")
     native = dict(usage=history.usage(), live=history.live(), runs=history.task_runs("T-001"))
     module = (ROOT / "engine" / "dashboard" / "document-index.js").as_uri()
@@ -91,20 +100,52 @@ def test_native_usage_live_and_task_runs_match_node_on_same_sqlite_database(hist
                                check=True, capture_output=True, timeout=30)
     assert native == json.loads(completed.stdout)
     assert native["usage"]["total"]["sinCosteUSD"] == 2
-    assert native["usage"]["total"]["costUSD"] == pytest.approx(0.1123)
+    assert native["usage"]["total"]["costUSD"] == pytest.approx(0.1173)
+    providers = {row["proveedor"]: row for row in native["usage"]["porProveedor"]}
+    assert providers["claude"]["llamadas"] == 2
+    assert providers["codex"]["premium"] == 1
     with file.open("a", encoding="utf-8") as stream:
         stream.write(json.dumps(rows[0]) + "\n")
-    assert history.usage()["total"]["llamadas"] == 5
+    assert history.usage()["total"]["llamadas"] == 6
+
+
+def test_long_chat_pages_preserve_ordinals_and_ingest_appended_messages_once(history):
+    chat = history.home / ".factory" / "chat"
+    chat.mkdir(parents=True)
+    file = chat / "abc123.jsonl"
+    records = [dict(rol="usuario", texto=f"Mensaje {number}", ts="2026-10-30T12:00:00Z")
+               for number in range(205)]
+    file.write_text("\ufeff" + "".join(json.dumps(record) + "\n" for record in records),
+                    encoding="utf-8")
+    seen, before = [], None
+    while True:
+        page = history.conversation("abc123", before, 40)
+        seen.extend(record["idx"] for record in page["records"])
+        before = page["before"]
+        if before is None:
+            break
+    assert len(set(seen)) == 205 and min(seen) == 0 and max(seen) == 204
+    with file.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(dict(rol="asistente", texto="Respuesta", ts="later")) + "\n")
+        stream.write(json.dumps(dict(rol="aplicado", msg=205, i=0)) + "\n")
+    result = history.conversation("abc123")
+    assert result["records"][-1]["idx"] == 205
+    assert result["applied"] == ["205:0"]
+    assert history.ingest("chat/abc123.jsonl") == dict(inserted=0, pendingBytes=0)
+    assert history.db.execute(
+        "SELECT count(*) FROM history_events WHERE source='chat/abc123.jsonl'"
+    ).fetchone()[0] == 207
+    assert history.conversations()["total"] == 1
 
 
 def test_live_and_task_runs_are_bounded_by_sql_not_by_loading_all_events(history):
-    write_rows(history, [dict(task="T-001", n=number) for number in range(110)])
+    write_rows(history, [dict(task="T-001", n=number) for number in range(205)])
     runs = history.task_runs("T-001")
-    assert runs["total"] == 110 and len(runs["rows"]) == 100
-    assert runs["rows"][0]["n"] == 10
-    write_rows(history, [dict(kind="step", n=number) for number in range(610)], "live.jsonl")
+    assert runs["total"] == 205 and len(runs["rows"]) == 100
+    assert runs["rows"][0]["n"] == 105 and runs["rows"][-1]["n"] == 204
+    write_rows(history, [dict(kind="step", n=number) for number in range(650)], "live.jsonl")
     live = history.live()
-    assert len(live) == 600 and live[0]["n"] == 10
+    assert len(live) == 600 and live[0]["n"] == 50
 
 
 @pytest.mark.parametrize("source", ["../other.jsonl", "chat/../private.jsonl",

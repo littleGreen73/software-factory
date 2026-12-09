@@ -28,6 +28,9 @@ def vault_request(store, console):
     (store.home / "factory.psd1").write_text(
         "@{ProjectName='demo';Provider='claude';Models=@{vault_prompt='fake'};MaxCallsPerTask=3}")
     store.new("prompts/update.md", "Actualiza la nota de ejemplo con evidencia.")
+    store.new("prompts/builder.override.md", "No es un prompt ejecutable.")
+    (store.vault / "prompts" / "raro nombre.md").write_text("Nombre no permitido.")
+    (store.vault / "prompts" / "notas.txt").write_text("Extension no permitida.")
     store.new("wiki/temas/example.md", "# Before")
     return dict(project="demo", action="vault-prompt", args=dict(prompt="update.md", nota="F1"))
 
@@ -77,6 +80,7 @@ def test_fake_sdk_readonly_tools_account_requests_and_apply_only_validated_batch
     original_usage = (store.home / ".factory/usage.jsonl").read_bytes()
     def factory(config, role, registry, *, enabled):
         assert role == "vault_prompt" and enabled
+        assert config.Provider == "claude" and config.Models["vault_prompt"] == "fake"
         class Fake:
             def invoke(self, tools, prompt, invocation):
                 assert "Actualiza la nota" in prompt and "F1" in prompt

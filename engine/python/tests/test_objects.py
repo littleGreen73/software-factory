@@ -151,6 +151,11 @@ def test_invalid_object_queries_fail_explicitly_without_mutations(store, client,
     assert store.read("03_Arquitectura_y_Codigo/tasks/pending/T-001.md")["markdown"].startswith("titulo: Queue")
 
 
+def test_unknown_object_project_is_not_found(client):
+    response = client.get("/api/objetos", params={"project": "missing"})
+    assert response.status_code == 404
+
+
 @pytest.mark.parametrize("text", ["{", "[]", "true", '{"id":"T-001","nextStage":"build","round":-1}',
                                  '{"id":"T-001","nextStage":"build","round":true}'])
 def test_corrupt_state_blocks_objects_instead_of_showing_an_idle_engine(store, client, text):

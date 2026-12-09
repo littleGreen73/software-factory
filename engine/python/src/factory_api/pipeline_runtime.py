@@ -23,6 +23,28 @@ def arguments(args: dict):
     return dict(max=maximum)
 
 
+def empty_queue_lines(result: dict) -> list[str]:
+    lines = ["Cola vacía."]
+    if result.get("waiting"):
+        lines.append("Esperando que se apruebe su spec en Diseño: " + ", ".join(result["waiting"]))
+    if result.get("sinProyecto"):
+        lines.append("Bóveda compartida: estas tareas no dicen de qué proyecto son y no se ejecutan en ninguno; "
+                     "añade «proyecto: <nombre>».")
+    if result.get("manuales"):
+        lines.append("Tareas manuales o de otro entorno (Mac…), las hace una persona y la factory no las toca: "
+                     + ", ".join(result["manuales"]))
+    if result.get("enEspera"):
+        lines.append("En espera (no se ejecutan hasta que se reanuden): " + ", ".join(result["enEspera"]))
+    for task, reason in result.get("esperaFase", {}).items():
+        lines.append(f"Espera por fase: {task} ({reason}); cierra la fase anterior o márcala como tarea rápida "
+                     "(prioridad: urgente / tipo: hotfix)")
+    for task, reason in result.get("esperaDepende", {}).items():
+        lines.append(f"Espera por dependencia: {task} ({reason})")
+    if result.get("ajenas"):
+        lines.append(f"{result['ajenas']} tarea(s) de otros proyectos que comparten la bóveda (no se tocan).")
+    return lines
+
+
 def roles(config):
     return ("spec_writer", "builder", "reviewer", *(("verifier",) if config.VerifyFindings else ()))
 
@@ -89,7 +111,7 @@ def execute(payload: dict):
             if state.get("none"):
                 selected = pipeline.next()
                 if selected["empty"]:
-                    print("next " + json.dumps(selected, ensure_ascii=False), flush=True)
+                    print("\n".join(empty_queue_lines(selected)), flush=True)
                     return
                 print(f"== {selected['id']} (riesgo declarado: {selected['risk']})", flush=True)
             if resumed:

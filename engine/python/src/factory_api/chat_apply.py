@@ -23,6 +23,7 @@ class ApplyJournal(CoreModel):
     msg: int = Field(ge=0, le=2**53 - 1)
     i: int = Field(ge=0, le=4)
     expected: str = Field(pattern=r"^(?:[a-f0-9]{16})?$")
+    historyVersion: str = Field(default="", pattern=r"^(?:[a-f0-9]{64})?$")
     ruta: str
     markdown: str
     source_size: int = Field(ge=0)
@@ -71,6 +72,12 @@ def history_file(home: Path, identifier: str) -> Path:
     return path
 
 
+def valid_history_version(value) -> bool:
+    return isinstance(value, str) and len(value) == 64 and all(
+        char in "abcdef0123456789" for char in value
+    )
+
+
 def append_event(path: Path, size: int, expected: bytes, event: bytes):
     with path.open("r+b") as stream:
         stream.seek(size)
@@ -98,13 +105,14 @@ def selected_proposal(store: MarkdownStore, identifier: str, message: int, numbe
         applied = index.db.execute("""SELECT 1 FROM history_events
             WHERE source=? AND kind='aplicado' AND msg=? AND proposal=? LIMIT 1""",
                                    (source, message, number)).fetchone() is not None
-        return changes[number], applied
+        return changes[number], applied, history.history_version(source)
 
 
 def apply(request, body: dict):
-    if set(body) - {"project", "id", "msg", "i", "version"}:
+    if set(body) - {"project", "id", "msg", "i", "version", "historyVersion"}:
         raise MarkdownError(400, "Parametros de propuesta desconocidos")
-    identifier, message, number, expected = (body.get(key) for key in ("id", "msg", "i", "version"))
+    identifier, message, number, expected, history_version = (
+        body.get(key) for key in ("id", "msg", "i", "version", "historyVersion"))
     HistoryIndex.chat_source(identifier)
     if type(message) is not int or not 0 <= message <= 2**53 - 1 or type(number) is not int or not 0 <= number < 5:
         raise MarkdownError(400, "Referencia de propuesta no valida")
@@ -125,7 +133,11 @@ def apply(request, body: dict):
         store._ready()
         record = load_journal(journal)
         recovering = record is not None and not record.complete
-        if recovering and (identifier, message, number, expected) != (record.id, record.msg, record.i, record.expected):
+        if recovering and (
+            not valid_history_version(history_version)
+            or (identifier, message, number, expected) != (record.id, record.msg, record.i, record.expected)
+            or record.historyVersion and history_version != record.historyVersion
+        ):
             raise MarkdownError(409, "Hay una propuesta pendiente; repite su misma aplicacion para recuperarla")
         source = history_file(home, identifier)
         if recovering:
@@ -149,11 +161,13 @@ def apply(request, body: dict):
             relative = store.path(record.ruta)[1]
         else:
             before_stamp = stamp(source)
-            proposal, applied = selected_proposal(store, identifier, message, number)
+            proposal, applied, current_history_version = selected_proposal(store, identifier, message, number)
             if applied:
                 raise MarkdownError(409, "Ese cambio ya se aplico")
             content(proposal["markdown"])
             path, relative = store.path(proposal["ruta"])
+            if not valid_history_version(history_version) or history_version != current_history_version:
+                raise MarkdownError(409, "El historial cambio desde el diff revisado; recarga antes de confirmar")
             current = store.read(relative) if path.exists() else None
             if expected != (current["version"] if current else ""):
                 raise MarkdownError(409, "El documento cambio desde el diff revisado; recarga antes de confirmar")
@@ -168,7 +182,8 @@ def apply(request, body: dict):
                                 ts=datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z"))
             event = (separator + json.dumps(event_record, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
             record = ApplyJournal(id=identifier, msg=message, i=number, expected=expected,
-                                  ruta=relative, markdown=proposal["markdown"], source_size=size,
+                                  historyVersion=history_version, ruta=relative,
+                                  markdown=proposal["markdown"], source_size=size,
                                   source_hash=digest, event=event.decode())
             write_json(journal, record.model_dump())
             suffix = b""

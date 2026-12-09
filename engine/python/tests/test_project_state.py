@@ -124,6 +124,7 @@ def test_authenticated_full_state_and_parts_match_real_node_http(store, client, 
     response = client.get("/api/estado?project=demo")
     assert response.status_code == 200
     actual = response.json()
+    assert "traza" in actual and actual["resumen"]["huecos"] == len(actual["traza"]["huecos"])
     assert actual["resumen"]["horasAnotadas"] == 3.5 and actual["resumen"]["partesSinAplicar"] == 1
     assert len(actual["partes"]) == 2
     module = (ROOT / "engine" / "dashboard" / "server.js").as_uri()
@@ -142,6 +143,7 @@ def test_authenticated_full_state_and_parts_match_real_node_http(store, client, 
     completed = subprocess.run(["node", "-e", wrapped], capture_output=True, timeout=60)
     assert completed.returncode == 0, completed.stderr.decode("utf-8")
     assert actual == json.loads(completed.stdout)
+    assert client.get("/api/estado?project=nope").status_code == 404
     assert client.get("/api/estado?project=demo", headers={"x-factory-token": "bad"}).status_code == 403
     assert target.branch() == "main"
 
@@ -168,6 +170,22 @@ def test_state_corruption_and_ambiguous_shared_scope_block_before_git(store, cli
     assert state.read_text() == "{bad"
     (store.home / "factory.psd1").write_text("@{ SharedVault = $true }")
     assert client.get("/api/estado?project=demo").status_code == 409
+
+
+def test_corrupt_usage_history_blocks_state_and_recovers_after_source_repair(store, client, target):
+    source = store.home / ".factory" / "usage.jsonl"
+    source.parent.mkdir(parents=True, exist_ok=True)
+    damaged = b'{"task":"T-001"}\n{broken\n'
+    source.write_bytes(damaged)
+    response = client.get("/api/estado?project=demo")
+    assert response.status_code == 503
+    assert source.read_bytes() == damaged
+    assert response.json()["error"] == "Linea de historial no valida; no se avanzo el indice"
+    source.write_text(json.dumps(dict(task="T-001", agent="builder", model="test", costUSD=0.1)) + "\n",
+                      encoding="utf-8")
+    recovered = client.get("/api/estado?project=demo")
+    assert recovered.status_code == 200
+    assert recovered.json()["consumo"]["total"]["llamadas"] == 1
 
 
 def test_git_output_limit_cannot_return_truncated_success(target):

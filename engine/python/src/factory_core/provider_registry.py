@@ -47,7 +47,7 @@ def load_router(config: Configuration, role: str, registry_file: Path | None = N
         key, base = ENV.get(kind, ("", ""))
         endpoint = unprotect(environment[base]) if base in environment else None
         providers.append(ProviderConfig(
-            kind=kind, model=model, credential=environment.get(key),
+            kind=kind, model=model, alias=alias, credential=environment.get(key),
             endpoint=endpoint, environment=environment,
             timeout=settings.get("AgentTimeoutSec", 900),
         ))

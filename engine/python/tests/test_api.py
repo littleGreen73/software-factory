@@ -32,6 +32,13 @@ def test_token_bootstraps_only_through_host_validated_html(client):
     assert client.get("/api/projects", headers=AUTH).json() == []
 
 
+def test_health_and_tutorial_resources_work_without_ai_credentials(client):
+    health = client.get("/api/health", headers=AUTH)
+    assert health.status_code == 200 and health.json()["engine"] == "py-experimental"
+    for resource in ("/tutorial.js", "/tutorial-model.js", "/documentos.js", "/chat-ui.js"):
+        assert client.get(resource).status_code == 200
+
+
 @pytest.mark.parametrize("headers", [
     {"host": "evil.invalid:5680"}, {"host": "127.0.0.1:5681"},
     {"host": "localhost.evil.invalid:5680"},
@@ -50,6 +57,11 @@ def test_no_localhost_bypass_and_no_open_cors(client):
     assert result.status_code == 200
     assert "access-control-allow-origin" not in result.headers
     assert client.options("/api/projects", headers=AUTH).status_code == 405
+
+
+def test_unsupported_http_methods_are_rejected(client):
+    assert client.put("/api/design/new", json={}, headers=AUTH).status_code == 405
+    assert client.delete("/api/status", headers=AUTH).status_code == 405
 
 
 @pytest.mark.parametrize("body", ['{"x":1,"x":2}', '{"x":NaN}', '{"x":Infinity}', '[]', '{broken'])
@@ -74,6 +86,8 @@ def test_write_token_type_and_streamed_body_bounds(client):
 
 
 def test_static_allowlist_never_serves_backend_or_registry(client):
+    index = client.get("/")
+    assert index.status_code == 200 and TOKEN in index.text and "__TOKEN__" not in index.text
     for path in ("/server.js", "/mdstore.js", "/projects.json", "/../providers.json",
                  "/api/openapi.json", "/docs"):
         assert client.get(path, headers=AUTH).status_code == 404

@@ -100,7 +100,12 @@ def test_real_sdk_tool_call_is_readonly_and_only_stdout_is_returned(store, conso
                 tools.write_file("wiki/not-applied.md", "do not write")
             return asyncio.run(invoke_api(ProviderConfig(kind="openai-api", model="fake"),
                                           tools, text, invocation, model=FunctionModel(model)))
-    monkeypatch.setattr(chat_runtime, "load_router", lambda *args, **kwargs: Native())
+    def factory(config, role, registry, *, enabled):
+        assert enabled is True and role == "chat"
+        assert config.Providers["chat"] == "claude"
+        assert config.Models["chat"] == "fake"
+        return Native()
+    monkeypatch.setattr(chat_runtime, "load_router", factory)
     execute(request)
     assert capsys.readouterr().out == "# Draft\nEvidence in 00_STATUS_CLIENTE.md\n"
     assert snapshot(store) == before

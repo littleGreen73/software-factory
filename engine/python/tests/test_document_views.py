@@ -65,15 +65,46 @@ def test_native_doubts_exclude_blocked_and_resolved_notes_and_resolve_from_view(
     assert client.get("/api/wiki", params={"project": "demo", "grupo": "dudas"}).json()["total"] == 0
 
 
+def test_design_alerts_and_wiki_doubt_resolution_share_http_contract(store, client):
+    store.new("02_Requisitos_y_Consultoria/REQ-F1-31.md",
+              "# Missing title\n- **RF-31**:\n")
+    store.new("02_Requisitos_y_Consultoria/specs/SPEC-031.md",
+              "# SPEC-031\n**Fase**: F1\n- **FR-001**:\n")
+    store.new("revisar/tax.md",
+              '---\norigen: Meeting\n---\n# Tax question\n\nNeeds clarification.')
+    store.new("revisar/T-001-bloqueada.md", "# Blocked task\n")
+
+    design = client.get("/api/design", params={"project": "demo"}).json()
+    alerts = [item["texto"] for item in design["avisos"]]
+    assert any("FR-001" in text for text in alerts)
+    assert any("RF-31" in text for text in alerts)
+
+    doubts = client.get("/api/wiki", params={
+        "project": "demo", "grupo": "dudas"}).json()
+    assert doubts["total"] == 1
+    doubt = doubts["paginas"][0]
+    assert doubt["rel"] == "revisar/tax.md" and doubt["origen"] == "Meeting"
+    assert client.post("/api/wiki/resolver-duda", json={
+        "project": "demo", "ruta": doubt["rel"], "confirmar": True}).status_code == 200
+    assert client.get("/api/wiki", params={
+        "project": "demo", "grupo": "dudas"}).json()["total"] == 0
+
+
 def test_fixed_documents_and_guides_use_allowlists_and_report_missing_files(store, client):
     store.new("index.md", "# Index\n[[wiki/temas/note]]")
     store.new("03_Arquitectura_y_Codigo/BITACORA.md", "\ufeff# Log")
+    store.new("log.md", "# Build log")
+    store.new("00_STATUS_CLIENTE.md", "# Project status")
     index = client.get("/api/wiki", params={"project": "demo", "grupo": "indice"}).json()
     assert index["titulo"] == "Índice" and index["total"] == 1
     assert index["paginas"][0]["rel"] == "index.md"
     assert client.get("/api/doc", params={"project": "demo", "doc": "bitacora"}).json() == {
         "titulo": "Bitácora", "markdown": "# Log"}
-    assert client.get("/api/doc", params={"project": "demo", "doc": "status"}).status_code == 404
+    assert client.get("/api/doc", params={"project": "demo", "doc": "log"}).json() == {
+        "titulo": "Registro de compilaciones del wiki", "markdown": "# Build log"}
+    assert client.get("/api/doc", params={"project": "demo", "doc": "status"}).json() == {
+        "titulo": "Panel de estado (STATUS)", "markdown": "# Project status"}
+    assert client.get("/api/doc", params={"project": "demo", "doc": "unknown"}).status_code == 404
     for route, key in [("/api/wiki", "grupo"), ("/api/doc", "doc"), ("/api/guide", "doc")]:
         assert client.get(route, params={"project": "demo", key: "../../outside"}).status_code == 404
     guide = client.get("/api/guide", params={"doc": "uso"})

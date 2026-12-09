@@ -163,6 +163,9 @@ def test_index_reconciles_deleted_conversations_and_same_stamp_replacements(stor
     path.write_bytes(path.read_bytes().replace(b"first", b"other"))
     os.utime(path, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
     assert get(client, id="edited1").json()["mensajes"][0]["texto"] == "other"
+    path.write_bytes(b'{"rol":"usuario","texto":"truncated"}')
+    result = get(client, id="edited1").json()
+    assert [(message["idx"], message["texto"]) for message in result["mensajes"]] == [(0, "truncated")]
     path.unlink()
     assert get(client, "/lista").json()["total"] == 0
 
@@ -172,6 +175,17 @@ def test_response_budget_fails_explicitly_instead_of_truncating_messages(store, 
     history(store.home, "bounded", [dict(rol="asistente", texto=text), dict(rol="usuario", texto=text)])
     assert get(client, id="bounded").status_code == 413
     assert get(client, id="bounded", limit=1).status_code == 200
+
+
+def test_history_index_preserves_records_larger_than_one_read_chunk(store, client):
+    text = "x" * 70_000
+    history(store.home, "chunked", [
+        dict(rol="asistente", texto=text),
+        dict(rol="usuario", texto="ultimo"),
+    ])
+    result = get(client, id="chunked", limit=2)
+    assert result.status_code == 200
+    assert [message["texto"] for message in result.json()["mensajes"]] == [text, "ultimo"]
 
 
 @pytest.mark.parametrize("record", [

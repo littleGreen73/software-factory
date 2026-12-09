@@ -244,8 +244,10 @@ Node chat/history-index: 11 aprobados (6.80 s). Publicado fc8ee7b,
 CI 41688786887 aprobado: 680 aprobados/50 omitidos (270.63 s),
 replay 26 (15.41 s). Envio al proveedor aun pendiente.
 
-`POST /api/chat/aplicar` usa solo la propuesta persistida, version del diff y
-confirmacion UI. Journal tipado `.factory/chat-apply.json` antes de escribir,
+`POST /api/chat/aplicar` usa solo la propuesta persistida, la version del
+documento mostrado y el hash de todos los registros indexados que se revisaron,
+mas confirmacion UI. Si el historial cambia entre lectura y aplicacion, rechaza
+la solicitud antes de escribir. Journal tipado `.factory/chat-apply.json` antes de escribir,
 backup Markdown, publicacion exclusiva para nuevos documentos y un solo evento
 aplicado. Locks global/estado/chat/Markdown, guardas de recuperacion de tareas
 y renombrado. Recupera la misma referencia, incluso con evento parcialmente
@@ -687,6 +689,10 @@ Presupuesto/DPAPI y archivos de prueba son sinteticos; 0 llamadas reales.
   Descubiertas: **21 PowerShell + 27 Node**, no las 19 + 23 del recuento antiguo.
   Cada suite tiene `python_parity: pending`: inventariar o ejecutar legacy
   **no acredita** haberla portado a Python.
+- `contracts\python-parity.json`: mapa por aserción. Usa `python_test` para
+  una prueba equivalente o `python_tests` cuando una aserción compuesta
+  requiere varias pruebas enfocadas; las diferencias conservan su motivo y
+  no se cuentan como cubiertas.
 - `contracts\capture-legacy.ps1` y `observations.json`: oracle de entradas
   sinteticas (documentos, configuracion, estado previo y respuesta del stub),
   JSON/estado observado y expectativas comprobables. Usa los

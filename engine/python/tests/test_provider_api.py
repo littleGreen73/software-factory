@@ -129,6 +129,20 @@ def test_plaintext_migration_is_explicit_atomic_and_does_not_make_plaintext_back
     assert api.post("/api/proveedores/borrar", json=dict(nombre="old")).status_code == 400
 
 
+def test_provider_protection_http_requires_local_auth_and_preserves_malformed_configuration(api):
+    path = api.app.state.engine / "providers.json"
+    path.write_text("{broken")
+    assert api.post("/api/proveedores/proteger", json={},
+                    headers={"x-factory-token": "invalid"}).status_code == 403
+    assert api.post("/api/proveedores/proteger", json={}, headers={
+        "x-factory-token": api.headers["x-factory-token"],
+        "origin": "http://evil.invalid",
+    }).status_code == 403
+    response = api.post("/api/proveedores/proteger", json={})
+    assert response.status_code == 503
+    assert path.read_text() == "{broken"
+
+
 def test_protection_failure_preserves_original_bytes_and_hides_secrets(store, api, monkeypatch):
     path = api.app.state.engine / "providers.json"
     write_json(path, {"old": dict(adaptador="claude", env={"CLI_API_KEY": "legacy-private-key"})})

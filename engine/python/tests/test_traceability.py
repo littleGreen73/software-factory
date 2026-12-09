@@ -86,6 +86,19 @@ def test_native_traceability_matches_node_with_gaps_phases_discarded_and_foreign
         "spec-inexistente", "fr-inexistente"}
 
 
+def test_covered_requirement_and_approved_spec_without_tasks(store):
+    populate(store)
+    store.new("02_Requisitos_y_Consultoria/specs/SPEC-006-covered.md",
+              "# SPEC-006 · Covered\n**Fase**: F1 · Delivery\n**Estado**: Aprobada\n"
+              "**Requisito**: RF-03\n")
+    with DocumentIndex(store) as index:
+        index.sync()
+        result = traceability(index.project_source())
+    gaps = {(gap["tipo"], gap["ref"]) for gap in result["huecos"]}
+    assert ("spec-sin-tareas", "SPEC-006") in gaps
+    assert ("rf-sin-spec", "RF-03") not in gaps
+
+
 def test_project_source_uses_sqlite_snapshot_without_reading_notes_again(store, monkeypatch):
     populate(store)
     with DocumentIndex(store) as index:

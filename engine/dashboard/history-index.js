@@ -121,7 +121,17 @@ export class HistoryIndex {
     if (more) rows.pop();
     const records = rows.reverse().map(r => ({ idx: r.ordinal, record: JSON.parse(r.body) }));
     const applied = this.db.prepare("SELECT msg,proposal FROM history_events WHERE source=? AND kind='aplicado' AND msg>=? AND msg<?").all(source, records[0]?.idx ?? bound, bound);
-    return { id, records, applied: applied.map(r => `${r.msg}:${r.proposal}`), before: more ? records[0].idx : null };
+    return {
+      id, records, applied: applied.map(r => `${r.msg}:${r.proposal}`),
+      before: more ? records[0].idx : null, historyVersion: this.historyVersion(source),
+    };
+  }
+  historyVersion(source) {
+    const hash = crypto.createHash('sha256');
+    for (const row of this.db.prepare('SELECT ordinal,body FROM history_events WHERE source=? ORDER BY ordinal').iterate(source)) {
+      hash.update(`${row.ordinal}\0${row.body}\n`, 'utf8');
+    }
+    return hash.digest('hex');
   }
   proposal(id, msg) {
     if (!/^[a-z0-9]{6,32}$/.test(String(id)) || !Number.isSafeInteger(msg) || msg < 0) throw Object.assign(new Error('Referencia de propuesta no válida'), { status: 400 });
@@ -130,7 +140,10 @@ export class HistoryIndex {
     const row = this.db.prepare("SELECT body FROM history_events WHERE source=? AND ordinal=? AND kind='asistente'").get(source, msg);
     const applied = this.db.prepare("SELECT proposal FROM history_events WHERE source=? AND kind='aplicado' AND msg=?").all(source, msg).map(r => r.proposal);
     const sourceVersion = this.db.prepare('SELECT size,mtime,position FROM history_sources WHERE source=?').get(source);
-    return { record: row ? JSON.parse(row.body) : null, applied, sourceVersion: sourceVersion || null };
+    return {
+      record: row ? JSON.parse(row.body) : null, applied, sourceVersion: sourceVersion || null,
+      historyVersion: this.historyVersion(source),
+    };
   }
   usage() {
     this.ingest('usage.jsonl');

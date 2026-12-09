@@ -32,8 +32,8 @@ def literal(value):
     raise ValueError("Valor de configuracion no admitido")
 
 
-def replace_settings(source: str, updates: dict) -> str:
-    """Replace only top-level literal values, preserving all other PSD1 bytes."""
+def replace_settings(source: str, updates: dict, removals: tuple[str, ...] = ()) -> str:
+    """Replace or remove top-level literal values, preserving other PSD1 bytes."""
     original = parse_psd1(source)
     offset = int(source.startswith("\ufeff"))
     tokens = [(match.lastgroup, match.group(), match.start() + offset, match.end() + offset)
@@ -42,14 +42,14 @@ def replace_settings(source: str, updates: dict) -> str:
     while tokens[position][0] == "sep":
         position += 1
     position += 1  # root table
-    spans = {}
+    spans, entry_spans = {}, {}
     while True:
         while tokens[position][0] == "sep":
             position += 1
         if tokens[position][1] == "}":
             end = tokens[position][2]
             break
-        kind, key, _, _ = tokens[position]
+        kind, key, key_start, _ = tokens[position]
         key = LiteralParser.string(key) if kind == "string" else key
         position += 2  # key and '=' already validated by the literal parser
         while tokens[position][0] == "sep":
@@ -62,9 +62,13 @@ def replace_settings(source: str, updates: dict) -> str:
             depth += int(kind in ("table", "array")) - int(raw in ("}", ")"))
             position += 1
         spans[key.casefold()] = (start, tokens[position - 1][3])
+        entry_spans.setdefault(key.casefold(), []).append((key_start, tokens[position - 1][3]))
     changes, missing = [], []
     expected = dict(original)
+    removed = {key.casefold() for key in removals}
     for key, value in updates.items():
+        if key.casefold() in removed:
+            continue
         existing = next((name for name in original if name.casefold() == key.casefold()), None)
         expected[existing or key] = value
         if key.casefold() in spans:
@@ -72,6 +76,11 @@ def replace_settings(source: str, updates: dict) -> str:
             changes.append((start, finish, literal(value)))
         else:
             missing.append(f"    {key} = {literal(value)}")
+    for key in removed:
+        existing = next((name for name in expected if name.casefold() == key), None)
+        if existing is not None:
+            del expected[existing]
+        changes.extend((start, finish, "") for start, finish in entry_spans.get(key, ()))
     if missing:
         newline = "\r\n" if "\r\n" in source else "\n"
         changes.append((end, end, newline + newline.join(missing) + newline))
@@ -137,7 +146,8 @@ def update_project(request, body: dict, operation: str):
             raise MarkdownError(413, "Configuracion demasiado grande")
         before = path.read_bytes()
         updates = assigned(body, set(INTEGRATED) | set(ProviderStore(engine).load())) if operation == "asignar" else limits(body)
-        text = replace_settings(before.decode("utf-8"), updates)
+        removals = tuple(key for key, value in updates.items() if operation == "asignar" and not value)
+        text = replace_settings(before.decode("utf-8"), updates, removals)
         config = Configuration.model_validate(load_configuration(path).model_dump() | {
             key: float(value) if isinstance(value, Decimal) else value for key, value in updates.items()
         })
