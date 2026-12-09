@@ -41,6 +41,16 @@ Los workflows tienen permisos de lectura; el candidato solo escribe en el almace
 
 Consulta Actions en GitHub para resultados reales. `workflow_dispatch` aparece cuando el workflow esta en la rama por defecto. Un artifact caduca y no es una release permanente.
 
+## Documentacion web (GitHub Pages)
+
+`.github/workflows/pages.yml` publica las guias en https://littlegreen73.github.io/software-factory/. Las guias de la raiz siguen siendo la unica fuente: `docs-site/build.mjs` las copia junto con la portada, el diseno y el prototipo estatico del panel en `_site-src/`, y Jekyll (el generador de GitHub Pages) las convierte en HTML. No se publica el motor, ni proyectos, bovedas, registros o claves.
+
+- En cada PR el workflow solo construye la web, para detectar errores; no publica nada.
+- En cada push a `main` (o a mano desde Actions) construye y despliega. Solo el trabajo de despliegue tiene permisos `pages: write` e `id-token: write`; la construccion es de solo lectura.
+- Activacion, una sola vez: en Settings → Pages del repositorio, *Source* = **GitHub Actions**.
+- Para ver la web en local antes de publicar: `node docs-site/build.mjs` y despues, con Ruby y la gema `github-pages`, `jekyll serve --source _site-src`.
+- Para anadir una guia nueva a la web, incluyela en la lista `GUIDES` de `docs-site/build.mjs`.
+
 ## Generar la entrega
 
 Ejecuta manualmente **Portable distribution candidate** en Actions, sobre el commit revisado. Primero verifica empaquetado/restauracion; despues construye el paquete, comprime el ZIP, lo extrae y verifica nuevamente su manifiesto.

@@ -1,6 +1,15 @@
 # Pendientes de la Software Factory (MVP)
 
-## Estado vigente (2026-11-02) — fuente única de pendientes
+## Estado vigente (2026-11-02, revisado 2026-12-09) — fuente única de pendientes
+
+**Motor en Python (reactivado 2026-12-09).** La migración que figuraba como anulada se retomó por decisión del titular.
+Vive en la rama `integracion/python-engine` (patrón estrangulador, fases P0–P6 ya integradas en esa rama; nunca va directa a `main`).
+Objetivo: paridad del 100 % con este motor PowerShell + Node, verificada suite a suite en `engine/python/contracts/python-parity.json`
+(2026-12-09: 17 de 49 suites verificadas, el resto parcial). Después, en un paso aparte, se retirará el motor PowerShell.
+Hasta entonces, `main` y este documento describen el motor PowerShell + Node, que es el que se usa.
+
+**Documentación web (2026-12-09):** las guías se publican en GitHub Pages (https://littlegreen73.github.io/software-factory/)
+con el workflow `pages.yml` en cada push a `main`. Ver `GUIA_DISTRIBUCION.md`, «Documentación web».
 
 Esta sección prevalece sobre todo lo que sigue. El resto del documento es **histórico**:
 conserva decisiones y evidencias, pero sus «pendiente», «falta» o «hoy no» pueden estar ya resueltos.
@@ -30,7 +39,7 @@ Plan de fases detallado: F0–F5 cierran v1.0; F6–F9 son backlog posterior y n
 Copilot/Codex, `Models.vault_prompt`, paginación, filtro de dudas, chat/editor, tutorial, firma/actualización,
 verificador, independencia del revisor, cola global, agentes opcionales.
 
-**Anulado o retirado:** migración a Python/FastAPI/PydanticAI (M0–M6); OpenSentry, filtro nuevo de prompt
+**Anulado o retirado:** OpenSentry, filtro nuevo de prompt
 injection y LangWatch; multiusuario/backend central. n8n queda solo como backlog opcional (F9.2).
 
 **Fuera de este backlog:** tareas y PR del proyecto Hodie; las referencias antiguas a PR #2/#5 no son estado remoto vigente.

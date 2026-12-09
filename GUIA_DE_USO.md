@@ -297,7 +297,7 @@ La versión activa se lee de `engine/VERSION`, debe coincidir con `engine/packag
 
 ## 7. Costes y límites que conviene saber
 
-- **Cuota:** la factory usa tu suscripción de Claude. Cada tarea consume varias llamadas; muchas tareas seguidas pueden agotarla (queda pausada, no se pierde).
+- **Cuota:** la factory usa la cuenta del proveedor que configures (por defecto, tu suscripción de Claude). Cada tarea consume varias llamadas; muchas tareas seguidas pueden agotarla (queda pausada, no se pierde, o pasa al proveedor de respaldo si configuraste `ProviderFallback`). Pon topes en **Configuración → Límites de gasto** (sección 11).
 - **Una tarea a la vez por proyecto.** No hay ejecución en paralelo todavía.
 - **Sin remoto no hay PR:** el PR automático necesita que el repo tenga remoto de GitHub y que actives `AutoPR` en `factory.psd1`.
 - **La máquina importa:** en equipos con antivirus/EDR agresivo lanzar procesos tarda segundos; es normal que una tarea tarde más.
@@ -328,7 +328,7 @@ La versión activa se lee de `engine/VERSION`, debe coincidir con `engine/packag
 | Ver el contexto que reciben los agentes | `engine\scripts\factory.ps1 -Project x -Stage context` |
 | Ver el prompt resuelto de un agente | `engine\scripts\factory.ps1 -Project x -Stage prompt -Agent reviewer` |
 | Ver el estado de la tarea en curso | `engine\scripts\factory.ps1 -Project x -Stage status` |
-| Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) y `node --test engine\tests\server.test.js engine\tests\estado.test.js engine\tests\contrast.test.js` (el panel) |
+| Probar el motor | `powershell -File engine\tests\<suite>.tests.ps1` y `node --test engine\tests\<suite>.test.js`, de una en una (todas: ver README, «Probar el motor») |
 | Regresión con agentes reales | `engine\regression\regress.ps1` |
 
 ## 10. Datos locales, búsquedas e historial
