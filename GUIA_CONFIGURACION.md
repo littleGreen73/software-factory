@@ -1,6 +1,6 @@
 # Guía de configuración de la Software Factory
 
-> Cómo conectar **la IA** y **tus proyectos** a la factory. Escrita el 2026-10-29 sobre lo que existe hoy; lo que aún no está implementado se marca como **[pendiente]**.
+> Cómo conectar **la IA** y **tus proyectos** a la factory. Escrita el 2026-10-29 y revisada el 2026-12-09 contra el motor 0.2.0-beta.1 de `main`; lo que aún no está implementado se marca como **[pendiente]**.
 
 ## 1. Las tres piezas
 
@@ -15,7 +15,7 @@ Registro de proyectos: `engine\projects.json` (nombre → carpeta). No se versio
 ## 2. Requisitos
 - Windows con PowerShell 5.1, Git y **Node.js 24 o posterior** (SQLite integrado). La base local verificada es Node 24.21.0, Windows PowerShell 5.1 y Git para Windows 2.56.0; la matriz y los límites de compatibilidad están en `GUIA_DISTRIBUCION.md`. Otras plataformas y una instalación Windows limpia aún no están certificadas.
 - `gh` (GitHub CLI) con sesión iniciada, solo si importas issues.
-- Claude Code CLI (`claude`) con sesión iniciada (ver 3).
+- Un proveedor de IA configurado solo cuando vayas a ejecutar tareas: por defecto Claude Code CLI (`claude`) con sesión iniciada; también Copilot, Codex o una API directa (ver 3). El tutorial no lo necesita.
 
 **Abrir sin IA:** `Abrir dashboard.bat` comprueba Node y el puerto 5680 y solo abre el navegador cuando el panel responde. La demo del tutorial funciona sin proveedores. Si falta un requisito o el puerto lo ocupa otra aplicación, muestra un error. Cierra la ventana del servidor o pulsa Ctrl+C para detenerlo. Desde PowerShell puedes usar `engine\scripts\open-dashboard.ps1 -Port 5680 -NoBrowser`.
 
@@ -266,7 +266,7 @@ powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1    # procesa
 - Todo texto de tareas, specs e issues se trata como dato, no como instrucciones.
 
 ## 9. GitHub y la factory
-- Crear repos, remotos, ramas, PRs y releases se hace en la sesión «Conexión con GitHub»; aquí solo se implementa el motor.
+- Crear repos, remotos y releases de tus proyectos lo haces tú en GitHub; el motor solo empuja ramas y abre PR cuando lo activas (abajo).
 - **PR automático (fase C):** en `factory.psd1` del proyecto pon `AutoPR = $true` (y, si hace falta, `PrRemote`, `PrDraft`). Requisitos: el repo `target\` tiene el remoto configurado y `gh` tiene sesión iniciada.
 - Qué hace: solo en **riesgo alto**, empuja `factory/<id>` y abre un PR **en borrador**. Nunca fusiona, nunca hace force-push, nunca cierra issues. Si falla algo, la tarea no se pierde: queda `pr-pendiente` con el motivo en la bitácora.
 - Por defecto está desactivado (`AutoPR = $false`). Sin probar aún contra GitHub real.
@@ -275,7 +275,7 @@ powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1    # procesa
 ## 10. Modo automático de Claude Code (no es parte de la factory)
 - Afecta a **mis acciones en una sesión de Claude Code**, no a los agentes de la factory (esos ya van acotados por el motor).
 - La propuesta de `/auto-mode-setup` solo contiene valores por defecto y no aplica nada hasta que la aceptas.
-- Si lo activas, acótalo a `factory-piloto` y `factory-projects`, no a la carpeta `orbitex` de la sesión. Úsalo como **prueba**: empieza sin reglas de permitir y añade solo lo que veas necesario.
+- Si lo activas, acótalo a `factory-piloto` y `factory-projects`, no a otras carpetas de tu equipo. Úsalo como **prueba**: empieza sin reglas de permitir y añade solo lo que veas necesario.
 
 ## 11. Comprobación rápida de una instalación
 1. `claude -p "di hola"` responde.
@@ -296,14 +296,11 @@ powershell -File engine\scripts\run.ps1 -Project mi-proyecto -Max 1    # procesa
 1. Los prompts base están en `engine\prompts\` (uno por agente) con su versión en la primera línea. Edítalos ahí, **sube la versión** y anótalo en `engine\prompts\CHANGELOG.md`.
 2. Para matizar un agente solo en un proyecto: `vault\prompts\<agente>.override.md` (solo añade reglas; no puede quitar las del motor).
 3. Ver el prompt resuelto: `factory.ps1 -Project <p> -Stage prompt -Agent reviewer`.
-4. Valida con la regresión (gasta cuota, ~12 min): `powershell -File engine
-egression
-egress.ps1`. Deja un informe en `engine
-egression
-eports\` con versiones y modelos usados.
+4. Valida con la regresión (gasta cuota, ~12 min): `powershell -File engine\regression\regress.ps1`. Deja un informe en `engine\regression\reports\` con versiones y modelos usados.
 5. Cada tarea real anota en la bitácora qué versión de prompt y qué modelo usó cada agente.
 
-## 13. Estado conocido (2026-10-29)
-- Los cinco tests del motor (`engine	ests\`: guardia, contrato, resiliencia, PR y núcleo) pasan. Lánzalos de uno en uno: tardan entre 1 y 2 minutos cada uno.
-- Fases A (consistencia), B (recuperación de fallos), C (PR automático) D (prompts versionados y regresión) y E (guías) hechas. Para el día a día, ver `GUIA_DE_USO.md`. Pendiente verificar la pausa por cuota con un caso real.
-- Resto de pendientes: ver `PENDIENTES.md`.
+## 13. Estado conocido (2026-12-09)
+- Motor 0.2.0-beta.1 (PowerShell + Node) en `main`. Todas las suites de `engine\tests\` pasan con CLI y proveedores falsos; la CI (`local-regression.yml`) las ejecuta en Windows en cada PR. Lánzalas de una en una (ver README, «Probar el motor»).
+- Hechas las fases A–H del MVP y F1–F2 de v1.0. Siguen pendientes de prueba real la publicación contra GitHub y la pausa por cuota con proveedores reales (F5.3/F5.4), además de las decisiones del titular de F3/F4.
+- El motor en Python se desarrolla en la rama `integracion/python-engine`; no sustituye a este hasta completar la paridad.
+- Para el día a día, ver `GUIA_DE_USO.md`; el resto de pendientes, en `PENDIENTES.md`.

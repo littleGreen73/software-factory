@@ -5,3 +5,7 @@ engine/providers.json
 **/.factory/documents.sqlite
 **/.factory/documents.sqlite-journal
 **/.factory/global-run.lock
+
+# Web de documentación generada (docs-site/build.mjs)
+/_site-src/
+/_site/
