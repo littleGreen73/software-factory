@@ -18,6 +18,7 @@ from .integrity import IntegrityViolation, Snapshot
 from .models import State
 from .prompts import load_prompt
 from .provider_registry import load_router
+from .issue_reference import IssueReferenceError, task_issue_reference, task_issue_url, task_title
 from .publication import PublicationError, publish_review
 from .providers import Invocation, ProviderPaused, ProviderRouter, stop_process
 from .repository import Repository, RepositoryError
@@ -487,13 +488,16 @@ class Pipeline(Core):
         if not task_path.exists() and getattr(state, "closing", False):
             task_path = confined(self.vault, TASKS + "done/" + task_path.name)
         self._assert_review_inputs(state, task_path)
+        task_text = task_path.read_text(encoding="utf-8-sig") if task_path.is_file() else ""
+        self._issue_reference(task_text)
         self.repo.clean(path)
         journal, record = self._closure(state, "done")
         result = "pr-pendiente"
         pr_url, pr_note = None, None
         if state.risk == "bajo":
             if self.repo.head() == state.baseCommit:
-                self.repo.merge(state.id, self.config.BaseBranch, state.gateHead, state.baseCommit)
+                self.repo.merge(state.id, self.config.BaseBranch, state.gateHead, state.baseCommit,
+                                message=self._merge_message(state, task_text))
             else:
                 self.repo.clean()
                 parents = self.repo.git("rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
@@ -508,10 +512,14 @@ class Pipeline(Core):
             result, pr_url, pr_note = record["result"], record["prUrl"], record["prNote"]
         elif self.config.AutoPR and self.allow_publish:
             try:
+                title, body = self._pr_text(state, task_text)
                 pr_url = publish_review(self.repo, state.id, self.config.BaseBranch,
-                                        self.config.PrRemote, self.config.PrDraft, state.gateHead)
+                                        self.config.PrRemote, self.config.PrDraft, state.gateHead,
+                                        title=title, body=body)
                 result = "pr-creado"
-            except (PublicationError, RepositoryError):
+            except PublicationError as error:
+                pr_note = str(error)
+            except RepositoryError:
                 pr_note = "Publicacion no completada; se conserva la rama para revision explicita"
         elif self.config.AutoPR:
             pr_note = "Publicacion requiere accion explicita"
@@ -523,4 +531,43 @@ class Pipeline(Core):
                        f"Spec: [[{Path(state.spec).stem}]]; rama factory/{state.id}; "
                        f"review y tests motor OK en {state.round} vueltas; riesgo {state.risk} -> {result}"
                        + (f"; PR: {pr_url}" if pr_url else f"; {pr_note}" if pr_note else ""))
+        if result in ("merge", "pr-creado"):
+            # Legacy retires the worktree once the branch is merged or published; the branch stays.
+            try:
+                self.repo.remove_worktree(path)
+            except RepositoryError:
+                pass  # the task is already closed; a leftover worktree is only clutter
         return dict(done=True, risk=state.risk, result=result, prUrl=pr_url, prNote=pr_note)
+
+    @staticmethod
+    def _issue_reference(task_text: str) -> str | None:
+        try:
+            return task_issue_reference(task_text)
+        except IssueReferenceError as error:
+            raise StageError(str(error)) from None
+
+    def _merge_message(self, state: State, task_text: str) -> str:
+        reference = self._issue_reference(task_text)
+        return f"factory: {state.id}" + (f"\n\nCloses {reference}" if reference else "")
+
+    def _pr_text(self, state: State, task_text: str) -> tuple[str, str]:
+        reasons = []
+        if state.declaredRisk == "alto":
+            reasons.append("la tarea se declaró de riesgo alto")
+        if state.reviewRisk == "alto":
+            reasons.append("el reviewer la clasificó de riesgo alto")
+        guard_files = getattr(state, "guardFiles", None)
+        if guard_files:
+            reasons.append(f"toca rutas protegidas: {guard_files}")
+        body = (f"Generado por la Software Factory (tarea {state.id}). "
+                "**Requiere revisión humana antes de fusionar.**\n\n"
+                f"- Motivo del riesgo alto: {'; '.join(reasons)}\n- Vueltas builder/reviewer: {state.round}\n"
+                "- Tests: en verde antes de abrir este PR\n")
+        issue_url = task_issue_url(task_text)
+        if issue_url:
+            body += f"- Relacionado con: {issue_url}\n"
+        reference = self._issue_reference(task_text)
+        if reference:
+            # The issue closes only when a person merges the PR.
+            body += f"\nCloses {reference}\n"
+        return f"factory {state.id}: {task_title(task_text, state.id)}", body

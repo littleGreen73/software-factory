@@ -102,6 +102,7 @@ class Configuration(CoreModel):
     AutoPR: bool = False
     PrRemote: str = "origin"
     PrDraft: bool = True
+    AutoMergeBajo: bool = False
 
     @field_validator("MaxCallsPerProject", "MaxCallsPerTask",
                      "MaxCostUSDPerProject", "MaxCostUSDPerTask", mode="before")

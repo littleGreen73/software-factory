@@ -771,6 +771,18 @@ en Windows. P6 se actualiza a
 226 diferencias explícitas y ninguna suite sin registro. Sin proveedores
 reales ni cuota; `Engine=py` sigue deshabilitado.
 
+P6 paridad, lote 1 (publicacion y PR): `factory_core.issue_reference`
+(referencias `Closes` cualificadas), cierre de riesgo bajo con `Closes` en el
+commit de merge, PR de riesgo alto con cuerpo y motivos legacy, notas
+visibles sin remoto o con fallo de `gh`, worktree retirado tras merge o PR y
+`factory publish [--publicar]` (simulacion, PR apilados, omision de tareas
+manuales o con PR, AutoMergeBajo opcional). `pr.tests.ps1`,
+`publish.tests.ps1` e `issue-reference.tests.ps1` pasan a verificadas con
+`test_parity_publication.py`. Divergencias aprobadas por el titular: Python
+sigue exigiendo permiso explicito de publicacion y remoto GitHub reconocido.
+P6: 15 verificadas, 34 parciales, 426/606 aserciones enlazadas; 180
+diferencias explicitas. `Engine=py` sigue deshabilitado.
+
 ### Requiere usuario
 
 - La acción Node **Publicar en GitHub** no se expone en la consola Python
@@ -1401,7 +1413,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
 | **P4: integrado, PR #26** | FastAPI local experimental; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | PR #26 integrado solo en `integracion/python-engine`; CI Windows 914/50 y replay 26 verdes. No acredita paridad global ni habilita produccion |
 | **P5: integrado, PR #28** | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | PR #28 integrado solo en `integracion/python-engine`; 32 pruebas enfocadas, CI verde y suite Python final 943/54 sin fallos. Sin cuota real ni notificaciones externas |
-| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | 49/49 suites legacy registradas (12 verificadas, 37 parciales), 388/606 aserciones enlazadas; 226 diferencias explícitas y ninguna suite pendiente de registro. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
+| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | 49/49 suites legacy registradas (15 verificadas, 34 parciales), 426/606 aserciones enlazadas; 180 diferencias explícitas y ninguna suite pendiente de registro. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
 
 **P0 no acredita paridad:** `legacy-suites.json` congela hashes/aserciones y
 pytest ofrece su ejecucion legacy. La paridad se registra en

@@ -491,7 +491,7 @@
         "-File",
         "{repo}\\engine\\tests\\issue-reference.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/live.test.js",
@@ -824,7 +824,7 @@
         "-File",
         "{repo}\\engine\\tests\\pr.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/project-backup.test.js",
@@ -967,7 +967,7 @@
         "-File",
         "{repo}\\engine\\tests\\publish.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/queue.tests.ps1",
