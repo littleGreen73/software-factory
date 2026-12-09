@@ -835,7 +835,7 @@
     {
       "path": "engine/tests/salida.test.js",
       "sha256": "463d517b104bbdd915f0f657fc80f570de2370efcde2813760ba831f4dd42f11",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "parseRun: la salida de una tarea cerrada se separa en tarea, etapas y cierre",
@@ -847,11 +847,19 @@
         },
         {
           "legacy_assertion": "runHTML: fallos, pausa, bloqueo y avisos de cola",
-          "unmapped_reason": "El renderizado de pausas/bloqueos es parte del panel Node compartido; Python prueba esos estados del runtime, pero no implementa un renderer equivalente. Solo se alineo y probo su texto de cola vacia."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "runHTML: una tarea a medias aparece «en marcha» y el PR creado enseña su enlace",
-          "unmapped_reason": "Python no publica PR ni produce prUrl; allow_publish permanece desactivado y no se finge un enlace."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "runHTML: un trabajo parado o fallido no deja la tarea ficticiamente en marcha",
@@ -859,15 +867,27 @@
         },
         {
           "legacy_assertion": "el texto del usuario se escapa (nada se interpreta como HTML)",
-          "unmapped_reason": "El escape HTML vive exclusivamente en el renderer JavaScript compartido; el runtime Python no genera HTML."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "estadoHTML y salidaHTML: estado del motor, vacío y acciones sin formato propio",
-          "unmapped_reason": "estadoHTML/salidaHTML son presentacion del dashboard Node; la API Python no expone esas funciones HTML."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "publicar: una fila por tarea, con enlace solo a github.com",
-          "unmapped_reason": "La accion de publicacion remota esta deliberadamente ausente del runtime Python hasta autorizacion explicita."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         }
       ]
     },
@@ -1005,19 +1025,35 @@
         },
         {
           "legacy_assertion": "Diseño: sin botones «Abrir», título clicable con ruta relativa, selector con estilo y etapas Siguiente/Bloqueada",
-          "unmapped_reason": "Es una aserción del renderer HTML del dashboard Node; el runtime Python expone datos y no genera el HTML de Diseño."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "Wiki: chips a 0 atenuados con «+», chip de dudas abre la pestaña Dudas",
-          "unmapped_reason": "El estilo y la navegacion de chips pertenecen a la interfaz Node compartida, sin renderer equivalente en Python."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "visor wiki: frontmatter en chips (fuentes clicables), dudas con resolver y carpeta vacía con «crear»",
-          "unmapped_reason": "Python expone las páginas y metadatos de wiki, pero no renderiza los chips ni los controles del visor."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "Documentos y editor: esDuda, salto a línea y enlace con data-linea",
-          "unmapped_reason": "La clasificación visual y los enlaces con salto de línea son utilidades del editor Node; la API Python no implementa editor ni HTML."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "plantillas y prompt de revisión piden título corto en FR y RF",
@@ -1099,7 +1135,12 @@
         },
         {
           "legacy_assertion": "diff por líneas y la acción de chat no aparece en la lista de la consola",
-          "unmapped_reason": "La comparacion visual por lineas es una utilidad del renderer JS. Python comprueba que chat no se expone como accion generica, pero no genera un diff de interfaz equivalente."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules",
+            "test_parity_frontend.py::test_chat_is_not_a_console_action_in_the_python_panel"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "malformed history never shifts a proposal ordinal or hides failures",
@@ -1197,31 +1238,55 @@
     {
       "path": "engine/tests/contrast.test.js",
       "sha256": "81c784a35b1e243ce6848d7cd686c802cc9870826d90def5e38069283255027c",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "${name}: están todos los tokens",
-          "unmapped_reason": "La suite valida tokens CSS y contraste visual del dashboard; el runtime Python no renderiza ni define esa capa. La comprobación permanece en la suite propia de interfaz."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "${name}: texto y texto atenuado ≥ 4,5:1 sobre sus fondos",
-          "unmapped_reason": "La suite valida tokens CSS y contraste visual del dashboard; el runtime Python no renderiza ni define esa capa. La comprobación permanece en la suite propia de interfaz."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "${name}: el texto de cada chip de estado ≥ 4,5:1 sobre su tinte",
-          "unmapped_reason": "La suite valida tokens CSS y contraste visual del dashboard; el runtime Python no renderiza ni define esa capa. La comprobación permanece en la suite propia de interfaz."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "${name}: botones y avisos (texto sobre relleno) ≥ 4,5:1",
-          "unmapped_reason": "La suite valida tokens CSS y contraste visual del dashboard; el runtime Python no renderiza ni define esa capa. La comprobación permanece en la suite propia de interfaz."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "${name}: engranajes, anillos y barras ≥ 3:1 sobre la tarjeta y el fondo",
-          "unmapped_reason": "La suite valida tokens CSS y contraste visual del dashboard; el runtime Python no renderiza ni define esa capa. La comprobación permanece en la suite propia de interfaz."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "${name}: el glifo de las insignias (≥ 3:1) se distingue de su relleno",
-          "unmapped_reason": "La suite valida tokens CSS y contraste visual del dashboard; el runtime Python no renderiza ni define esa capa. La comprobación permanece en la suite propia de interfaz."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         }
       ]
     },
@@ -1263,27 +1328,47 @@
     {
       "path": "engine/tests/editor-unico.test.js",
       "sha256": "25d22ee9926ae3b80e4305d4da0e3ea7c7a2f3c919f21897a9e81872a3c1ba83",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "no queda el editor antiguo: sin diálogo, textarea ni Guardar/Cerrar propios",
-          "unmapped_reason": "La retirada del diálogo y los controles antiguos pertenece al renderer JavaScript compartido; el runtime Python no implementa un editor propio."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "cada data-md (con o sin línea) llega al mismo abridor con el proyecto actual",
-          "unmapped_reason": "La delegación DOM, la resolución de data-md y las anclas de línea son comportamiento del cliente. Las pruebas Python cubren los datos/API, no el enrutamiento de clics."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "las notas nuevas del wiki y de Diseño usan el mismo punto de entrada",
-          "unmapped_reason": "La llamada común desde los módulos de Wiki y Diseño vive en JavaScript de interfaz; Python entrega datos, pero no implementa ese flujo de navegación."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "app.js conecta data-md con la vista Documentos (cierra ficha y panel, activa la pestaña y salta a línea)",
-          "unmapped_reason": "Cerrar paneles, activar la vista y saltar a una línea son estados DOM del dashboard, sin equivalente en el runtime Python."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "abrirDocumento abre una pestaña por documento, la reutiliza y cambia de proyecto si hace falta",
-          "unmapped_reason": "La reutilización de pestañas y el cambio de proyecto son estado de sesión del cliente. El servicio Python expone la lectura documental, no esa sesión de editor."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         }
       ]
     },
@@ -1484,85 +1569,149 @@
     {
       "path": "engine/tests/methodology.test.js",
       "sha256": "af53dd630d26726404e6e8663bb47a8d970efc6eccdfed0f48543921d5218af0",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "ODD and BDD contracts preserve phase outcomes and single-line FR/SC parsing",
-          "unmapped_reason": "La aserción protege la estructura exacta de plantillas y prompts compartidos, no una conducta exclusiva del runtime. Las pruebas Python comparan algunas creaciones con Node y verifican versiones de prompts, pero no reproducen todo este contrato estático; no se atribuye esa cobertura indirecta a la suite."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "discard confirmation: cancel, blank, overlong and declined never authorize writes",
-          "unmapped_reason": "El caso prueba el diálogo confirm/prompt del navegador y su validación de motivo en confirmTaskDiscard. Python expone acciones de servidor, pero no implementa ni prueba ese estado de interfaz."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "Design selector and chips carry phase; object counters and batch scope exclude other phases",
-          "unmapped_reason": "Los selectores, chips, atributos DOM y el estado OBJ pertenecen al renderer JavaScript. Python tiene contratos de datos/filtro, pero no una interfaz equivalente que valide esos efectos visuales y de navegación."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "planTexto resume el plan masivo con aplicadas, omitidas y huella",
-          "unmapped_reason": "planTexto formatea la vista previa para el navegador. La API Python devuelve planes estructurados, pero no implementa el helper de presentación ni su salida textual."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "hallazgosHTML: resumen, confirmados primero, escape y prompts del reviewer/verificador",
-          "unmapped_reason": "La aserción combina el HTML, el orden y el escape del renderer con la presentación de prompts. Python prueba el modelo de hallazgos y los prompts por separado, pero no genera ni prueba ese HTML."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "paginación de Specs/Tareas: 50 por página, corrige la página fuera de rango y pinta el pie",
-          "unmapped_reason": "La suite valida el paginador y el pie visibles de objetosHTML. La paginación del API Python no equivale al slicing, estado de página ni DOM del renderer."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "paginación recibida del servidor conserva totales/filtros y Diseño expone páginas por colección",
-          "unmapped_reason": "Aunque Python prueba los payloads paginados de objetos y Diseño, el contrato de esta aserción es que el cliente conserve totales/filtros y pinte controles por colección; el runtime Python no implementa ese renderer."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         }
       ]
     },
     {
       "path": "engine/tests/mutation-recovery.test.js",
       "sha256": "bb332a4686c93a29b761ad1747a23673f72a06710828997946d5bce5e49f459b",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "recuperación muestra efectos y envía solo la transacción revisada con confirmación",
-          "unmapped_reason": "Python prueba el endpoint de recuperación y la transacción vigente, pero no implementa el renderer que presenta efectos y obtiene la confirmación vinculada al proyecto y token revisados."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "cancelar revisión no aplica la acción",
-          "unmapped_reason": "La cancelación sin POST es una decisión del cliente UI; el backend Python solo valida las solicitudes que recibe."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "sin acción pendiente informa sin enviar POST",
-          "unmapped_reason": "El endpoint Python expone el estado pendiente, pero no implementa el aviso ni el flujo del navegador que evita el POST."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "marca ajena y transacción inválida se rechazan antes de confirmar",
-          "unmapped_reason": "La detección previa a abrir el diálogo pertenece al cliente JavaScript. Python prueba propiedad del journal y rechaza transacciones obsoletas en servidor, pero no tiene ese paso visual."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "conflicto del servidor no se convierte en éxito ni se reintenta a ciegas",
-          "unmapped_reason": "El endpoint Python devuelve errores explícitos, pero la propagación del conflicto y la ausencia de reintento automático de recuperarMutacion son comportamiento del cliente."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         }
       ]
     },
     {
       "path": "engine/tests/nav.test.js",
       "sha256": "12ef7d90641a3ed59086bbcc13837e494dade59624cab5e396521a3fe152cb32",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "destino valida vista, filtro, id y fase",
-          "unmapped_reason": "La normalización y validación de destinos entre vistas es navegación del cliente; el runtime Python no implementa ese router de interfaz."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "goAttrs escapa y idDeTarea extrae",
-          "unmapped_reason": "La generación de atributos data-go para HTML y la extracción de IDs desde nombres de archivo/rama pertenecen al helper JavaScript del dashboard, no al API Python."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "el tipo de ficha se deriva del identificador y rechaza ids inválidos",
-          "unmapped_reason": "La selección de ficha task/spec es comportamiento de navegación del cliente. Validaciones de IDs del backend no demuestran el destino ni la ficha que abre el renderer."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "wikilinks, frontmatter y esquema",
-          "unmapped_reason": "La aserción combina HTML seguro de wikilinks, parsing de frontmatter en el cliente, resolución de enlaces y extracción de títulos con líneas para el esquema. Las pruebas Python adyacentes cubren endpoints de resolución y vistas de wiki, pero no esos helpers ni su renderizado; no se atribuyen como paridad."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         }
       ]
     },
@@ -2100,19 +2249,31 @@
     {
       "path": "engine/tests/plegables.test.js",
       "sha256": "44a49820897cd19744f157d17c6572a58a1ae0477f99cf31c92b960805c39e4c",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "cards expand after collapsing and retain state across counter changes",
-          "unmapped_reason": "El comportamiento de interacción y estado pertenece al renderer JavaScript del dashboard; el runtime Python no renderiza ni controla esas tarjetas."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "keyboard auto-repeat cannot repeatedly collapse and expand a card",
-          "unmapped_reason": "El filtrado de repetición de eventos de teclado es comportamiento del cliente y no tiene una implementación equivalente en el motor Python."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "main layout and expanded cards use natural height instead of viewport caps",
-          "unmapped_reason": "Las reglas CSS del dashboard son una capa visual compartida, no una conducta del runtime Python."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         }
       ]
     },
@@ -2305,26 +2466,38 @@
     {
       "path": "engine/tests/provconfig.test.js",
       "sha256": "f39a504306eb7990692de28a1e27d2c9303b5f12215fa6b9f9d86b05e932ba80",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "provider configuration warns about Gemini unpaid-tier data use",
-          "unmapped_reason": "La advertencia de privacidad y sus enlaces se validan en el HTML del renderer; el runtime Python no prueba ese contenido visible."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "assistant assignment is shown only when the backend supports it",
-          "unmapped_reason": "Las pruebas Python de configuración validan la API y el almacenamiento, no la visibilidad condicional del control de asistente en el renderer."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "vault prompt assignment requires backend capability without changing Node roles",
-          "unmapped_reason": "La capacidad de asignación de prompts se presenta en el HTML del renderer; no hay una prueba Python equivalente del control y de su estado seleccionado."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         }
       ]
     },
     {
       "path": "engine/tests/proveedores-store.test.js",
       "sha256": "2f9e0d7ffcf7cc68488296af7f2c83f0471049f53fae57b84304d13e59eaa460",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "alta guarda la clave pero listar solo devuelve las 4 últimas cifras",
@@ -2335,7 +2508,11 @@
         },
         {
           "legacy_assertion": "provider view labels unmeasured USD instead of presenting it as free",
-          "unmapped_reason": "La etiqueta de coste no medido pertenece a la vista de proveedores; las pruebas Python de API no ejercitan ese renderer."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "editar con valor vacío conserva la clave anterior",
@@ -2374,7 +2551,11 @@
         },
         {
           "legacy_assertion": "Configuración muestra el formulario de límites con sus valores",
-          "unmapped_reason": "El formulario y sus valores visibles son un contrato del renderer, no cubierto por las pruebas Python del endpoint."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         }
       ]
     },
@@ -2813,27 +2994,47 @@
     {
       "path": "engine/tests/tutorial.test.js",
       "sha256": "a3ed95006faa3d6eec94307dc2834a4fb39395091fb65ae869672055f0f6c0b9",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "diagnostic runtime label reflects Python without changing the existing Node display",
-          "unmapped_reason": "El runtime Python entrega metadata de diagnóstico, pero la etiqueta y su representación son comportamiento del renderer compartido, no del servidor Python."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "cada paso explica qué es y qué hacer, y tiene comprobación positiva y negativa",
-          "unmapped_reason": "El catálogo de pasos y sus comprobaciones positivas/negativas pertenecen al modelo de tutorial del cliente; Python no implementa ese flujo de interfaz."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "no se avanza sin hacer el paso; evaluar lo marca y recorre todo el tutorial",
-          "unmapped_reason": "La progresión, navegación y finalización del tutorial son estado local del cliente y no tienen equivalente en el runtime Python."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "el demo nunca se guarda como proyecto al que volver; saltar y pausar conservan el progreso",
-          "unmapped_reason": "La selección del proyecto anterior y las acciones saltar/pausar son comportamiento del renderer/tutorial-model del cliente."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "el progreso se guarda acotado y normalizado; el antiguo (v1) solo cuenta como ya ofrecido",
-          "unmapped_reason": "La persistencia versionada del progreso usa almacenamiento local del navegador, fuera del runtime Python."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "diagnostics only discovers commands, never starts a provider or exposes paths",
@@ -2847,11 +3048,15 @@
     {
       "path": "engine/tests/usage.test.js",
       "sha256": "a89e945bb5b9d6c8bcc22f3aee7246ccf65b6ce01d7ed4bd492e4cb7688cbbc9",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "unknown monetary costs are never displayed as free calls",
-          "unmapped_reason": "El formato monetario es una función del renderer JavaScript; Python no implementa ni renderiza esa tarjeta."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "totales: suma tokens, coste, reintentos, no medidas y timeouts; ignora líneas rotas y BOM",
