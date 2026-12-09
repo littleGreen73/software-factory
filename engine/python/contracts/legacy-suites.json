@@ -1241,7 +1241,7 @@
     {
       "path": "engine/tests/tutorial-demo.test.js",
       "kind": "node",
-      "sha256": "32544b71bda3d18b2e2b85f212759d9226a766e01e5ddf5f49649626a6b26ab9",
+      "sha256": "4738fbf952a8f71a3945a376aa7e4fd825fa5d3ddfd72a1b2bfa3046a6088856",
       "assertions": [
         "sin token no se puede crear ni borrar el demo",
         "crear: aparta el demo ajeno como respaldo y genera uno limpio registrado",
