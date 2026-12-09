@@ -83,9 +83,12 @@ def replace_settings(source: str, updates: dict, removals: tuple[str, ...] = ())
         changes.extend((start, finish, "") for start, finish in entry_spans.get(key, ()))
     if missing:
         newline = "\r\n" if "\r\n" in source else "\n"
-        changes.append((end, end, newline + newline.join(missing) + newline))
+        lead = "" if source[:end].endswith(("\n", "\r")) else newline
+        changes.append((end, end, lead + newline.join(missing) + newline))
     for start, finish, value in sorted(changes, reverse=True):
         source = source[:start] + value + source[finish:]
+    # Decimal limits are written exactly but read back as float (e.g. 0.29).
+    expected = {key: float(value) if isinstance(value, Decimal) else value for key, value in expected.items()}
     if parse_psd1(source) != expected:
         raise ValueError("El cambio de configuracion no conserva los demas ajustes")
     return source

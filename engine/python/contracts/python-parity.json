@@ -2291,7 +2291,7 @@
         },
         {
           "legacy_assertion": "legacy migration is explicit, encrypted and idempotent; malformed files are not overwritten",
-          "unmapped_reason": "Python prueba migración explícita, cifrado y preservación de registros corruptos, pero no afirma la idempotencia de la migración."
+          "python_test": "test_parity_providers.py::test_provider_store_plaintext_migration_is_idempotent_and_malformed_is_preserved"
         },
         {
           "legacy_assertion": "rechaza nombres integrados, adaptadores y variables no válidos",
@@ -2318,7 +2318,7 @@
         },
         {
           "legacy_assertion": "límites de gasto: lee por defecto, guarda conservando comentarios, añade los que faltan y valida",
-          "unmapped_reason": "Python prueba la escritura, conservación y validación de límites, pero no cubre el valor inicial por defecto ni el formulario visible."
+          "python_test": "test_parity_providers.py::test_provider_limits_read_defaults_and_add_missing_keys"
         },
         {
           "legacy_assertion": "Configuración muestra el formulario de límites con sus valores",
@@ -2329,7 +2329,7 @@
     {
       "path": "engine/tests/providers.tests.ps1",
       "sha256": "918f744210e1d30ac5d599f658a9c07f230988aca0d96bfe4e8c9dc413164d8f",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "review ok",
@@ -2341,11 +2341,12 @@
         },
         {
           "legacy_assertion": "consumo anotado con proveedor codex, tokens y coste 0",
-          "unmapped_reason": "Python registra proveedor y tokens en test_codex_usage_records_tokens_with_unknown_cost, pero conserva el coste como desconocido (null); no es equivalente a afirmar coste 0."
+          "python_test": "test_parity_providers.py::test_providers_codex_usage_has_tokens_and_unknown_cost",
+          "divergence": "Divergencia aprobada (2026-12-09): Python registra el coste desconocido de codex como null con usdKnown=false, no como 0, para no presentarlo como gratuito."
         },
         {
           "legacy_assertion": "la actividad en vivo indica el proveedor y las herramientas",
-          "unmapped_reason": "El runtime Python no emite eventos live.jsonl desde la invocacion CLI; la API que lee actividad no sustituye al productor."
+          "python_test": "test_parity_providers.py::test_providers_codex_live_activity_shows_provider_and_tools"
         },
         {
           "legacy_assertion": "el review termina ok sin pausar",
@@ -2376,7 +2377,8 @@
         },
         {
           "legacy_assertion": "Bash(git:*) -> shell(git) y los permisos de Claude no se pasan tal cual",
-          "unmapped_reason": "Python deniega shell y web al CLI Copilot y no traduce permisos Bash a shell(git:*); es una diferencia de política de herramientas, no una prueba equivalente."
+          "python_test": "test_parity_providers.py::test_providers_copilot_never_receives_shell_or_raw_claude_permissions",
+          "divergence": "Divergencia aprobada (2026-12-09): Python deniega shell y web a Copilot en todos los roles en vez de traducir Bash(git:*) a shell(git)."
         },
         {
           "legacy_assertion": "consumo con proveedor copilot y peticiones premium",
@@ -2384,7 +2386,7 @@
         },
         {
           "legacy_assertion": "actividad en vivo con el proveedor y la herramienta",
-          "unmapped_reason": "Python valida el parser de salida Copilot, pero no proyecta sus eventos de herramienta/proveedor en live.jsonl."
+          "python_test": "test_parity_providers.py::test_providers_copilot_live_activity_shows_provider_and_tool"
         },
         {
           "legacy_assertion": "review ok con el proveedor propio",
@@ -2440,7 +2442,7 @@
         },
         {
           "legacy_assertion": "cuatro llamadas al proveedor y modelo configurados",
-          "unmapped_reason": "Las acciones chat, ask, gendoc y vault_prompt tienen pruebas por separado, pero no hay una regresion que confirme en conjunto las cuatro llamadas y su mismo proveedor/modelo."
+          "python_test": "test_parity_providers.py::test_providers_assistant_roles_use_configured_provider_and_model"
         },
         {
           "legacy_assertion": "chat y consultas solo lectura; prompt de boveda permite escribir",
@@ -2806,7 +2808,7 @@
             "test_history_index.py::test_incremental_append_partial_last_line_and_corrupt_line_are_transactional",
             "test_project_state.py::test_corrupt_usage_history_blocks_state_and_recovers_after_source_repair"
           ],
-          "unmapped_reason": "Los agregados y el BOM se comparan con Node; ante una línea terminada corrupta Python responde 503 y conserva el índice, mientras usageSummary de Node ignora esa línea para calcular el total."
+          "divergence": "Divergencia aprobada (2026-12-09): ante una linea terminada corrupta en usage.jsonl Python responde 503 y conserva la fuente para repararla, en vez de ignorarla en los totales."
         },
         {
           "legacy_assertion": "por tarea, por agente+modelo y por modelo",
@@ -2829,19 +2831,19 @@
     {
       "path": "engine/tests/usage.tests.ps1",
       "sha256": "78b53c7c5ec023a58a95323b8ad5bc69f0eb4c1c18778466b0d2b7f251450d77",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "no hay usage.jsonl",
-          "unmapped_reason": "El stub PowerShell que omite la invocación del agente no tiene un equivalente de etapa en los tests de proveedores Python."
+          "python_test": "test_parity_providers.py::test_usage_stub_agents_do_not_record_usage"
         },
         {
           "legacy_assertion": "el contrato se cumple con el texto del campo result",
+          "python_test": "test_parity_providers.py::test_usage_claude_json_result_records_tokens_cache_cost_and_turns",
           "python_tests": [
             "test_providers.py::test_cli_structured_usage_not_fabricated",
             "test_providers.py::test_codex_review_contract_uses_fake_cli_and_validates_final_message"
-          ],
-          "unmapped_reason": "Python prueba el texto final de Claude y el contrato de revisión con un CLI falso, pero no la misma etapa PowerShell Claude de extremo a extremo."
+          ]
         },
         {
           "legacy_assertion": "una línea de consumo",
@@ -2863,12 +2865,14 @@
         },
         {
           "legacy_assertion": "tokens de entrada, salida y caché",
-          "python_test": "test_providers.py::test_codex_usage_records_tokens_with_unknown_cost",
-          "unmapped_reason": "La prueba Python verifica tokens de entrada/salida; el adaptador no recoge los contadores de caché del modelUsage de Claude."
+          "python_test": "test_parity_providers.py::test_usage_claude_json_result_records_tokens_cache_cost_and_turns",
+          "python_tests": [
+            "test_providers.py::test_codex_usage_records_tokens_with_unknown_cost"
+          ]
         },
         {
           "legacy_assertion": "coste y vueltas internas",
-          "unmapped_reason": "Python valida el coste estructurado para presupuesto, pero no guarda num_turns ni prueba el registro conjunto de coste y vueltas en usage.jsonl."
+          "python_test": "test_parity_providers.py::test_usage_claude_json_result_records_tokens_cache_cost_and_turns"
         },
         {
           "legacy_assertion": "modelo configurado",
@@ -2879,13 +2883,18 @@
         },
         {
           "legacy_assertion": "el review sigue funcionando",
-          "python_test": "test_providers.py::test_unstructured_cli_issue_is_pause_not_success",
-          "unmapped_reason": "Python pausa ante una salida CLI de texto plano no verificable; no acepta ese texto como un review correcto."
+          "python_test": "test_parity_providers.py::test_usage_plain_text_output_fails_closed_and_records_unmeasured_call",
+          "python_tests": [
+            "test_providers.py::test_unstructured_cli_issue_is_pause_not_success"
+          ],
+          "divergence": "Divergencia aprobada (2026-12-09): ante una salida de texto plano sin evento final verificable Python falla de forma cerrada en lugar de aceptar el review; la llamada queda registrada como no medida."
         },
         {
           "legacy_assertion": "una línea, medido = false",
-          "python_test": "test_providers.py::test_unstructured_cli_issue_is_pause_not_success",
-          "unmapped_reason": "El CLI Python no registra una salida no estructurada como consumo exitoso no medido; falla de forma cerrada."
+          "python_test": "test_parity_providers.py::test_usage_plain_text_output_fails_closed_and_records_unmeasured_call",
+          "python_tests": [
+            "test_providers.py::test_unstructured_cli_issue_is_pause_not_success"
+          ]
         },
         {
           "legacy_assertion": "dos llamadas registradas",
@@ -2893,40 +2902,42 @@
         },
         {
           "legacy_assertion": "el contrato se cumple con el texto de result",
+          "python_test": "test_parity_providers.py::test_usage_stream_json_records_usage_and_live_activity",
           "python_tests": [
             "test_providers.py::test_cli_structured_usage_not_fabricated",
             "test_providers.py::test_codex_review_contract_uses_fake_cli_and_validates_final_message"
-          ],
-          "unmapped_reason": "La salida final se valida, pero Python no procesa el protocolo stream-json de Claude."
+          ]
         },
         {
           "legacy_assertion": "consumo registrado (medido, 7 de entrada)",
-          "python_test": "test_providers.py::test_codex_usage_records_tokens_with_unknown_cost",
-          "unmapped_reason": "La prueba Python mide tokens de Codex; el parser de Claude no extrae inputTokens/cache/modelUsage del evento final de streaming."
+          "python_test": "test_parity_providers.py::test_usage_stream_json_records_usage_and_live_activity",
+          "python_tests": [
+            "test_providers.py::test_codex_usage_records_tokens_with_unknown_cost"
+          ]
         },
         {
           "legacy_assertion": "se crea live.jsonl",
-          "unmapped_reason": "Los proveedores CLI de Python no producen eventos en live.jsonl."
+          "python_test": "test_parity_providers.py::test_usage_stream_json_records_usage_and_live_activity"
         },
         {
           "legacy_assertion": "evento de inicio y de fin",
-          "unmapped_reason": "Python no emite eventos start/end al invocar un proveedor CLI."
+          "python_test": "test_parity_providers.py::test_usage_stream_json_records_usage_and_live_activity"
         },
         {
           "legacy_assertion": "herramienta Read con su fichero",
-          "unmapped_reason": "Python no transforma eventos de herramientas del stream-json de Claude en registros live."
+          "python_test": "test_parity_providers.py::test_usage_stream_json_records_usage_and_live_activity"
         },
         {
           "legacy_assertion": "detalle legible, texto y cuota",
-          "unmapped_reason": "Python no consume los eventos task_summary, assistant y rate_limit_event del stream-json para live.jsonl."
+          "python_test": "test_parity_providers.py::test_usage_stream_json_records_usage_and_live_activity"
         },
         {
           "legacy_assertion": "los resultados de herramientas no se copian",
-          "unmapped_reason": "Al no implementar el productor live stream-json, Python no tiene la transformación selectiva de tool_result cubierta por esta suite."
+          "python_test": "test_parity_providers.py::test_usage_stream_json_records_usage_and_live_activity"
         },
         {
           "legacy_assertion": "todos llevan agente reviewer y tarea T-9",
-          "unmapped_reason": "Python conserva agente y tarea en registros de consumo, pero no genera los eventos live a los que se refiere esta aserción."
+          "python_test": "test_parity_providers.py::test_usage_stream_json_records_usage_and_live_activity"
         }
       ]
     }

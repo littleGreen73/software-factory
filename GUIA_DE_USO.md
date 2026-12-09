@@ -17,7 +17,7 @@ offline, no un motor alternativo: no cambies `factory.psd1` ni intentes
 [P0: contratos y viabilidad](engine/python/README.md); fases P1-P6 en
 [PENDIENTES.md](PENDIENTES.md). No se han usado proveedores reales en P0/P1.
 P6 registra equivalencias parciales/completas para 49 de 49 suites legacy
-(15 verificadas; 426 de 606 comprobaciones enlazadas; 180 diferencias
+(17 verificadas; 449 de 606 comprobaciones enlazadas; 158 diferencias
 explicitas y ninguna suite sin registro); esto no acredita paridad global ni habilita `Engine=py`.
 La aplicacion de propuestas del chat queda ligada al hash del historial
 completo revisado y se rechaza si cambia antes de confirmar, incluso si al
