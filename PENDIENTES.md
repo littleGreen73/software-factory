@@ -806,6 +806,16 @@ PowerShell quedan verificadas salvo las 7 aserciones de copia/restauracion
 de `pilot-e2e` (lote 4). P6: 25 verificadas, 490/606 enlazadas, 117
 diferencias explicitas.
 
+P6 paridad, lote 4 (copias y paquete portable): `factory_core.project_backup`
+porta `project-backup.js` (copia offline, restauracion, inspeccion Git sin
+mostrar URLs, reintento del renombrado final) y `factory_core.offline_package`
+porta `offline-package.mjs` (build, verify, install, uninstall, firma Ed25519 y
+actualizacion lado a lado). Mismo manifiesto y misma lista de permitidos: un
+paquete construido por Node y por Python tiene el mismo SHA-256 y cada motor
+restaura las copias del otro. El piloto Python ya copia, restaura y reanuda
+en la copia restaurada. `cryptography` pasa a dependencia explicita. P6: 28
+verificadas, 520/606 enlazadas, 87 diferencias explicitas.
+
 ### Requiere usuario
 
 - La acción Node **Publicar en GitHub** no se expone en la consola Python
@@ -1436,7 +1446,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
 | **P4: integrado, PR #26** | FastAPI local experimental; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | PR #26 integrado solo en `integracion/python-engine`; CI Windows 914/50 y replay 26 verdes. No acredita paridad global ni habilita produccion |
 | **P5: integrado, PR #28** | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | PR #28 integrado solo en `integracion/python-engine`; 32 pruebas enfocadas, CI verde y suite Python final 943/54 sin fallos. Sin cuota real ni notificaciones externas |
-| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | 49/49 suites legacy registradas (25 verificadas, 24 parciales), 490/606 aserciones enlazadas; 117 diferencias explícitas y ninguna suite pendiente de registro. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
+| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | 49/49 suites legacy registradas (28 verificadas, 21 parciales), 520/606 aserciones enlazadas; 87 diferencias explícitas y ninguna suite pendiente de registro. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
 
 **P0 no acredita paridad:** `legacy-suites.json` congela hashes/aserciones y
 pytest ofrece su ejecucion legacy. La paridad se registra en

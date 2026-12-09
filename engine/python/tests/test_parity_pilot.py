@@ -2,15 +2,18 @@
 
 Agentes simulados que escriben codigo y tests de verdad; la puerta ejecuta `node --test` real.
 Cubre fusion y bitacora, puerta de fase, dependencias, urgente, spec por aprobar, riesgo alto,
-tests en rojo, bloqueo por vueltas y pausa por cuota (codigo 2).
+tests en rojo, bloqueo por vueltas, pausa por cuota (codigo 2) y copia, restauracion y
+reanudacion en la copia restaurada.
 """
 import shutil
 import subprocess
 
 import pytest
 
+from factory_core.core import Core
 from factory_core.models import Configuration
 from factory_core.pipeline import Pipeline
+from factory_core.project_backup import backup_project, restore_project
 from factory_core.providers import ProviderPaused
 from factory_core.runner import run_queue
 from factory_core.selection import SPECS, TASKS
@@ -37,6 +40,7 @@ class Pilot:
             folder.mkdir(parents=True, exist_ok=True)
         (self.vault / "03_Arquitectura_y_Codigo" / "BITACORA.md").write_text("# bitacora\n", encoding="utf-8")
         (self.vault / "log.md").write_text("# log\n", encoding="utf-8")
+        (self.home / "factory.psd1").write_text("@{ TestCmd = 'node --test' }\n", encoding="utf-8")
         shutil.copytree(ROOT / "engine" / "regression" / "seed", self.target, dirs_exist_ok=True)
         git("-C", self.target, "init", "-q", "-b", "main")
         git("-C", self.target, "config", "user.name", "Fixture")
@@ -79,21 +83,21 @@ class Pilot:
             raise ProviderPaused("cuota", "Claude usage limit reached. Your limit will reset at 3pm.")
         return "Sin defectos.\nVEREDICTO: OK\nRIESGO: bajo"
 
-    def run(self, maximum):
-        pilot = self
+    def run(self, maximum, home=None):
+        pilot, home = self, home or self.home
 
         class Router:
             def invoke_validated(self, tools, prompt, invocation, parser):
                 return parser(pilot.respond(tools, prompt, invocation))
 
-        pipeline = Pipeline(self.engine, self.home, self.vault, self.config, "0.0.1",
-                            target=self.target, router_factory=lambda role: Router())
+        pipeline = Pipeline(self.engine, home, home / "vault", self.config, "0.0.1",
+                            target=home / "target", router_factory=lambda role: Router())
         lines: list[str] = []
         code = run_queue(pipeline, maximum, lines.append)
         return code, "\n".join(lines), pipeline
 
-    def merged(self, task) -> bool:
-        return bool(git("-C", self.target, "log", "main", "--oneline", "--grep", f"factory: {task}"))
+    def merged(self, task, target=None) -> bool:
+        return bool(git("-C", target or self.target, "log", "main", "--oneline", "--grep", f"factory: {task}"))
 
 
 @pytest.fixture(scope="module")
@@ -127,8 +131,16 @@ def pilot(tmp_path_factory):
     simulation.quota = True
     results["paused"] = simulation.run(1)
     results["paused_status"] = results["paused"][2].status()
+    # Copia offline con el motor Python, restauracion en otra carpeta y reanudacion alli
+    root = simulation.home.parent
+    simulation.backup, simulation.restored = root / "copia", root / "restaurado"
+    backup_project(simulation.home, simulation.backup, offline=True)
+    restore_project(simulation.backup, simulation.restored, offline=True)
+    results["restored_status"] = Core(simulation.engine, simulation.restored, simulation.restored / "vault",
+                                      simulation.config, "0.0.1").status()
     simulation.quota = False
-    results["resumed"] = simulation.run(1)
+    results["resumed"] = simulation.run(1, simulation.restored)
+    results["original_status"] = results["paused"][2].status()
     return simulation, results
 
 
@@ -222,8 +234,33 @@ def test_pilot_quota_pause_exits_two_and_keeps_review_stage(pilot):
     assert status["status"] == "pausada" and status["nextStage"] == "review"
 
 
-def test_pilot_relaunch_resumes_paused_task_in_review(pilot):
+def test_pilot_restored_copy_keeps_paused_task_at_new_folder(pilot):
     simulation, results = pilot
-    code, output, _ = results["resumed"]
-    assert code == 0 and "Reanudando T-110 en la etapa 'review'" in output
-    assert simulation.merged("T-110")
+    status = results["restored_status"]
+    assert status["status"] == "pausada"
+    assert status["worktree"] == str(simulation.restored / "work" / "T-110")
+    assert str(simulation.home) not in status["worktree"]
+
+
+def test_pilot_restored_relaunch_exits_zero(pilot):
+    assert pilot[1]["resumed"][0] == 0
+
+
+def test_pilot_restored_relaunch_resumes_in_review(pilot):
+    assert "Reanudando T-110 en la etapa 'review'" in pilot[1]["resumed"][1]
+
+
+def test_pilot_restored_copy_merges_paused_task(pilot):
+    simulation, _ = pilot
+    assert simulation.merged("T-110", simulation.restored / "target")
+
+
+def test_pilot_original_stays_paused_after_restore(pilot):
+    simulation, results = pilot
+    assert results["original_status"]["status"] == "pausada"
+    assert not simulation.merged("T-110")
+
+
+def test_pilot_restored_copy_keeps_history(pilot):
+    simulation, _ = pilot
+    assert simulation.merged("T-101", simulation.restored / "target")

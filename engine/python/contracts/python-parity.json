@@ -1784,59 +1784,64 @@
     {
       "path": "engine/tests/offline-package.test.js",
       "sha256": "1f1650e02a52dac34882db054f040ca3dedc245a04d68815082798beb8feeba1",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "offline package excludes private data, verifies hashes and installs without executing scripts",
-          "unmapped_reason": "Python empaqueta un runtime aislado para validar viabilidad; no implementa ni prueba el paquete offline de la aplicación, su lista de archivos, su manifiesto de confianza ni su instalación."
+          "python_test": "test_parity_package.py::test_package_excludes_private_data_verifies_hashes_and_installs",
+          "python_tests": [
+            "test_parity_package.py::test_packages_and_backups_are_interchangeable_with_the_node_tools",
+            "test_parity_package.py::test_command_line_builds_and_verifies_like_the_node_script"
+          ]
         },
         {
           "legacy_assertion": "engine version file and package metadata must match before distribution",
-          "unmapped_reason": "El probe Python no valida la coherencia de versión del paquete de aplicación que distribuye el runtime legacy."
+          "python_test": "test_parity_package.py::test_engine_version_file_and_package_metadata_must_match"
         },
         {
           "legacy_assertion": "modified files, unknown files, altered manifests and missing trust digest fail explicitly",
-          "unmapped_reason": "Las pruebas Python verifican checksums de un ZIP del runtime, pero no el manifiesto confiable ni la instalación del paquete completo de la aplicación."
+          "python_test": "test_parity_package.py::test_modified_unknown_files_altered_manifest_and_missing_digest_fail"
         },
         {
           "legacy_assertion": "traversal paths and duplicate records are rejected even with a matching manifest digest",
-          "unmapped_reason": "La protección del ZIP de runtime no equivale a validar rutas y duplicados del manifiesto del paquete instalable de la aplicación."
+          "python_test": "test_parity_package.py::test_traversal_paths_and_duplicates_are_rejected_with_matching_digest"
         },
         {
           "legacy_assertion": "source links and incomplete bundles are refused without modifying destination",
-          "unmapped_reason": "El empaquetado Python recibe un ZIP de runtime; no crea bundles desde el árbol de aplicación ni prueba enlaces dentro de sus fuentes."
+          "python_test": "test_parity_package.py::test_source_links_and_incomplete_bundles_are_refused"
         },
         {
           "legacy_assertion": "offline uninstall removes only unchanged payload files, preserving private and modified data",
-          "unmapped_reason": "El runtime Python no implementa desinstalación offline del producto ni conservación selectiva de sus archivos locales."
+          "python_test": "test_parity_package.py::test_offline_uninstall_removes_only_unchanged_payload"
         },
         {
           "legacy_assertion": "uninstall refuses directory links before deleting any payload file",
-          "unmapped_reason": "No hay una operación Python equivalente que desinstale el paquete de aplicación y examine enlaces de sus directorios."
+          "python_test": "test_parity_package.py::test_uninstall_refuses_directory_links_before_deleting"
         },
         {
           "legacy_assertion": "detached Ed25519 signature uses a trusted external public key and still verifies payload hashes",
-          "unmapped_reason": "El probe Python no firma ni verifica releases de la aplicación con una clave externa de confianza."
+          "python_test": "test_parity_package.py::test_detached_ed25519_signature_uses_trusted_key_and_verifies_payload"
         },
         {
           "legacy_assertion": "side-by-side offline update preserves local configuration and leaves the previous version intact",
-          "unmapped_reason": "Python no implementa actualización lado a lado del producto, preservación de configuración ni retención de la versión anterior."
+          "python_test": "test_parity_package.py::test_side_by_side_update_preserves_local_data_and_previous_version"
         },
         {
           "legacy_assertion": "update refuses modified application files and private-data collisions without publishing a destination",
-          "unmapped_reason": "La prueba de checksum del runtime no cubre conflictos entre el payload de aplicación, las personalizaciones instaladas y los datos privados."
+          "python_test": "test_parity_package.py::test_update_refuses_modified_application_files_and_collisions"
         },
         {
           "legacy_assertion": "interrupted update removes only its staging copy and retains the original installation",
-          "unmapped_reason": "Python no implementa el flujo transaccional de actualización ni sus garantías de limpieza y preservación de la instalación."
+          "python_test": "test_parity_package.py::test_interrupted_update_removes_only_its_staging_copy"
         },
         {
           "legacy_assertion": "real portable update starts the installed dashboard with copied fixture registry and MIT notice",
-          "unmapped_reason": "El smoke Python valida el intérprete aislado, no instala ni arranca el dashboard del producto con su registro y archivos legales."
+          "python_test": "test_parity_package.py::test_real_portable_update_serves_installed_dashboard_and_recovers_with_backup",
+          "note": "Equivalente: el panel Python sirve los estaticos, el VERSION y el registro de la instalacion actualizada; su codigo sale aun del checkout porque el paquete no incluye engine/python hasta el selector Engine=py (lote 6)."
         },
         {
           "legacy_assertion": "update rejects downgrades and invalid version metadata without publishing a destination",
-          "unmapped_reason": "Python no dispone de un actualizador del producto que compare versiones o rechace downgrades."
+          "python_test": "test_parity_package.py::test_update_rejects_downgrades_and_invalid_version_metadata"
         }
       ]
     },
@@ -1929,7 +1934,7 @@
     {
       "path": "engine/tests/pilot-e2e.tests.ps1",
       "sha256": "7935d297190c1b57b7e667a5e63f00b070ac7d7a6922d160e4e0940ec0c37bbc",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "run.ps1 termina con código 0",
@@ -2063,31 +2068,32 @@
         },
         {
           "legacy_assertion": "copia y restauración sin errores $(if ($LASTEXITCODE) { $nodeOut.Trim() })",
-          "unmapped_reason": "La prueba Python de snapshots no ejecuta la copia/restauración offline del proyecto con motor y worktrees."
+          "python_test": "test_parity_pilot.py::test_pilot_restored_copy_keeps_paused_task_at_new_folder",
+          "note": "Equivalente: la copia y la restauracion usan factory_core.project_backup en vez de project-backup.js; el manifiesto es el mismo y ambos motores restauran las copias del otro."
         },
         {
           "legacy_assertion": "restaurado: la tarea sigue pausada y apunta a la nueva carpeta",
-          "unmapped_reason": "Python no prueba la restauración de una copia de proyecto ni el retargeting de su worktree."
+          "python_test": "test_parity_pilot.py::test_pilot_restored_copy_keeps_paused_task_at_new_folder"
         },
         {
           "legacy_assertion": "reanudación: run.ps1 termina con código 0",
-          "unmapped_reason": "El runtime Python no ejecuta run.ps1 tras restaurar la copia."
+          "python_test": "test_parity_pilot.py::test_pilot_restored_relaunch_exits_zero"
         },
         {
           "legacy_assertion": "reanudación: retoma en review",
-          "unmapped_reason": "Las pruebas Python reanudan etapas del runtime, pero no la ejecución del escenario restaurado de run.ps1 en review."
+          "python_test": "test_parity_pilot.py::test_pilot_restored_relaunch_resumes_in_review"
         },
         {
           "legacy_assertion": "reanudación: T-110 fusionada en la copia restaurada",
-          "unmapped_reason": "No hay una prueba Python que restaure el proyecto y luego fusione la tarea en esa copia."
+          "python_test": "test_parity_pilot.py::test_pilot_restored_copy_merges_paused_task"
         },
         {
           "legacy_assertion": "el original no se toca: T-110 sigue pausada allí",
-          "unmapped_reason": "La suite no comprueba aislamiento entre proyecto original y copia restaurada durante una reanudación."
+          "python_test": "test_parity_pilot.py::test_pilot_original_stays_paused_after_restore"
         },
         {
           "legacy_assertion": "la copia restaurada conserva la historia (T-101 fusionada)",
-          "unmapped_reason": "La prueba de restauración Python no verifica el historial de commits de este lote piloto."
+          "python_test": "test_parity_pilot.py::test_pilot_restored_copy_keeps_history"
         }
       ]
     },
@@ -2248,47 +2254,51 @@
     {
       "path": "engine/tests/project-backup.test.js",
       "sha256": "52c346c8a0d6c25984c0e30e518ef4263bf54b7719c75a170277967d57145256",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "offline backup restores sources, histories and budgets, rebuilding the derived index",
-          "unmapped_reason": "El runtime Python no implementa copia/restauración offline de un proyecto ni la reconstrucción conjunta de sus índices derivados."
+          "python_test": "test_parity_backup.py::test_backup_restores_sources_histories_and_budgets_rebuilding_the_index"
         },
         {
           "legacy_assertion": "restore rejects traversal and linked Git metadata instead of offering an incomplete recovery",
-          "unmapped_reason": "No hay una restauración de backup de proyecto Python que valide rutas del manifiesto y metadatos Git enlazados."
+          "python_test": "test_parity_backup.py::test_restore_rejects_traversal_and_incoherent_worktree_metadata",
+          "python_tests": [
+            "test_parity_package.py::test_packages_and_backups_are_interchangeable_with_the_node_tools"
+          ]
         },
         {
           "legacy_assertion": "Git inspection is read-only and reports detached HEAD/remotes without exposing URLs",
-          "unmapped_reason": "Las pruebas Python no ejercitan una inspección de Git de proyecto que reporte HEAD/remotos de solo lectura y oculte URLs."
+          "python_test": "test_parity_backup.py::test_git_inspection_is_read_only_and_hides_remote_urls"
         },
         {
           "legacy_assertion": "Git inspection explains external gitdirs and nested repositories without mutating either source",
-          "unmapped_reason": "No existe una prueba Python equivalente para detectar gitdirs externos y repositorios anidados sin mutarlos."
+          "python_test": "test_parity_backup.py::test_git_inspection_explains_external_gitdirs_and_nested_repositories"
         },
         {
           "legacy_assertion": "Git inspection blocks embedded remote credentials, alternates and a non-directory target",
-          "unmapped_reason": "El runtime Python no inspecciona el layout Git de un backup para rechazar credenciales embebidas, alternates o targets inválidos."
+          "python_test": "test_parity_backup.py::test_git_inspection_blocks_credentials_alternates_and_non_directory_target"
         },
         {
           "legacy_assertion": "portable worktrees resume at restored paths without changing any source Git pointers",
-          "unmapped_reason": "Los snapshots Git Python restauran contenido del pipeline, pero no portan un proyecto completo con worktrees ni reescriben sus rutas de reanudación."
+          "python_test": "test_parity_backup.py::test_portable_worktrees_resume_at_restored_paths_without_touching_source_pointers"
         },
         {
           "legacy_assertion": "backup canonicalizes Windows short-name aliases through the native realpath API",
-          "unmapped_reason": "No hay un backup de proyecto Python que canonicalice aliases Windows mediante la API nativa de realpath."
+          "python_test": "test_parity_backup.py::test_backup_canonicalizes_aliases_with_the_native_realpath",
+          "note": "Equivalente: Node prueba realpathSync.native frente a alias 8.3; Python usa os.path.realpath (resuelve nombres cortos y uniones en Windows) y se prueba con un alias enlazado."
         },
         {
           "legacy_assertion": "adopted vaults become independent copies and cannot contain the backup destination through a junction",
-          "unmapped_reason": "La creación/adopción Python no prueba copias independientes de una bóveda frente a junctions que envuelven el destino del backup."
+          "python_test": "test_parity_backup.py::test_adopted_vault_becomes_an_independent_copy_and_cannot_host_the_destination"
         },
         {
           "legacy_assertion": "backup rejects late edits, additions and deletions before publishing any recovery copy",
-          "unmapped_reason": "Las pruebas de snapshot del pipeline no cubren cambios concurrentes durante la copia de un backup de proyecto ni su publicación atómica."
+          "python_test": "test_parity_backup.py::test_backup_rejects_late_changes_before_publishing_any_copy"
         },
         {
           "legacy_assertion": "the final rename retries transient Windows locks and gives up on real errors",
-          "unmapped_reason": "No se prueba en Python el reintento de renombrado final de un backup ante locks transitorios de Windows."
+          "python_test": "test_parity_backup.py::test_final_rename_retries_transient_locks_and_gives_up_on_real_errors"
         }
       ]
     },
