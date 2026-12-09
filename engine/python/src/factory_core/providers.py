@@ -16,6 +16,7 @@ from pydantic import Field, SecretStr, TypeAdapter, ValidationError, field_valid
 
 from factory_p0.dpapi import unprotect
 from .budget import BudgetExceeded, BudgetLedger
+from .live import LiveLog
 from .models import Amount, Configuration, CoreModel, CounterInt, Usage
 from .prompts import Prompt
 from .storage import append_text, confined
@@ -116,6 +117,12 @@ class Invocation:
     usage_file: Path
     retry: bool = False
     cancelled: Callable[[], bool] | None = None
+    live_file: Path | None = None
+
+    @property
+    def live(self) -> LiveLog:
+        # Legacy writes live.jsonl next to usage.jsonl (.factory/).
+        return LiveLog(self.live_file or self.usage_file.parent / "live.jsonl", self.role, self.task)
 
     def __post_init__(self):
         if self.role not in READ_ROLES:
@@ -135,7 +142,8 @@ class Invocation:
     def complete(self, reservation: str, provider: ProviderConfig, start: float,
                  *, cost: float | None = None, input_tokens: int = 0,
                  output_tokens: int = 0, premium_requests: int | None = None,
-                 timed_out: bool = False):
+                 timed_out: bool = False, cache_read: int = 0, cache_write: int = 0,
+                 turns: int | None = None, api_ms: int | None = None):
         self.ledger.complete(reservation, cost)
         usage = Usage(
             ts=datetime.now().isoformat(timespec="seconds"), engineVersion=self.version,
@@ -145,9 +153,9 @@ class Invocation:
             wallMs=round((time.monotonic() - start) * 1000), timedOut=timed_out,
             usdKnown=cost is not None, costUSD=cost,
             measured=(input_tokens > 0 or output_tokens > 0 or cost is not None
-                      or premium_requests is not None),
-            input=input_tokens, output=output_tokens,
-            premiumRequests=premium_requests,
+                      or premium_requests is not None or cache_read > 0 or cache_write > 0),
+            input=input_tokens, output=output_tokens, cacheRead=cache_read, cacheWrite=cache_write,
+            premiumRequests=premium_requests, turns=turns, apiMs=api_ms,
         )
         # Budget lock also serializes usage appends across tasks/chat.
         from .storage import file_lock
@@ -267,7 +275,8 @@ def parse_cli(kind: str, raw: str, last: str | None = None
                 item = event.get("item", {})
                 if not isinstance(item, dict):
                     raise ProviderFailure("Codex con mensaje no valido")
-                if item.get("type") == "agent_message":
+                if item.get("type") == "agent_message" and not last:
+                    # Legacy prefers the -o final message file over streamed messages.
                     message = item.get("text", "")
             elif event.get("type") == "turn.completed":
                 incoming, outgoing = usage_counts(event)
@@ -282,6 +291,45 @@ def parse_cli(kind: str, raw: str, last: str | None = None
     return message, cost, input_tokens, output_tokens, premium_requests
 
 
+def claude_metrics(raw: str) -> dict | None:
+    """Consumo detallado del evento final de Claude: modelUsage por modelo, cache y vueltas."""
+    final = None
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(event, dict) and event.get("type") == "result":
+            final = event
+    if final is None:
+        return None
+    try:
+        metrics = dict(turns=_TOKENS.validate_python(final["num_turns"]) if "num_turns" in final else None,
+                       apiMs=_TOKENS.validate_python(final["duration_api_ms"])
+                       if "duration_api_ms" in final else None)
+        models = final.get("modelUsage")
+        if isinstance(models, dict) and models:
+            totals = dict(input=0, output=0, cacheRead=0, cacheWrite=0)
+            for usage in models.values():
+                if not isinstance(usage, dict):
+                    raise ProviderFailure("CLI con metricas no validas")
+                for key, source in (("input", "inputTokens"), ("output", "outputTokens"),
+                                    ("cacheRead", "cacheReadInputTokens"),
+                                    ("cacheWrite", "cacheCreationInputTokens")):
+                    totals[key] += _TOKENS.validate_python(usage.get(source, 0))
+            metrics.update(totals)
+        else:
+            usage = final.get("usage") if isinstance(final.get("usage"), dict) else {}
+            metrics.update(cacheRead=_TOKENS.validate_python(usage.get("cache_read_input_tokens", 0)),
+                           cacheWrite=_TOKENS.validate_python(usage.get("cache_creation_input_tokens", 0)))
+    except ValidationError:
+        raise ProviderFailure("CLI con metricas no validas") from None
+    return metrics
+
+
 def invoke_cli(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                invocation: Invocation) -> str:
     with tempfile.TemporaryDirectory(prefix="factory-py-call-") as directory:
@@ -292,6 +340,22 @@ def invoke_cli(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
         environment = config.child_environment()
         reservation = invocation.reserve()
         start = time.monotonic()
+        live = invocation.live
+        live.reset()
+        live.add(kind="start", provider=config.alias or config.kind, model=config.model)
+        offset = 0
+
+        def follow(final: bool = False):
+            nonlocal offset
+            try:
+                with (root / "stdout").open("rb") as stream:
+                    stream.seek(offset)
+                    data = stream.read()
+            except OSError:
+                return
+            offset += len(data)
+            live.feed(config.kind, data, final)
+
         with (root / "stdout").open("wb") as stdout, (root / "stderr").open("wb") as stderr:
             try:
                 with prompt_file.open("rb") as stdin:
@@ -311,11 +375,13 @@ def invoke_cli(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                                    (root / "stdout", root / "stderr", output_file) if path.exists()) > 8_000_000:
                                 stop_process(process)
                                 raise ProviderFailure("CLI supero el limite de salida")
+                            follow()
                             time.sleep(0.05)
                     except BaseException:
                         stop_process(process)
                         raise
             except (OSError, ProviderPaused, ProviderFailure) as error:
+                live.add(kind="end", ok=False, costUSD=0)
                 invocation.complete(reservation, config, start,
                                     timed_out=isinstance(error, ProviderPaused) and error.reason == "timeout")
                 if isinstance(error, OSError):
@@ -323,8 +389,10 @@ def invoke_cli(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                 raise
         if sum(path.stat().st_size for path in
                (root / "stdout", root / "stderr", output_file) if path.exists()) > 8_000_000:
+            live.add(kind="end", ok=False, costUSD=0)
             invocation.complete(reservation, config, start)
             raise ProviderFailure("CLI supero el limite de salida")
+        follow(final=True)
         raw = (root / "stdout").read_text(encoding="utf-8", errors="replace")
         error_text = (root / "stderr").read_text(encoding="utf-8", errors="replace")
         try:
@@ -335,12 +403,18 @@ def invoke_cli(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                 raise ProviderFailure("CLI termino con error; no se certifica resultado")
             last = output_file.read_text(encoding="utf-8") if output_file.exists() else None
             text, cost, incoming, outgoing, premium_requests = parse_cli(config.kind, raw, last)
+            metrics = (claude_metrics(raw) if config.kind == "claude" else None) or {}
         except (ProviderPaused, ProviderFailure):
+            live.add(kind="end", ok=False, costUSD=0)
             invocation.complete(reservation, config, start)
             raise
+        live.add(kind="end", ok=True, costUSD=cost or 0)
         invocation.complete(reservation, config, start, cost=cost,
-                            input_tokens=incoming, output_tokens=outgoing,
-                            premium_requests=premium_requests)
+                            input_tokens=metrics.get("input", incoming),
+                            output_tokens=metrics.get("output", outgoing),
+                            premium_requests=premium_requests,
+                            cache_read=metrics.get("cacheRead", 0), cache_write=metrics.get("cacheWrite", 0),
+                            turns=metrics.get("turns"), api_ms=metrics.get("apiMs"))
         return text
 
 

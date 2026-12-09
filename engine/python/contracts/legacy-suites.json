@@ -931,7 +931,7 @@
         "-File",
         "{repo}\\engine\\tests\\providers.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/publish.tests.ps1",
@@ -1333,7 +1333,7 @@
         "-File",
         "{repo}\\engine\\tests\\usage.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     }
   ],
   "production": "ps",
