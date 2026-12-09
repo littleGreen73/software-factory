@@ -55,7 +55,8 @@ def test_rf_definitions_come_from_requirements_not_the_template_with_relative_md
 
 def test_absolute_path_in_the_real_vault_behind_a_junction_is_translated(tmp_path):
     real = tmp_path / "boveda-real"
-    write(real / "wiki" / "a.md", "# A\n")
+    (real / "wiki").mkdir(parents=True)
+    (real / "wiki" / "a.md").write_bytes(b"# A\n")
     home = project(tmp_path, "proyecto", vault=real)
     write(tmp_path / "fuera.md", "x")
     with client(tmp_path, proyecto=home) as session:

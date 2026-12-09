@@ -74,6 +74,11 @@ def launches(monkeypatch):
             return getattr(self._stdin, name)
 
     class Launch:
+        def __new__(cls, argv, **kwargs):
+            if list(argv[1:3]) != ["-m", "factory_api.console_worker"]:
+                return real(argv, **kwargs)
+            return super().__new__(cls)
+
         def __init__(self, argv, **kwargs):
             seen.append(dict(argv=argv, kwargs=kwargs, stdin=b""))
             self._process = real([sys.executable, "-c", "import sys; sys.stdin.buffer.read()"], **kwargs)

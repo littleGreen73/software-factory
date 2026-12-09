@@ -80,7 +80,7 @@ def s(tmp_path):
 def test_name_invalid_free_and_repeated(s):
     assert level(s.check(name="mi proyecto"), "nombre") == "bad"
     assert level(s.check(name="hodie"), "nombre") == "ok"
-    s.register(hodie="/x")
+    s.register(hodie=s.tmp / "hodie")
     assert level(s.check(name="hodie"), "nombre") == "bad"
 
 
