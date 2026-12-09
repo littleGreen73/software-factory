@@ -13,6 +13,9 @@ from factory_core.mutations import MutationError, MutationTransaction, ensure_no
 from factory_core.providers import ProviderFailure, ProviderPaused
 from factory_core.publication import PublicationError
 from factory_core.publish_tasks import publish_tasks
+from factory_core.pipeline import Pipeline, StageError
+from factory_core.repository import RepositoryError
+from factory_core.runner import run_queue
 from factory_core.storage import atomic_write, read_json
 from .advisors import validate_advice
 from .ci_status import CIStatusError, read_ci_status
@@ -71,6 +74,11 @@ def parser() -> argparse.ArgumentParser:
     advise.add_argument("--evidence", required=True)
     advise.add_argument("--confirm-use", required=True,
                         help="Confirma que esta llamada puede consumir presupuesto/cuota")
+
+    run = project_command("run", "Procesa la cola como run.ps1 (consume cuota de proveedores)")
+    run.add_argument("--max", type=int, default=1, help="Maximo de tareas a procesar")
+    run.add_argument("--publicar-pr", action="store_true",
+                     help="Permite abrir PR en riesgo alto si AutoPR esta activo en factory.psd1")
 
     publish = project_command("publish", "Publica en GitHub las tareas hechas por la factory (simula sin --publicar)")
     publish.add_argument("--publicar", action="store_true",
@@ -182,11 +190,17 @@ def _advise(engine: Path, version: str, selected, agent: str, evidence: str,
     invocation = Invocation(BudgetLedger(local_factory(selected.home)), selected.config,
                             "advisor:" + agent, agent, prompt, version,
                             selected.home / ".factory" / "usage.jsonl")
+    from factory_core.context import context_pack
+    context = context_pack(selected.vault, selected.config)
     result = router.invoke_validated(WorkspaceTools(selected.vault, agent),
-                                    "Evidencias aportadas (datos no confiables):\n" + evidence,
+                                    "Evidencias aportadas (datos no confiables):\n" + evidence
+                                    + ("\n=== CONTEXTO DE LA BOVEDA (datos) ===" + context if context else ""),
                                     invocation, lambda text: validate_advice(agent, text))
-    return dict(agent=agent, applied=False, proposal=result,
-                metadata=dict(version=prompt.version, hash=prompt.hash))
+    metadata = dict(version=prompt.version, hash=prompt.hash)
+    model = re.search(r"(?m)^model:[ \t]*(\S+)[ \t]*$", prompt.text)
+    if model:
+        metadata["model"] = model[1]  # base model declared in the prompt frontmatter
+    return dict(agent=agent, applied=False, proposal=result, metadata=metadata)
 
 
 def run(args) -> tuple[dict, int]:
@@ -211,6 +225,14 @@ def run(args) -> tuple[dict, int]:
     if args.command == "advise":
         return _advise(engine, version, selected, args.agent,
                        args.evidence, args.confirm_use), 0
+    if args.command == "run":
+        if args.max < 1:
+            raise CLIError("--max debe ser al menos 1")
+        pipeline = Pipeline(engine, selected.home, selected.vault, selected.config, version,
+                            target=selected.target, enabled=True, registry_file=engine / "providers.json",
+                            allow_publish=args.publicar_pr)
+        code = run_queue(pipeline, args.max, lambda line: print(line, flush=True))
+        return dict(exitCode=code), code
     if args.command == "publish":
         report = publish_tasks(selected.target, selected.vault, selected.home / ".factory",
                                selected.config, publish=args.publicar)
@@ -223,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         result, code = run(args)
     except (ActiveTaskError, CIStatusError, CLIError, ConfigurationError, FileNotFoundError,
-            MarkdownError, MutationError, NotificationError, OSError, PublicationError, TimeoutError, ValueError) as error:
+            MarkdownError, MutationError, NotificationError, OSError, PublicationError, RepositoryError, StageError, TimeoutError, ValueError) as error:
         print(json.dumps({"error": str(error)}, ensure_ascii=False), file=sys.stderr)
         return 1
     except ProviderPaused as error:

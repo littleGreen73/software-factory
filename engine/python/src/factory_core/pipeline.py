@@ -98,12 +98,22 @@ class Pipeline(Core):
         if self._input_hash(state, task_path) != getattr(state, "reviewedInputs", None):
             raise StageError("Tarea/spec/contexto cambiaron despues de la revision")
 
-    def _invoke(self, role: str, root: Path, prompt: str):
+    def _invoke(self, role: str, root: Path, prompt: str, state: State | None = None):
         router = (self.router_factory(role) if self.router_factory else
                   load_router(self.config, role, self.registry_file, enabled=self.enabled))
+        base_prompt = load_prompt(self.engine, self.vault, role)
+        if state is not None:
+            # Legacy Add-AgentMeta: prompt version/hash and model end up in state and bitacora.
+            providers = getattr(router, "providers", None) or []
+            model = providers[0].model if providers else ""
+            adjusted = "+ajuste" if "Ajuste adicional del proyecto" in base_prompt.text else ""
+            agents = dict(getattr(state, "agents", None) or {})
+            agents[role] = f"v{base_prompt.version} #{base_prompt.hash[:8]}{adjusted} · {model}".rstrip(" ·")
+            state.agents = agents
+            self._save_state(state)
         invocation = Invocation(
             BudgetLedger(confined(self.project, ".factory")), self.config,
-            self._active().id, role, load_prompt(self.engine, self.vault, role),
+            self._active().id, role, base_prompt,
             self.version, confined(self.project, ".factory/usage.jsonl"),
             cancelled=self.cancelled,
         )
@@ -168,7 +178,7 @@ class Pipeline(Core):
             return file.is_relative_to(directory) and file.suffix.lower() == ".md"
         try:
             with Snapshot([self.vault], allow_file=allowed):
-                result, _ = self._invoke("spec_writer", self.vault, prompt)
+                result, _ = self._invoke("spec_writer", self.vault, prompt, state)
         except IntegrityViolation:
             state.guardRisk = "alto"
             state.blockReason = "Spec writer modifico archivos fuera de specs; restaurado"
@@ -221,7 +231,7 @@ class Pipeline(Core):
                     or file in index_paths)
         try:
             with Snapshot([self.repo.path, git_dir, path], allow_file=allowed):
-                result, _ = self._invoke("builder", path, prompt)
+                result, _ = self._invoke("builder", path, prompt, state)
                 if (self.repo.git("ls-files", "--stage", "-z", cwd=path) != index
                         or self.repo.git("ls-files", "--stage", "-z") != target_index):
                     raise IntegrityViolation("Builder cambio el indice; solo el motor confirma cambios")
@@ -247,7 +257,7 @@ class Pipeline(Core):
                                     sobran=sorted(actual - declared),
                                     sinConfirmar=dirty, ronda=state.round)
                 if not ready:
-                    atomic_write(feedback_file, json.dumps(state.claims, ensure_ascii=False).encode("utf-8"))
+                    atomic_write(feedback_file, self._claims_feedback(state.claims).encode("utf-8"))
         exhausted = not ready and state.round >= self.config.MaxRounds
         if exhausted:
             state.blockReason = "Builder/claims no valido tras las vueltas permitidas"
@@ -274,7 +284,7 @@ class Pipeline(Core):
                         target.parent.mkdir(parents=True, exist_ok=True)
                         shutil.copyfile(source, target)
                 with Snapshot([root]):
-                    return self._invoke(role, root, prompt)
+                    return self._invoke(role, root, prompt, state)
 
     def _review(self, state: State) -> dict:
         path = self._worktree(state)
@@ -290,7 +300,11 @@ class Pipeline(Core):
         elif len(diff) > self.config.MaxDiffChars:
             guard = "diff-demasiado-grande"
         if guard:
-            state.blockReason = f"Guard del motor: {guard}; no se envio al reviewer"
+            state.blockReason = {
+                "sin-cambios": (f"El builder terminó sin ningún cambio respecto a {self.config.BaseBranch}: "
+                                "la tarea no produjo nada (¿ya estaba hecha o no se entendió lo que se pedía?)"),
+                "secretos": "Posible secreto en el diff; no se envía al reviewer",
+            }.get(guard, f"Guard del motor: {guard}; no se envio al reviewer")
             if guard == "secretos":
                 state.reviewRisk = "alto"
             self._transition(state, "block")
@@ -530,7 +544,8 @@ class Pipeline(Core):
         self._finalize(state, journal, record,
                        f"Spec: [[{Path(state.spec).stem}]]; rama factory/{state.id}; "
                        f"review y tests motor OK en {state.round} vueltas; riesgo {state.risk} -> {result}"
-                       + (f"; PR: {pr_url}" if pr_url else f"; {pr_note}" if pr_note else ""))
+                       + (f"; PR: {pr_url}" if pr_url else f"; {pr_note}" if pr_note else "")
+                       + self._agents_info(state))
         if result in ("merge", "pr-creado"):
             # Legacy retires the worktree once the branch is merged or published; the branch stays.
             try:
@@ -538,6 +553,26 @@ class Pipeline(Core):
             except RepositoryError:
                 pass  # the task is already closed; a leftover worktree is only clutter
         return dict(done=True, risk=state.risk, result=result, prUrl=pr_url, prNote=pr_note)
+
+    @staticmethod
+    def _claims_feedback(claims: dict) -> str:
+        lines = ["HALLAZGO del motor (diff_matches_claims): los ficheros declarados no coinciden "
+                 "con el diff real respecto a la rama base."]
+        if claims["estado"] == "sin-declaracion":
+            lines.append("- Falta la línea `FICHEROS: <ruta>, <ruta>` antes de `RESULTADO: LISTO`.")
+        if claims["faltan"]:
+            lines.append("- Declarados pero sin cambios en el diff: " + ", ".join(claims["faltan"]))
+        if claims["sobran"]:
+            lines.append("- Cambiados en la rama pero no declarados: " + ", ".join(claims["sobran"]))
+        if claims["sinConfirmar"]:
+            lines.append("- Cambios sin confirmar fuera del diff revisable:\n" + claims["sinConfirmar"])
+        lines.append("Revierte lo que no debías tocar y declara la lista exacta de ficheros cambiados.")
+        return "\n".join(lines) + "\n" + json.dumps(claims, ensure_ascii=False)
+
+    @staticmethod
+    def _agents_info(state: State) -> str:
+        agents = getattr(state, "agents", None) or {}
+        return "; Agentes: " + "; ".join(f"{name} {value}" for name, value in agents.items()) if agents else ""
 
     @staticmethod
     def _issue_reference(task_text: str) -> str | None:

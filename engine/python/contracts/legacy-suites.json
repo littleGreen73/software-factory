@@ -155,7 +155,7 @@
         "-File",
         "{repo}\\engine\\tests\\chat-context.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/chat.test.js",
@@ -240,7 +240,7 @@
         "-File",
         "{repo}\\engine\\tests\\contract.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/contrast.test.js",
@@ -307,7 +307,7 @@
         "-File",
         "{repo}\\engine\\tests\\core.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/document-index.test.js",
@@ -408,7 +408,7 @@
         "-File",
         "{repo}\\engine\\tests\\findings.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/github-workflows.test.js",
@@ -717,7 +717,7 @@
         "-File",
         "{repo}\\engine\\tests\\optional-agents.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/pilot-e2e.tests.ps1",
@@ -1061,7 +1061,7 @@
         "-File",
         "{repo}\\engine\\tests\\review-integrity.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/reviewer-independence.tests.ps1",
@@ -1085,7 +1085,7 @@
         "-File",
         "{repo}\\engine\\tests\\reviewer-independence.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/salida.test.js",
@@ -1213,7 +1213,7 @@
         "-File",
         "{repo}\\engine\\tests\\taskcontext.tests.ps1"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/traza.test.js",
