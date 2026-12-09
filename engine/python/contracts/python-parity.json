@@ -97,7 +97,7 @@
     {
       "path": "engine/tests/core.tests.ps1",
       "sha256": "3c5e6d4167e325a87614844c2ca69ef1edf6e5cb20ed4c4d62f3779827f646cb",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "$a lleva prompt-version",
@@ -133,7 +133,7 @@
         },
         {
           "legacy_assertion": "agents.reviewer = versión, hash y modelo",
-          "unmapped_reason": "El formato de estado PowerShell no tiene equivalente en el contrato de ejecución Python; trazas de proveedor/modelo son un formato distinto."
+          "python_test": "test_parity_runner.py::test_agents_metadata_records_prompt_version_hash_and_model"
         },
         {
           "legacy_assertion": "la ejecución registra la versión del motor",
@@ -193,11 +193,12 @@
         },
         {
           "legacy_assertion": "no queda ningún ping huérfano",
-          "unmapped_reason": "La verificación de proceso PING.EXE huérfano es específica del harness PowerShell; la prueba Python de timeout no inspecciona procesos descendientes."
+          "python_test": "test_parity_runner.py::test_gate_timeout_leaves_no_orphan_child_process"
         },
         {
           "legacy_assertion": "ningún ErrorRecord",
-          "unmapped_reason": "ErrorRecord es un tipo de salida exclusivo de PowerShell y no tiene resultado semántico equivalente en Python."
+          "python_test": "test_pipeline.py::test_native_end_to_end_has_real_review_gate_merge_and_audit",
+          "divergence": "Divergencia aprobada (2026-12-09): ErrorRecord es un tipo exclusivo de PowerShell; en Python la etapa devuelve un unico JSON y los fallos son excepciones explicitas."
         },
         {
           "legacy_assertion": "el worktree se recreó",
@@ -221,7 +222,7 @@
         },
         {
           "legacy_assertion": "bitácora anota versión del motor y agentes",
-          "unmapped_reason": "El diario Python registra la versión del motor, pero no agrega metadatos de agentes en el formato exigido por la suite PowerShell."
+          "python_test": "test_parity_runner.py::test_log_records_engine_version_and_agents"
         },
         {
           "legacy_assertion": "estado limpio",
@@ -299,7 +300,7 @@
     {
       "path": "engine/tests/contract.tests.ps1",
       "sha256": "ea8ce9a5d538df7e8179f0706a327d468bbd4e107053fba84d026ff0aeb3260a",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "ok = true tras el reintento",
@@ -311,11 +312,13 @@
         },
         {
           "legacy_assertion": "ok = false",
-          "unmapped_reason": "El caso legacy convierte una respuesta malformada en ok=false; Python detiene la invocacion por contrato invalido y no fabrica un resultado de revision."
+          "python_test": "test_providers.py::test_reviewer_contract_retries_malformed_output_then_parses_result",
+          "divergence": "Divergencia aprobada (2026-12-09): una respuesta malformada del reviewer falla de forma cerrada tras un reintento; no se fabrica ok=false."
         },
         {
           "legacy_assertion": "no agota vueltas con la primera",
-          "unmapped_reason": "La politica de vueltas para respuesta malformada no tiene un resultado Python equivalente: se pausa/falla cerrada en la validacion del proveedor."
+          "python_test": "test_providers.py::test_reviewer_contract_retries_malformed_output_then_parses_result",
+          "divergence": "Divergencia aprobada (2026-12-09): una respuesta malformada no consume vuelta: falla cerrada tras un reintento."
         },
         {
           "legacy_assertion": "ruta inexistente = blocked",
@@ -327,7 +330,8 @@
         },
         {
           "legacy_assertion": "sin marcador = ready false",
-          "unmapped_reason": "Una respuesta builder sin marcador en Python lanza error de contrato; no retorna un resultado ready=false."
+          "python_test": "test_providers.py::test_typed_agent_contracts_are_legacy_compatible",
+          "divergence": "Divergencia aprobada (2026-12-09): un builder sin marcador falla de forma cerrada tras un reintento; no se fabrica ready=false."
         },
         {
           "legacy_assertion": "con marcador = ready true",
@@ -370,7 +374,7 @@
     {
       "path": "engine/tests/findings.tests.ps1",
       "sha256": "c57e5ed77c6af399ab00aa700ac8189793245f29c051ac50a404a863405dd0b3",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "ok = false",
@@ -430,11 +434,12 @@
         },
         {
           "legacy_assertion": "versión del verificador registrada",
-          "unmapped_reason": "El estado Python no conserva metadatos de version/hash/modelo de agentes con la estructura agents del motor PowerShell."
+          "python_test": "test_parity_runner.py::test_verifier_version_is_recorded"
         },
         {
           "legacy_assertion": "ok = false",
-          "unmapped_reason": "Un verificador malformado provoca fallo de contrato Python; no se convierte silenciosamente en confirmacion como hace el fallback legacy."
+          "python_test": "test_providers.py::test_reviewer_contract_retries_malformed_output_then_parses_result",
+          "divergence": "Divergencia aprobada (2026-12-09): un verificador con salida malformada falla de forma cerrada tras un reintento; no se convierte en confirmacion."
         },
         {
           "legacy_assertion": "confirmado",
@@ -450,11 +455,13 @@
         },
         {
           "legacy_assertion": "sin json de hallazgos",
-          "unmapped_reason": "Python mantiene un resumen JSON estructurado aunque la respuesta no incluya lineas HALLAZGO, para conservar trazabilidad."
+          "python_test": "test_pipeline.py::test_legacy_reviewer_without_findings_keeps_full_feedback_but_python_audits_empty_findings",
+          "divergence": "Divergencia aprobada (2026-12-09): Python guarda siempre el resumen estructurado de hallazgos (vacio si no hay) para conservar trazabilidad."
         },
         {
           "legacy_assertion": "sin resumen",
-          "unmapped_reason": "Python registra contadores vacios en state/hallazgos.json; el contrato de la UI nativa utiliza ese resumen estructurado."
+          "python_test": "test_pipeline.py::test_legacy_reviewer_without_findings_keeps_full_feedback_but_python_audits_empty_findings",
+          "divergence": "Divergencia aprobada (2026-12-09): Python guarda siempre el resumen estructurado de hallazgos (vacio si no hay) para conservar trazabilidad."
         },
         {
           "legacy_assertion": "ok = false y no verificado",
@@ -611,7 +618,7 @@
     {
       "path": "engine/tests/taskcontext.tests.ps1",
       "sha256": "6a2b2f3cc35658384426e70818a4f74a6d0fb49032990986a0c607f04474b4de",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "el builder ve MARCADOR-DE-TAREA-123",
@@ -635,7 +642,7 @@
         },
         {
           "legacy_assertion": "el motivo lo explica",
-          "unmapped_reason": "El comportamiento Python conserva el codigo estable `sin-cambios` en vez del mensaje en lenguaje natural que comprueba la suite PowerShell."
+          "python_test": "test_parity_runner.py::test_unchanged_branch_block_reason_explains_no_changes"
         },
         {
           "legacy_assertion": "review ok",
@@ -682,7 +689,7 @@
     {
       "path": "engine/tests/review-integrity.tests.ps1",
       "sha256": "75164e3989a235531d57a71fbc37044c0b366d2a6920797a3f38afb6a5bcf805",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "review fails and restores",
@@ -730,7 +737,8 @@
         },
         {
           "legacy_assertion": "read-only review accepted",
-          "unmapped_reason": "El agente Python no recibe herramientas Git ni shell de lectura; por ello no existe un caso equivalente que ejecute git status/diff desde el proceso del agente."
+          "python_test": "test_providers.py::test_read_only_roles_never_receive_write_git_or_shell",
+          "divergence": "Divergencia aprobada (2026-12-09): el reviewer Python no recibe git ni shell; solo herramientas de lectura sobre una copia."
         },
         {
           "legacy_assertion": "mutation restored even when agent throws",
@@ -750,11 +758,11 @@
         },
         {
           "legacy_assertion": "both differences recorded",
-          "unmapped_reason": "La verificacion Python rechaza cambios sin confirmar y conserva los paths declarados; no persiste el mismo par faltan/sobran del contrato PowerShell."
+          "python_test": "test_parity_runner.py::test_wrong_claims_record_both_differences_and_explicit_feedback"
         },
         {
           "legacy_assertion": "feedback explicit",
-          "unmapped_reason": "Python registra los claims y cambios sin confirmar como JSON en feedback, sin el marcador textual diff_matches_claims."
+          "python_test": "test_parity_runner.py::test_wrong_claims_record_both_differences_and_explicit_feedback"
         },
         {
           "legacy_assertion": "corrected claims accepted",
@@ -770,7 +778,8 @@
         },
         {
           "legacy_assertion": "uncommitted changes rejected even with exact claims",
-          "unmapped_reason": "Python comprueba cambios sin confirmar tras hacer stage de los paths declarados; el escenario legacy de cambios preexistentes con lista completa no tiene una prueba equivalente."
+          "python_test": "test_pipeline.py::test_claims_incomplete_with_uncommitted_changes_retries",
+          "divergence": "Divergencia aprobada (2026-12-09): el motor Python confirma el mismo los ficheros declarados; los cambios no declarados siguen rechazandose como sinConfirmar."
         },
         {
           "legacy_assertion": "renames declare both source and destination",
@@ -781,7 +790,7 @@
     {
       "path": "engine/tests/reviewer-independence.tests.ps1",
       "sha256": "3f3b4c673023276aff4b22af3ade553a7ae20ce2c06005b2e5767b7689e36757",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "el builder termina",
@@ -805,7 +814,8 @@
         },
         {
           "legacy_assertion": "$ag con el estado de tests del motor",
-          "unmapped_reason": "El prompt Python incluye el comando de tests que ejecutara el motor, pero deliberadamente no afirma que haya resultados ya certificados; no equivale al bloque legacy de resultados."
+          "python_test": "test_pipeline.py::test_review_prompts_exclude_builder_output_commit_feedback_and_test_logs",
+          "divergence": "Divergencia aprobada (2026-12-09): el prompt del reviewer indica el comando que ejecutara el motor pero no afirma resultados de tests aun no certificados."
         },
         {
           "legacy_assertion": "$ag sin git log en sus herramientas",
@@ -817,7 +827,8 @@
         },
         {
           "legacy_assertion": "diff recortado",
-          "unmapped_reason": "Python bloquea la revision cuando el diff supera MaxDiffChars; no lo trunca para enviarlo, por lo que la politica legacy de recorte no tiene equivalencia."
+          "python_test": "test_pipeline.py::test_review_prompts_exclude_builder_output_commit_feedback_and_test_logs",
+          "divergence": "Divergencia aprobada (2026-12-09): un diff mayor que MaxDiffChars bloquea la revision en vez de enviarse recortado."
         }
       ]
     },
@@ -1044,11 +1055,12 @@
     {
       "path": "engine/tests/chat-context.tests.ps1",
       "sha256": "8b3222b6fe7f527b5643bbf092f850da799f3ea32449f87be5a0189d7d51934b",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "solo los ultimos 13 mensajes y en orden original",
-          "unmapped_reason": "La ventana de contexto del chat Python limita a los 12 mensajes previos; no es equivalente al limite legacy de 13."
+          "python_test": "test_chat_runtime.py::test_only_last_twelve_messages_are_bounded_and_unterminated_valid_source_is_preserved",
+          "note": "Equivalente: el legacy lee 13 mensajes recientes (12 previos + el mensaje actual); Python envia 12 previos mas el mensaje actual."
         },
         {
           "legacy_assertion": "BOM y registro final completo sin salto de linea",
@@ -1831,7 +1843,7 @@
     {
       "path": "engine/tests/optional-agents.tests.ps1",
       "sha256": "36fd00774f80d2d9ede79d96e41f38fd60e6a55d4fc8c67540d12b0b27b713ea",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "acepta JSON correcto",
@@ -1847,7 +1859,7 @@
         },
         {
           "legacy_assertion": "rechaza texto libre",
-          "unmapped_reason": "Las pruebas Python ejercitan JSON inválido y contratos mal formados, pero no prueban una respuesta de texto libre del agente."
+          "python_test": "test_parity_advisors.py::test_advisor_contract_rejects_free_text"
         },
         {
           "legacy_assertion": "rechaza campos extra",
@@ -1874,7 +1886,7 @@
         },
         {
           "legacy_assertion": "modelo base frontmatter",
-          "unmapped_reason": "La CLI Python expone versión y hash del prompt, pero no prueba ni devuelve el modelo base definido en el frontmatter."
+          "python_test": "test_parity_advisors.py::test_advisor_metadata_includes_frontmatter_base_model"
         },
         {
           "legacy_assertion": "solo herramientas de lectura",
@@ -1882,23 +1894,23 @@
         },
         {
           "legacy_assertion": "recibe solicitud y contexto de boveda",
-          "unmapped_reason": "La prueba CLI confirma que la evidencia llega al prompt y que el asesor recibe herramientas de lectura, pero no prueba la incorporación del contexto CONVENCIONES/PRINCIPIOS de la bóveda que verifica la suite legacy."
+          "python_test": "test_parity_advisors.py::test_advisor_receives_request_and_vault_context"
         },
         {
           "legacy_assertion": "estado del pipeline intacto",
-          "unmapped_reason": "La prueba de CLI no compara el estado del pipeline antes y después de ejecutar advise."
+          "python_test": "test_parity_advisors.py::test_advisor_leaves_pipeline_state_and_vault_untouched"
         },
         {
           "legacy_assertion": "no escribe boveda",
-          "unmapped_reason": "Las pruebas de herramientas demuestran permisos de solo lectura, pero no comparan la bóveda antes y después de ejecutar el comando advisor."
+          "python_test": "test_parity_advisors.py::test_advisor_leaves_pipeline_state_and_vault_untouched"
         },
         {
           "legacy_assertion": "motor rechaza contrato incorrecto",
-          "unmapped_reason": "Python prueba el validador aislado, pero no una respuesta inválida recorriendo el comando advise y su router."
+          "python_test": "test_parity_advisors.py::test_advisor_command_rejects_wrong_contract"
         },
         {
           "legacy_assertion": "reutiliza reintento de contrato",
-          "unmapped_reason": "No hay una prueba Python equivalente del reintento del comando advisor tras una salida que incumple su contrato."
+          "python_test": "test_parity_advisors.py::test_advisor_command_reuses_contract_retry"
         },
         {
           "legacy_assertion": "tier no acepta texto",
@@ -1910,7 +1922,7 @@
         },
         {
           "legacy_assertion": "version y tipo deben coincidir",
-          "unmapped_reason": "La suite Python prueba formato SemVer y bloqueos para releases estables, pero no el rechazo de una combinación RC con tipo/version incompatibles."
+          "python_test": "test_parity_advisors.py::test_release_version_and_type_must_match"
         }
       ]
     },
@@ -1921,83 +1933,107 @@
       "cases": [
         {
           "legacy_assertion": "run.ps1 termina con código 0",
-          "unmapped_reason": "La suite Python ejecuta el runtime nativo con dobles, pero no ejerce el ejecutable PowerShell ni certifica el mismo código de salida."
+          "python_test": "test_parity_pilot.py::test_pilot_urgent_run_exits_zero"
         },
         {
           "legacy_assertion": "la primera tarea tomada es T-109 (urgente)",
-          "unmapped_reason": "Hay pruebas Python de hotfix/urgencia y puerta de fase aisladas, pero no el mismo escenario de precedencia urgente sobre la tarea de fase en la ejecución del runner."
+          "python_test": "test_parity_pilot.py::test_pilot_urgent_task_is_taken_first"
         },
         {
           "legacy_assertion": "T-109 en done",
-          "unmapped_reason": "No se prueba en Python el cierre en done de esa tarea urgente dentro del runner end-to-end."
+          "python_test": "test_parity_pilot.py::test_pilot_urgent_task_is_done"
         },
         {
           "legacy_assertion": "T-101 sigue en la cola",
-          "unmapped_reason": "No se prueba la persistencia de la segunda tarea al ejecutar el mismo lote de runner."
+          "python_test": "test_parity_pilot.py::test_pilot_other_task_stays_queued"
         },
         {
           "legacy_assertion": "run.ps1 termina con código 0",
-          "unmapped_reason": "El runtime Python no ejecuta run.ps1 ni prueba su código de salida."
+          "python_test": "test_parity_pilot.py::test_pilot_batch_run_exits_zero"
         },
         {
           "legacy_assertion": "puerta de fase: T-101 (F1) antes que T-100 (F2)",
-          "python_test": "test_core_selection.py::test_phase_gate_counts_open_waiting_and_blocked_tasks_and_releases_closed_phases"
+          "python_test": "test_parity_pilot.py::test_pilot_phase_gate_and_dependencies_order",
+          "python_tests": [
+            "test_core_selection.py::test_phase_gate_counts_open_waiting_and_blocked_tasks_and_releases_closed_phases"
+          ]
         },
         {
           "legacy_assertion": "Depende: T-104 antes que T-103",
-          "python_test": "test_core_selection.py::test_dependency_gate_skips_ready_predecessor_and_releases_only_resolved_dependencies"
+          "python_test": "test_parity_pilot.py::test_pilot_phase_gate_and_dependencies_order",
+          "python_tests": [
+            "test_core_selection.py::test_dependency_gate_skips_ready_predecessor_and_releases_only_resolved_dependencies"
+          ]
         },
         {
           "legacy_assertion": "spec sin aprobar: T-105 no se toma",
-          "python_test": "test_core_selection.py::test_draft_spec_waits_without_blocking_next_task_or_disappearing"
+          "python_test": "test_parity_pilot.py::test_pilot_unapproved_spec_is_not_taken_and_is_announced",
+          "python_tests": [
+            "test_core_selection.py::test_draft_spec_waits_without_blocking_next_task_or_disappearing"
+          ]
         },
         {
           "legacy_assertion": "se avisa de la espera por la spec",
-          "unmapped_reason": "La prueba de selección confirma el estado waiting, pero no que el CLI PowerShell emita la advertencia exacta del proyecto."
+          "python_test": "test_parity_pilot.py::test_pilot_unapproved_spec_is_not_taken_and_is_announced"
         },
         {
           "legacy_assertion": "$id fusionada en main",
-          "unmapped_reason": "El assertion agrupa múltiples tareas y el resultado del runner legado; ninguna prueba Python verifica esos mismos commits y el lote exacto."
+          "python_test": "test_parity_pilot.py::test_pilot_low_risk_tasks_are_merged"
         },
         {
           "legacy_assertion": "riesgo alto: T-106 cerrada como pr-pendiente",
-          "python_test": "test_pipeline_runtime.py::test_native_runner_reviews_and_tests_but_preserves_high_risk_branch"
+          "python_test": "test_parity_pilot.py::test_pilot_high_risk_task_is_pending_and_not_merged",
+          "python_tests": [
+            "test_pipeline_runtime.py::test_native_runner_reviews_and_tests_but_preserves_high_risk_branch"
+          ]
         },
         {
           "legacy_assertion": "riesgo alto: T-106 NO se fusiona",
-          "python_test": "test_pipeline.py::test_high_declared_risk_never_merges_or_publishes"
+          "python_test": "test_parity_pilot.py::test_pilot_high_risk_task_is_pending_and_not_merged",
+          "python_tests": [
+            "test_pipeline.py::test_high_declared_risk_never_merges_or_publishes"
+          ]
         },
         {
           "legacy_assertion": "riesgo alto: la rama factory/T-106 queda para revisión",
-          "python_test": "test_pipeline_runtime.py::test_native_runner_reviews_and_tests_but_preserves_high_risk_branch"
+          "python_test": "test_parity_pilot.py::test_pilot_high_risk_task_is_pending_and_not_merged",
+          "python_tests": [
+            "test_pipeline_runtime.py::test_native_runner_reviews_and_tests_but_preserves_high_risk_branch"
+          ]
         },
         {
           "legacy_assertion": "tests en rojo: T-107 vuelve al builder y se cierra en la vuelta 2",
-          "python_test": "test_pipeline.py::test_gate_failure_retries_before_exhausting_round_limit"
+          "python_test": "test_parity_pilot.py::test_pilot_red_tests_return_to_builder_and_keep_log",
+          "python_tests": [
+            "test_pipeline.py::test_gate_failure_retries_before_exhausting_round_limit"
+          ]
         },
         {
           "legacy_assertion": "tests en rojo: queda el log de tests",
-          "unmapped_reason": "La prueba Python de reintento valida feedback y etapa, pero no el archivo de log del runner legacy."
+          "python_test": "test_parity_pilot.py::test_pilot_red_tests_return_to_builder_and_keep_log"
         },
         {
           "legacy_assertion": "vueltas agotadas: T-108 bloqueada",
-          "python_test": "test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real"
+          "python_test": "test_parity_pilot.py::test_pilot_exhausted_rounds_block_with_review_note",
+          "python_tests": [
+            "test_pipeline.py::test_gate_failure_retries_then_blocks_and_timeout_is_real"
+          ]
         },
         {
           "legacy_assertion": "vueltas agotadas: nota en revisar/ con el motivo",
-          "unmapped_reason": "Python prueba el bloqueo y feedback del gate, pero no la nota de revisión externa escrita por el runner PowerShell."
+          "python_test": "test_parity_pilot.py::test_pilot_exhausted_rounds_block_with_review_note"
         },
         {
           "legacy_assertion": "T-108 no se fusiona",
-          "unmapped_reason": "No hay una comprobación Python del ref main para la tarea bloqueada concreta del escenario de agotamiento."
+          "python_test": "test_parity_pilot.py::test_pilot_exhausted_rounds_block_with_review_note"
         },
         {
           "legacy_assertion": "bitácora con T-101, T-106 y T-107 (vuelta 2)",
-          "unmapped_reason": "La bitácora Python se comprueba por tarea y no reproduce el registro conjunto de este escenario piloto."
+          "python_test": "test_parity_pilot.py::test_pilot_log_records_tasks_and_second_round"
         },
         {
           "legacy_assertion": "tests de main en verde tras las fusiones",
-          "unmapped_reason": "La suite Python prueba gates locales de tareas, pero no vuelve a ejecutar los tests del target main tras el lote."
+          "python_test": "test_parity_pilot.py::test_pilot_main_tests_green_after_merges"
         },
         {
           "legacy_assertion": "estado limpio al terminar",
@@ -2005,19 +2041,25 @@
         },
         {
           "legacy_assertion": "T-105 se toma con la spec aprobada (sin spec_writer)",
-          "python_test": "test_core_selection.py::test_linked_approved_spec_starts_at_build_with_design_origin"
+          "python_test": "test_parity_pilot.py::test_pilot_approved_spec_task_builds_without_spec_writer",
+          "python_tests": [
+            "test_core_selection.py::test_linked_approved_spec_starts_at_build_with_design_origin"
+          ]
         },
         {
           "legacy_assertion": "T-105 fusionada",
-          "unmapped_reason": "La selección Python confirma el inicio en build con spec aprobada, pero no ejecuta el escenario de runner ni verifica esa fusión."
+          "python_test": "test_parity_pilot.py::test_pilot_approved_spec_task_builds_without_spec_writer"
         },
         {
           "legacy_assertion": "pausa: run.ps1 sale con código 2",
-          "unmapped_reason": "No hay equivalencia Python del código de salida de run.ps1 en esta pausa por cuota."
+          "python_test": "test_parity_pilot.py::test_pilot_quota_pause_exits_two_and_keeps_review_stage"
         },
         {
           "legacy_assertion": "pausa: estado pausada en review",
-          "python_test": "test_pipeline.py::test_provider_pause_preserves_stage_round_and_changes"
+          "python_test": "test_parity_pilot.py::test_pilot_quota_pause_exits_two_and_keeps_review_stage",
+          "python_tests": [
+            "test_pipeline.py::test_provider_pause_preserves_stage_round_and_changes"
+          ]
         },
         {
           "legacy_assertion": "copia y restauración sin errores $(if ($LASTEXITCODE) { $nodeOut.Trim() })",

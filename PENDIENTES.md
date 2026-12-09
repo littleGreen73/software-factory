@@ -795,6 +795,17 @@ Divergencias aprobadas: texto plano sin evento final falla cerrado, coste
 codex desconocido es null, Copilot sin shell, y usage.jsonl corrupto da 503.
 P6: 17 verificadas, 449/606 enlazadas, 158 diferencias explicitas.
 
+P6 paridad, lote 3 (runner de punta a punta): `factory_core.runner` y
+`factory run --project X [--max N] [--publicar-pr]` portan `run.ps1` (mismas
+lineas, reanudacion al relanzar, codigos 0/2). El estado y la bitacora
+registran version, hash y modelo de cada agente; el motivo de bloqueo sin
+cambios y el feedback `diff_matches_claims` usan el texto legacy; `advise`
+anade el modelo base y el contexto de la boveda. `test_parity_pilot.py`
+reproduce el piloto F5.2 con `node --test` real. Todas las suites
+PowerShell quedan verificadas salvo las 7 aserciones de copia/restauracion
+de `pilot-e2e` (lote 4). P6: 25 verificadas, 490/606 enlazadas, 117
+diferencias explicitas.
+
 ### Requiere usuario
 
 - La acción Node **Publicar en GitHub** no se expone en la consola Python
@@ -1425,7 +1436,7 @@ proveedores ni pipeline Python productivo; no se declara paridad completa.
 | **P3: integrado, PR #25** | Worktrees, spec/build/review/gate/cierre recuperable, reviewer/verifier independientes, review-integrity y bootstrap opt-in | CI final verde: 276 aprobados/49 omisiones, replay 26 y regresion PS+Node. Alto riesgo no se fusiona; huerfanos preservados |
 | **P4: integrado, PR #26** | FastAPI local experimental; lecturas, Documentos, acciones recuperables, alta/material, partes, run y consultas nativas, DPAPI, asignacion/limites, chat/propuestas y tutorial sin IA | PR #26 integrado solo en `integracion/python-engine`; CI Windows 914/50 y replay 26 verdes. No acredita paridad global ni habilita produccion |
 | **P5: integrado, PR #28** | CLI compatible y diagnostico; notificaciones opt-in; Ollama local | PR #28 integrado solo en `integracion/python-engine`; 32 pruebas enfocadas, CI verde y suite Python final 943/54 sin fallos. Sin cuota real ni notificaciones externas |
-| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | 49/49 suites legacy registradas (17 verificadas, 32 parciales), 449/606 aserciones enlazadas; 158 diferencias explícitas y ninguna suite pendiente de registro. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
+| **P6: en curso** | Paridad P0-P5; selector por proyecto `Engine=py|ps`, paquete firmado, rollback y metricas | 49/49 suites legacy registradas (25 verificadas, 24 parciales), 490/606 aserciones enlazadas; 117 diferencias explícitas y ninguna suite pendiente de registro. Windows limpio, wheelhouse y corte siguen bloqueados hasta completar paridad y sus puertas |
 
 **P0 no acredita paridad:** `legacy-suites.json` congela hashes/aserciones y
 pytest ofrece su ejecucion legacy. La paridad se registra en

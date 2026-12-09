@@ -451,7 +451,7 @@ def test_review_with_no_changes_blocks_before_calling_reviewer(pipeline):
     result = pipeline.step()
     state = pipeline.status()
     assert result["guard"] == "sin-cambios" and result["ok"] is False
-    assert state["nextStage"] == "block" and "sin-cambios" in state["blockReason"]
+    assert state["nextStage"] == "block" and "sin ningún cambio" in state["blockReason"]
     assert pipeline.events == []
 
 
