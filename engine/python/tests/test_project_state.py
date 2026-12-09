@@ -8,7 +8,7 @@ import pytest
 from factory_api.document_index import DocumentIndex
 from factory_api.markdown import MarkdownError
 from factory_api.records import ProjectSource
-from factory_api.technical_audit import compare, git_snapshot, technical_audit
+from factory_api.technical_audit import clear_git_snapshots, compare, git_snapshot, technical_audit
 from factory_core.repository import Repository, RepositoryError
 from factory_p0.inventory import ROOT
 from test_objects import store, client
@@ -160,6 +160,7 @@ def test_git_errors_are_explicit_and_never_report_a_clean_empty_repository(store
     (store.home / "factory.psd1").write_text("@{ ProjectName = 'demo'; BaseBranch = 'develop' }")
     assert client.get("/api/estado?project=demo").status_code == 200
     monkeypatch.setattr(Repository, "git", lambda *args, **kwargs: (_ for _ in ()).throw(RepositoryError("failed")))
+    clear_git_snapshots()  # sin cache (como Node tras 30 s o al cambiar .git), un fallo de git es explicito
     assert client.get("/api/estado?project=demo").status_code == 503
 
 

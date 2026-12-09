@@ -475,7 +475,7 @@ def make_model(config: ProviderConfig):
         from pydantic_ai.providers.google import GoogleProvider
 
         client = Client(api_key=secret, vertexai=False, http_options=types.HttpOptions(
-            base_url=config.endpoint or "https://generativelanguage.googleapis.com",
+            base_url=config.endpoint or "https://generativelanguage.googleapis.com", api_version="v1beta",
             timeout=config.timeout * 1000, retry_options=types.HttpRetryOptions(attempts=1),
         ))
         return GoogleModel(config.model, provider=GoogleProvider(client=client))
@@ -489,7 +489,9 @@ def make_model(config: ProviderConfig):
                     "ollama": "http://127.0.0.1:11434/v1",
                     "openai-api": "https://api.openai.com/v1"}[config.kind]
     client = AsyncOpenAI(api_key=secret, base_url=endpoint, max_retries=0, timeout=config.timeout)
-    return OpenAIChatModel(config.model, provider=OpenAIProvider(openai_client=client))
+    # Like api-runner.mjs: ask OpenAI not to store the conversation; other compatible APIs get no flag.
+    settings = {"openai_store": False} if config.kind == "openai-api" else None
+    return OpenAIChatModel(config.model, provider=OpenAIProvider(openai_client=client), settings=settings)
 
 
 async def invoke_api(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
@@ -524,9 +526,10 @@ async def invoke_api(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
                 invocation.complete(reservation, config, start,
                                     timed_out=asyncio.get_running_loop().time() >= deadline)
                 raise
+            # One usage row per model request, so each row is exactly one turn.
             invocation.complete(reservation, config, start,
                                 input_tokens=response.usage.input_tokens,
-                                output_tokens=response.usage.output_tokens)
+                                output_tokens=response.usage.output_tokens, turns=1)
             return response
 
     agent = Agent(

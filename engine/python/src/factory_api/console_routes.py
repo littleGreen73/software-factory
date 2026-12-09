@@ -40,6 +40,10 @@ ACTIONS = [
          ayuda="Lee hasta 50 issues abiertas con gh y crea tareas locales; no comenta ni cierra issues.",
          campos=[dict(name="repo", tipo="texto", etiqueta="Repositorio (dueño/nombre)", defecto="", requerido=True, max=141),
                  dict(name="label", tipo="texto", etiqueta="Etiqueta", defecto="factory", requerido=True, max=40)]),
+    dict(id="publicar", label="Publicar en GitHub", cuesta=False, publica=True,
+         ayuda="Publica ramas y PR apilados con «Closes #N» si hay issue. Riesgo alto: borrador. Riesgo bajo con "
+               "AutoMergeBajo activo: PR listo y solicitud de auto-merge. Nunca fuerza el push. Simular no publica.",
+         campos=[dict(name="modo", tipo="opciones", etiqueta="Modo", opciones=["simular", "publicar"], defecto="simular")]),
     dict(id="vault-prompt", label="Ejecutar un prompt de la bóveda", cuesta=True, publica=False,
          ayuda="Genera y aplica hasta cinco documentos Markdown con journal y backups. No modifica tareas ni fuentes raw.",
          campos=[dict(name="prompt", tipo="opciones", etiqueta="Prompt", dinamica="prompts", opciones=[], defecto=""),
@@ -66,7 +70,8 @@ def plan(request: Request, body: dict):
                if action["id"] == "chat" else {"max"} if action["id"] == "run" else
                {"pregunta"} if action["id"] == "ask" else {"plantilla", "nota"} if action["id"] == "gendoc" else
                {"prompt", "nota"} if action["id"] == "vault-prompt" else
-               {"repo", "label"} if action["id"] == "import-issues" else set())
+               {"repo", "label"} if action["id"] == "import-issues" else
+               {"modo"} if action["id"] == "publicar" else set())
     if not isinstance(args, dict) or set(args) - allowed:
         raise MarkdownError(400, "Argumentos de accion no validos")
     if action["id"] == "prompt":
@@ -89,6 +94,13 @@ def plan(request: Request, body: dict):
         describe(selected.config, request.app.state.engine, "vault_prompt")
     if action["id"] == "import-issues":
         args = issues_import.arguments(args)
+    if action["id"] == "publicar":
+        args = dict(modo=args.get("modo", "simular"))
+        if args["modo"] not in ("simular", "publicar"):
+            raise MarkdownError(400, "Modo de publicacion no valido")
+        if args["modo"] == "publicar":
+            from .tutorial_demo import reject_real_execution
+            reject_real_execution(selected.home)
     if action["id"] == "run":
         args = pipeline_runtime.arguments(args)
         pipeline_runtime.ensure_recovered(selected.home)
@@ -145,6 +157,11 @@ def start(request: Request, body: dict):
             "vault_prompt" if action["id"] == "vault-prompt" else "assistant")) + 15)
             if action["id"] in ("chat", "ask", "gendoc", "vault-prompt")
             else 3600 if action["id"] == "run" else selected.config.GateTimeoutSec + 15)
+    if action["id"] == "publicar":
+        if payload["args"]["modo"] == "publicar" and body.get("confirmar") is not True:
+            raise MarkdownError(400, "Publicar escribe en GitHub: hay que confirmarlo")
+        payload["confirmed"] = payload["args"]["modo"] == "publicar"
+        payload["timeout"] = 900
     return dict(id=request.app.state.console.start(payload, action["label"]))
 
 
@@ -169,6 +186,10 @@ def preview(request: Request, body: dict):
                 effects=("Ejecuta TestCmd con tus permisos en target; puede modificar archivos o usar red. "
                          "No actualiza estado, revisiones ni puertas del pipeline."
                          if action["id"] == "tests" else
+                         ("Empuja las ramas de las tareas hechas por la factory y abre o actualiza sus PR en GitHub."
+                          if payload["args"].get("modo") == "publicar" else
+                          "Simula la publicacion: lista ramas y PR que se abririan, sin empujar ni escribir en GitHub.")
+                         if action["id"] == "publicar" else
                          "Lee hasta 50 issues abiertas del repositorio indicado y crea tareas pendientes en esta boveda. "
                          "No comenta, cierra ni modifica issues en GitHub."
                          if action["id"] == "import-issues" else

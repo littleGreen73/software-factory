@@ -57,6 +57,15 @@ def execute(payload: dict):
         from .pipeline_runtime import execute as execute_pipeline
         execute_pipeline(payload)
         return
+    if action == "publicar":
+        from factory_core.publish_tasks import publish_tasks
+        publish = args.get("modo") == "publicar"
+        if publish and payload.get("confirmed") is not True:
+            raise ValueError("Publicar escribe en GitHub: hay que confirmarlo")
+        report = publish_tasks(Path(payload["target"]), vault, home / ".factory", config, publish=publish)
+        for line in report.lines:
+            print(line, flush=True)
+        return
     if action in ("ask", "gendoc"):
         from .queries import execute as execute_query
         execute_query(payload)
@@ -103,6 +112,7 @@ def main():
     from factory_core.core import ActiveTaskError
     from factory_core.integrity import IntegrityViolation, RestoreFailure
     from factory_core.pipeline import StageError
+    from factory_core.publication import PublicationError
     from factory_core.providers import ProviderFailure, ProviderPaused
     from factory_core.repository import RepositoryError
     sys.stdout.reconfigure(encoding="utf-8", errors="strict")
@@ -112,7 +122,8 @@ def main():
         if len(raw) > 32768:
             raise ValueError("Solicitud de worker demasiado grande")
         execute(json.loads(raw))
-    except (ChatRuntimeError, IssuesImportError, ProjectCommandError, PipelineRuntimeError, VaultRuntimeError) as error:
+    except (ChatRuntimeError, IssuesImportError, ProjectCommandError, PipelineRuntimeError, PublicationError,
+            VaultRuntimeError) as error:
         print(str(error), file=sys.stderr)
         return 2
     except ProviderPaused as error:

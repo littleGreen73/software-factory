@@ -997,7 +997,7 @@
     {
       "path": "engine/tests/ampliacion.test.js",
       "sha256": "b7ce16965c5a604b59b33e3f110e09e9744e5d1059b21da3eb4390fed5408702",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "docTitle: frontmatter titulo, luego H1, luego nombre",
@@ -1013,11 +1013,11 @@
         },
         {
           "legacy_assertion": "rfDefiniciones: busca en los REQ (no en la plantilla) y guarda md relativo",
-          "unmapped_reason": "Python prueba el parseo RF por documento y expone rutas relativas en sus vistas, pero no ofrece ni prueba un equivalente del helper cliente que agrega definiciones REQ y excluye la plantilla."
+          "python_test": "test_parity_panel_server.py::test_rf_definitions_come_from_requirements_not_the_template_with_relative_md"
         },
         {
           "legacy_assertion": "resolver: una ruta absoluta de la bóveda real (vault es unión) se traduce y no da «fuera de la bóveda»",
-          "unmapped_reason": "El helper Node acepta una ruta absoluta bajo el destino real de la union. Python limita sus APIs de documentos a rutas relativas y rechaza rutas absolutas; no existe una prueba equivalente para esa utilidad cliente."
+          "python_test": "test_parity_panel_server.py::test_absolute_path_in_the_real_vault_behind_a_junction_is_translated"
         },
         {
           "legacy_assertion": "resolverDuda: exige confirmación, solo revisar/*.md no bloqueadas, marca resuelta y la mueve",
@@ -1064,11 +1064,13 @@
     {
       "path": "engine/tests/api-runner.test.js",
       "sha256": "35b29019e6b0c53c88a79579054ca9103c8166566e300715733cae1a444849a5",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "direct API adapters use local HTTP fixtures and report tokens without claiming known USD cost",
-          "unmapped_reason": "Python prueba los protocolos OpenAI-compatible y Anthropic/Google en tests separados, pero no hay una prueba agregada equivalente que cubra conjuntamente los cuatro adaptadores y su reporte de uso."
+          "python_test": "test_parity_api_runner.py::test_direct_api_adapters_use_local_http_and_report_tokens_without_known_usd",
+          "note": "Divergencia aprobada: el coste en USD se informa null (no se inventa) y se registra una fila de uso por peticion.",
+          "divergence": "Divergencia aprobada: el coste en USD se informa null (no se inventa) y se registra una fila de uso por peticion."
         },
         {
           "legacy_assertion": "OpenAI-compatible tool loop executes only allowlisted workspace tools",
@@ -1084,7 +1086,7 @@
         },
         {
           "legacy_assertion": "factory routes a selected API provider through the runner and reserves one budget call",
-          "unmapped_reason": "Python tiene pruebas separadas del pipeline con dobles y de proveedores con HTTP simulado, pero no una regresion end-to-end que seleccione un proveedor API del proyecto y lo ejecute a traves del pipeline."
+          "python_test": "test_parity_api_runner.py::test_pipeline_routes_selected_api_provider_for_review_and_reserves_one_call"
         }
       ]
     },
@@ -1115,15 +1117,25 @@
     {
       "path": "engine/tests/chat.test.js",
       "sha256": "147fd85faea002ae5592a61a7da47940666b636fc30e4cba25e7d50e50049145",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "new chat sends exactly the conversation and message reviewed before confirmation",
-          "unmapped_reason": "El envio desde el navegador y la vinculacion exacta del formulario con su confirmacion pertenecen al cliente JS compartido; Python no implementa ni prueba ese renderer."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules",
+            "test_parity_frontend.py::test_chat_is_not_a_console_action_in_the_python_panel"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "chat apply sends the history version shown with the proposal",
-          "unmapped_reason": "El envio del hash de historial desde el boton del renderer es parte del cliente JS compartido y no tiene equivalente en el runtime Python."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules",
+            "test_parity_frontend.py::test_chat_is_not_a_console_action_in_the_python_panel"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "mensajes inválidos y parseo de bloques",
@@ -1163,11 +1175,15 @@
     {
       "path": "engine/tests/console.test.js",
       "sha256": "50ceb53d2151ccf768593ec8826d2da354b741df751d323327920b6af75c1599",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "configured tests UI sends explicit confirmation after its reviewed preview",
-          "unmapped_reason": "El cliente de consola es JavaScript compartido y no existe un renderer de consola Python que tenga una prueba UI equivalente."
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
         },
         {
           "legacy_assertion": "lista de acciones: solo las cerradas, y «run» avisa de que gasta cuota",
@@ -1183,15 +1199,15 @@
         },
         {
           "legacy_assertion": "execution preview distinguishes direct API billing from CLI subscriptions",
-          "unmapped_reason": "La vista Python informa que puede consumir cuota y que el coste es desconocido, pero no distingue visualmente facturacion API frente a suscripcion CLI."
+          "python_test": "test_parity_console.py::test_execution_preview_distinguishes_direct_api_billing_from_cli_subscriptions"
         },
         {
           "legacy_assertion": "server uses the same provider file for configuration, review and child environment",
-          "unmapped_reason": "El worker Python carga el registro de proveedores desde su ruta nativa; no propaga FACTORY_PROVIDERS a un proceso hijo como el runner legacy."
+          "python_test": "test_parity_console.py::test_server_uses_the_same_provider_file_for_configuration_review_and_execution"
         },
         {
           "legacy_assertion": "las acciones construyen sus comandos con argumentos separados (sin shell ni interpolación)",
-          "unmapped_reason": "Python inicia su worker nativo con un protocolo JSON fijo y no implementa el constructor legacy de comandos PowerShell por accion."
+          "python_test": "test_parity_console.py::test_actions_launch_a_fixed_worker_with_arguments_as_data_never_a_shell"
         },
         {
           "legacy_assertion": "validación: acción desconocida, proyecto, confirmación de cuota y argumentos",
@@ -1219,7 +1235,7 @@
         },
         {
           "legacy_assertion": "prompts de la bóveda: se lanza con el fichero y la indicación saneada como argumentos separados",
-          "unmapped_reason": "El flujo Python ejecuta el prompt mediante su runtime nativo y no construye una invocacion legacy con argumentos de etapa/agente."
+          "python_test": "test_parity_console.py::test_vault_prompt_sends_file_and_sanitized_note_as_data"
         },
         {
           "legacy_assertion": "parar sin nada en marcha y trabajo desconocido",
@@ -1227,11 +1243,11 @@
         },
         {
           "legacy_assertion": "chat: exige confirmar, valida la conversación, guarda el mensaje y lanza la etapa chat sin texto libre en el comando",
-          "unmapped_reason": "Python valida y ejecuta el chat en un worker nativo, no como una etapa con comando PowerShell; confirmacion/guardado se prueban en la suite propia del chat."
+          "python_test": "test_parity_console.py::test_chat_requires_confirmation_validates_conversation_and_keeps_text_out_of_the_command"
         },
         {
           "legacy_assertion": "publicar: simular no pide confirmación; publicar de verdad sí, y el comando lleva -Publicar solo entonces",
-          "unmapped_reason": "La accion de publicacion remota esta deliberadamente ausente del runtime Python hasta autorizacion expresa."
+          "python_test": "test_parity_console.py::test_publish_simulates_without_confirmation_and_publishing_requires_it"
         }
       ]
     },
@@ -1293,7 +1309,7 @@
     {
       "path": "engine/tests/document-index.test.js",
       "sha256": "4de5df5c821a5bd0d5edbb40e5cc2009ca0ec666458af7eb0553568488202c8c",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "more than 600 documents and deep folders: paginated, searchable, rebuildable",
@@ -1309,7 +1325,8 @@
         },
         {
           "legacy_assertion": "worker service isolates projects and releases all connections",
-          "unmapped_reason": "El runtime Python administra el índice en el ciclo de vida de cada petición y no implementa el worker persistente ni su contrato de refresco/liberación de conexiones."
+          "python_test": "test_parity_panel_server.py::test_index_isolates_projects_and_releases_every_connection",
+          "note": "Equivalente: el indice Python se sincroniza por peticion (sin worker ni refreshAfterMs) y cierra todas las conexiones sqlite; el aislamiento por proyecto es el mismo."
         },
         {
           "legacy_assertion": "structured task/spec records preserve legacy rules without re-reading Markdown and migrate schema 1",
@@ -1375,7 +1392,7 @@
     {
       "path": "engine/tests/estado.test.js",
       "sha256": "e3203ae277a6504e535d260e0ea7b33c533d8381b109592f594438066a900afa",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "normPhase unifica los códigos de fase del STATUS y del TEC",
@@ -1399,7 +1416,7 @@
         },
         {
           "legacy_assertion": "auditoría técnica: reutiliza las consultas git y las renueva al cambiar el repo",
-          "unmapped_reason": "Python recalcula la auditoría Git en cada petición; no implementa la caché Node por firma de .git con antigüedad máxima de 30 s."
+          "python_test": "test_parity_audit.py::test_audit_reuses_git_queries_and_renews_them_when_the_repo_changes"
         },
         {
           "legacy_assertion": "sin TEC usa la cola como una fase",
@@ -1426,19 +1443,22 @@
     {
       "path": "engine/tests/github-workflows.test.js",
       "sha256": "fd947dafb56fb64264452fa9e2f87ab216c290125f5f2738abaaf7548a4e9212",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "PR linkage accepts real open tracking issues and never mutates GitHub",
-          "unmapped_reason": "La relación entre PR e incidencias se ejecuta en una acción GitHub Actions con el cliente REST de GitHub. La CLI Python ci-status solo consulta comprobaciones de CI y no implementa ese contrato."
+          "python_test": "test_parity_workflows.py::test_pr_linkage_accepts_real_open_tracking_issues_and_never_mutates_github",
+          "note": "Infraestructura compartida: el script de pr-issue.yml se ejecuta con Node, igual que en el caso legacy; no hay equivalente Python porque el workflow es el mismo."
         },
         {
           "legacy_assertion": "PR linkage rejects missing, hidden, foreign, closed or pull-request references",
-          "unmapped_reason": "El análisis de referencias de cierre y su validación de estado pertenecen a la acción GitHub Actions; el runtime Python no procesa cuerpos de PR ni decide cierres de incidencias."
+          "python_test": "test_parity_workflows.py::test_pr_linkage_rejects_missing_hidden_foreign_closed_or_pull_request_references",
+          "note": "Infraestructura compartida: ver caso 0."
         },
         {
           "legacy_assertion": "workflows keep read-only permissions, local fake regression and manual distribution",
-          "unmapped_reason": "Permisos y disparadores de CI, regresión local y distribución manual son configuración de automatización del repositorio, no comportamiento del motor Python."
+          "python_test": "test_parity_workflows.py::test_workflows_keep_read_only_permissions_local_fake_regression_and_manual_distribution",
+          "note": "Infraestructura compartida: se comprueban los mismos workflows de .github/workflows."
         }
       ]
     },
@@ -1718,23 +1738,25 @@
     {
       "path": "engine/tests/newproject.test.js",
       "sha256": "61f7cdc364debf8cc172aeb542dde5569195278757f6e5983e5d6caae3b611f3",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "nombre: inválido, libre y repetido",
-          "unmapped_reason": "Las pruebas Python ejercitan nombres inválidos y una creación duplicada, pero no el contrato completo de prevalidación que distingue libre de registrado/repetido."
+          "python_test": "test_parity_newproject.py::test_name_invalid_free_and_repeated"
         },
         {
           "legacy_assertion": "todo nuevo: repo vacío y bóveda de plantilla, sin errores",
-          "unmapped_reason": "El runtime Python prueba una creación nueva, pero no compara el resumen del plan en seco (repo vacío y bóveda de plantilla) que devuelve el helper cliente."
+          "python_test": "test_parity_newproject.py::test_all_new_empty_repo_and_template_vault_without_errors",
+          "note": "Divergencia aprobada: el plan nunca repite la URL del remoto (dice \"Clonar el repo remoto en target/\").",
+          "divergence": "Divergencia aprobada: el plan nunca repite la URL del remoto (dice \"Clonar el repo remoto en target/\")."
         },
         {
           "legacy_assertion": "repo local válido: rama base y comando npm sin package.json",
-          "unmapped_reason": "Python prueba ramas y creación con repos locales, pero no la advertencia exacta de preflight para npm sin package.json junto con la rama base inexistente."
+          "python_test": "test_parity_newproject.py::test_valid_local_repo_base_branch_and_npm_without_package_json"
         },
         {
           "legacy_assertion": "repo: carpeta que no es un repo, ruta inexistente, opciones tipo git y transportes peligrosos",
-          "unmapped_reason": "La cobertura Python rechaza varias opciones y transportes, pero no el grupo completo de carpeta no Git, ruta ausente y URL remota en modo enlazar de checkNew."
+          "python_test": "test_parity_newproject.py::test_repo_rejects_non_repo_missing_path_git_options_and_dangerous_transports"
         },
         {
           "legacy_assertion": "enlazar exige una carpeta local",
@@ -1745,11 +1767,11 @@
         },
         {
           "legacy_assertion": "bóveda existente: se adopta y se listan solo los elementos que faltan",
-          "unmapped_reason": "Python prueba creación/adopción sin sobrescribir documentos, pero no la lista de faltantes y el plan de solo lectura que presenta el preflight legacy."
+          "python_test": "test_parity_newproject.py::test_existing_vault_is_adopted_and_only_missing_items_are_listed"
         },
         {
           "legacy_assertion": "el prompt de lecciones propone conocimiento local y deja la promoción general a la persona",
-          "unmapped_reason": "La creación Python copia la plantilla de lecciones, pero sus pruebas solo verifican que el archivo exista; no validan el contenido ni la instrucción de no promover automáticamente."
+          "python_test": "test_parity_newproject.py::test_lessons_prompt_proposes_local_knowledge_and_leaves_promotion_to_the_person"
         },
         {
           "legacy_assertion": "una bóveda no puede pertenecer a dos proyectos",
@@ -1759,7 +1781,7 @@
         },
         {
           "legacy_assertion": "comando de tests con comilla simple o salto de línea se rechaza",
-          "unmapped_reason": "La prueba Python dirigida rechaza el comando con comilla simple, pero no cubre el salto de línea del mismo contrato de validación."
+          "python_test": "test_parity_newproject.py::test_test_command_with_single_quote_or_newline_is_rejected"
         },
         {
           "legacy_assertion": "la comprobación no escribe nada",
@@ -1778,11 +1800,13 @@
         },
         {
           "legacy_assertion": "wiki: índice, glosario, carpeta de temas y grupo desconocido",
-          "unmapped_reason": "Python prueba índice, temas y rechazo de rutas no permitidas, pero no el grupo glosario; la aserción agregada no queda completamente cubierta."
+          "python_test": "test_parity_newproject.py::test_wiki_index_glossary_topics_and_unknown_group",
+          "note": "Divergencia aprobada: Python exige factory.psd1 en el proyecto y el estado sin target se pide con git=0; el resto de textos y reglas son los de newproject.js.",
+          "divergence": "Divergencia aprobada: Python exige factory.psd1 en el proyecto y el estado sin target se pide con git=0; el resto de textos y reglas son los de newproject.js."
         },
         {
           "legacy_assertion": "con una bóveda adoptada, las rutas de Abrir/Copiar son las reales (Obsidian no reconoce la unión)",
-          "unmapped_reason": "El contrato comprueba la ruta absoluta que devuelve la API de Diseño para la ficha; las pruebas Python de adopción de bóveda no prueban esa respuesta de ruta en un proyecto enlazado."
+          "python_test": "test_parity_newproject.py::test_adopted_vault_paths_for_open_and_copy_are_the_real_ones"
         },
         {
           "legacy_assertion": "crear de verdad: adopta la bóveda y el repo, completa lo que falta sin tocar lo existente y registra el proyecto",
@@ -1805,7 +1829,7 @@
     {
       "path": "engine/tests/objetos.test.js",
       "sha256": "a6359548e3823dc25a0bcb0c9be492f35ab3bd2a55861e68873c44e0b713f21c",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "tareas: etapa según la cola y el motor (hecha, bloqueada, en curso, en cola, sin enviar)",
@@ -1871,11 +1895,11 @@
         },
         {
           "legacy_assertion": "descartar: una tarea pendiente pasa a discarded con su motivo y sale de la cola, de la trazabilidad y de «enviar»",
-          "unmapped_reason": "Python prueba por separado la acción de descarte, el modelo de estados y los datos de Diseño, pero no verifica la mutación junto con la exclusión de la ficha/spec y la desaparición de trazabilidad y handoff."
+          "python_test": "test_parity_object_actions.py::test_discard_moves_pending_task_out_of_queue_traceability_and_handoff"
         },
         {
           "legacy_assertion": "descartar: una tarea del TEC sin enviar deja una marca (stub) y no vuelve a salir; restaurar la borra",
-          "unmapped_reason": "Las pruebas Python ejercitan pausa y handoff de tareas sin enviar, y la lectura de stubs, pero no el ciclo de descarte y restauración del stub de TEC."
+          "python_test": "test_parity_object_actions.py::test_discard_unsent_tec_task_leaves_stub_and_restore_removes_it"
         },
         {
           "legacy_assertion": "restaurar: una pendiente descartada vuelve a pending como pendiente y sin la marca",
@@ -1886,15 +1910,15 @@
         },
         {
           "legacy_assertion": "descartar: no se puede con una tarea hecha, en curso, inexistente o ya descartada; pide token e ids válidos",
-          "unmapped_reason": "Python cubre confirmación, formato de entrada, tarea activa, corrupción y propiedad compartida, pero no contrasta en la ruta de descarte el grupo completo de estados hecha, inexistente y ya descartada junto con token e IDs."
+          "python_test": "test_parity_object_actions.py::test_discard_refuses_done_running_missing_or_already_discarded_tasks"
         },
         {
           "legacy_assertion": "restaurar varias a la vez (el botón «Restaurar todas»): las de la cola vuelven y las del TEC se vuelven a ofrecer",
-          "unmapped_reason": "Las pruebas Python restauran una tarea cada vez; no validan una única restauración masiva que combine cola y TEC ni la reoferta posterior."
+          "python_test": "test_parity_object_actions.py::test_restore_all_returns_queue_tasks_and_offers_tec_tasks_again"
         },
         {
           "legacy_assertion": "devolver al backlog: una tarea de la cola que viene del TEC vuelve a «Sin enviar» y se vuelve a ofrecer; el fichero se archiva",
-          "unmapped_reason": "Python verifica archivo y retirada del fichero de cola, pero no el estado proyectado «Sin enviar» ni su reaparición en el handoff después de devolverla."
+          "python_test": "test_parity_object_actions.py::test_return_to_backlog_archives_the_queue_file_and_offers_it_again"
         },
         {
           "legacy_assertion": "poner en espera y reanudar: la tarea sigue en la cola con una marca, cambia de etapa y no cuenta como esperando a la factory",
@@ -1910,15 +1934,15 @@
         },
         {
           "legacy_assertion": "descartar una tarea sin enviar que estaba en espera borra su marca de espera",
-          "unmapped_reason": "La suite Python no ejecuta el descarte de una tarea de TEC con stub de espera ni comprueba la eliminación de ese marcador."
+          "python_test": "test_parity_object_actions.py::test_discarding_waiting_unsent_task_removes_its_waiting_mark"
         },
         {
           "legacy_assertion": "tareas manuales por entorno (🍎 Mac): salen marcadas, sin marcar en «enviar», y al enviarlas el fichero lleva su entorno",
-          "unmapped_reason": "Python valida el indicador manual y parsea el entorno en los datos, pero no prueba el ciclo TEC→handoff que conserva el entorno en el archivo creado."
+          "python_test": "test_parity_object_actions.py::test_manual_environment_tasks_are_flagged_and_keep_their_environment_when_sent"
         },
         {
           "legacy_assertion": "marcar como hecha a mano: pasa a done con cierre manual, cuenta como hecha en su spec y sale de la cola y de «enviar»",
-          "unmapped_reason": "Python prueba el cierre manual de una tarea en espera, pero no el grupo completo que incluye stub sin enviar, conteo de la spec y retirada del handoff."
+          "python_test": "test_parity_object_actions.py::test_manual_closure_moves_tasks_to_done_and_counts_them_in_their_spec"
         },
         {
           "legacy_assertion": "plan con hash (idea adaptada de ericrisco/rsc-harness): la acción masiva exige el plan visto; si el estado cambia, 409 PLAN_CAMBIADO y no se escribe nada",
@@ -2941,7 +2965,7 @@
     {
       "path": "engine/tests/tutorial-demo.test.js",
       "sha256": "4738fbf952a8f71a3945a376aa7e4fd825fa5d3ddfd72a1b2bfa3046a6088856",
-      "status": "partial",
+      "status": "verified",
       "cases": [
         {
           "legacy_assertion": "sin token no se puede crear ni borrar el demo",
@@ -2953,7 +2977,9 @@
             "test_tutorial_demo.py::test_native_tutorial_create_design_and_seeded_proposal_without_providers",
             "test_tutorial_demo.py::test_foreign_demo_is_neither_moved_deleted_nor_unregistered"
           ],
-          "unmapped_reason": "El runtime Python crea y registra un demo limpio, pero rechaza un demo preexistente no propio en vez de moverlo automáticamente a respaldo."
+          "python_test": "test_tutorial_demo.py::test_foreign_demo_is_neither_moved_deleted_nor_unregistered",
+          "note": "Divergencia aprobada: Python NO mueve un demo ajeno a respaldo; lo rechaza (409) y lo conserva intacto. Los casos de crear demo propio y regenerar cubren el resto (test_native_tutorial_create_design_and_seeded_proposal_without_providers y test_regenerating_owned_demo_preserves_all_previous_training_notes).",
+          "divergence": "Divergencia aprobada: Python NO mueve un demo ajeno a respaldo; lo rechaza (409) y lo conserva intacto. Los casos de crear demo propio y regenerar cubren el resto (test_native_tutorial_create_design_and_seeded_proposal_without_providers y test_regenerating_owned_demo_preserves_all_previous_training_notes)."
         },
         {
           "legacy_assertion": "el demo trae Diseño completo: propuesta, duda, requisitos, specs y backlog con dependencias",

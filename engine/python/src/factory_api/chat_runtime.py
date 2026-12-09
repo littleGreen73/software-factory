@@ -51,6 +51,20 @@ def chat_configuration(config):
     })
 
 
+API_ADAPTERS = ("openai-api", "anthropic-api", "gemini-api", "deepseek-api")
+
+
+def billing(adapter: str) -> str:
+    """Same billing note as execution-preview.js, so the review never presents a cost as free."""
+    if adapter in API_ADAPTERS:
+        return ("API directa: consumo facturado por el proveedor; no usa la suscripción del CLI. "
+                "El coste USD se marca desconocido si no se mide.")
+    return {"claude": "CLI Claude: usa la sesión/cuenta configurada en el CLI.",
+            "copilot": "CLI Copilot: contabiliza peticiones premium; no informa USD.",
+            "codex": "CLI Codex: contabiliza tokens; no informa USD."}.get(
+        adapter, "Consulta la modalidad de facturación del proveedor configurado.")
+
+
 def describe(config, engine: Path, role: str = "assistant"):
     if role == "assistant":
         config, role = chat_configuration(config), "chat"
@@ -65,8 +79,7 @@ def describe(config, engine: Path, role: str = "assistant"):
         except ValueError:
             label = "el asistente" if role == "chat" else role
             raise MarkdownError(409, f"Configura proveedor y modelo explicitos para {label} antes de ejecutar") from None
-        result.append(dict(provider=alias, adapter=kind, model=model,
-                           billing="Puede consumir cuota. Coste desconocido no equivale a gratuito."))
+        result.append(dict(provider=alias, adapter=kind, model=model, billing=billing(kind)))
     return result
 
 

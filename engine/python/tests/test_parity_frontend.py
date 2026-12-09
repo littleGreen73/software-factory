@@ -26,6 +26,7 @@ MODULES = {
     "salida.test.js": ["salida.js"],
     "ampliacion.test.js": ["design.js", "documentos.js", "guide.js", "ui.js"],
     "chat.test.js": ["chat-ui.js"],
+    "console.test.js": ["consola.js", "ui.js"],
     "contrast.test.js": ["factory.css"],
     "editor-unico.test.js": ["editor.js", "app.js"],
     "methodology.test.js": ["ui.js", "design.js", "nav.js", "objetos.js"],
@@ -53,7 +54,12 @@ CASES = {
         "visor wiki: frontmatter en chips (fuentes clicables), dudas con resolver y carpeta vacía con «crear»",
         "Documentos y editor: esDuda, salto a línea y enlace con data-linea",
     ],
-    "chat.test.js": ["diff por líneas y la acción de chat no aparece en la lista de la consola"],
+    "chat.test.js": [
+        "new chat sends exactly the conversation and message reviewed before confirmation",
+        "chat apply sends the history version shown with the proposal",
+        "diff por líneas y la acción de chat no aparece en la lista de la consola",
+    ],
+    "console.test.js": ["configured tests UI sends explicit confirmation after its reviewed preview"],
     "contrast.test.js": [f"{theme}: {name}" for theme in ("claro", "oscuro") for name in (
         "están todos los tokens", "texto y texto atenuado ≥ 4,5:1 sobre sus fondos",
         "el texto de cada chip de estado ≥ 4,5:1 sobre su tinte",
@@ -140,7 +146,8 @@ def browser_imports(name: str) -> set[str]:
 
 @cache
 def legacy_results(suite: str) -> dict[str, bool]:
-    completed = subprocess.run(["node", "--test", "--test-reporter=tap", suite], cwd=TESTS,
+    patterns = [f"--test-name-pattern=^{re.escape(name)}$" for name in CASES[suite]]
+    completed = subprocess.run(["node", "--test", "--test-reporter=tap", *patterns, suite], cwd=TESTS,
                                capture_output=True, text=True, encoding="utf-8", timeout=300)
     results = {}
     for line in completed.stdout.splitlines():
