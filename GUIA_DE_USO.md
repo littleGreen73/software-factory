@@ -14,7 +14,7 @@ FastAPI/PydanticAI, conservando el motor PowerShell y el dashboard actuales
 hasta superar la paridad. `engine\python` contiene contratos y prototipos
 offline, no un motor alternativo: no cambies `factory.psd1` ni intentes
 `Engine=py` todavia. Pruebas, riesgos y empaquetado Windows en
-[P0: contratos y viabilidad](engine/python/README.md); fases P1-P6 en
+[P0: contratos y viabilidad](https://github.com/littleGreen73/software-factory/blob/integracion/python-engine/engine/python/README.md); fases P1-P6 en
 [PENDIENTES.md](PENDIENTES.md). No se han usado proveedores reales en P0/P1.
 P6 registra equivalencias parciales/completas para 49 de 49 suites legacy
 (28 verificadas; 520 de 606 comprobaciones enlazadas; 87 diferencias
