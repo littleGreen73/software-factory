@@ -105,8 +105,8 @@ export const store = {
 const MODES = ['auto', 'light', 'dark'];
 const MODE_LABEL = { auto: 'Auto', light: 'Claro', dark: 'Oscuro' };
 const dark = () => matchMedia('(prefers-color-scheme: dark)').matches;
-export function applyTheme(mode = store.get('theme') || 'auto') {
-  if (!MODES.includes(mode)) mode = 'auto';
+export function applyTheme(mode = store.get('theme') || 'dark') {
+  if (!MODES.includes(mode)) mode = 'dark';
   document.documentElement.dataset.theme = mode === 'dark' || (mode === 'auto' && dark()) ? 'dark' : 'light';
   document.documentElement.dataset.mode = mode;
   const b = $('theme');
@@ -114,7 +114,7 @@ export function applyTheme(mode = store.get('theme') || 'auto') {
   return mode;
 }
 export function cycleTheme() {
-  const cur = document.documentElement.dataset.mode || 'auto';
+  const cur = document.documentElement.dataset.mode || 'dark';
   const next = MODES[(MODES.indexOf(cur) + 1) % MODES.length];
   store.set('theme', next);
   applyTheme(next);
