@@ -449,6 +449,24 @@ def test_unstructured_cli_issue_is_pause_not_success(raw, reason):
     assert caught.value.reason == reason
 
 
+@pytest.mark.skipif(os.name != "nt", reason="shims npm de Windows")
+@pytest.mark.parametrize("installed", [True, False])
+def test_cli_resolves_npm_claude_shim_to_native_binary(tmp_path, monkeypatch, installed):
+    shim = tmp_path / "claude.CMD"
+    shim.write_text("@echo off", encoding="utf-8")
+    native = tmp_path / "node_modules/@anthropic-ai/claude-code/bin/claude.exe"
+    if installed:
+        native.parent.mkdir(parents=True)
+        native.write_bytes(b"")
+    monkeypatch.setattr("factory_core.providers.shutil.which", lambda name: str(shim))
+    config = ProviderConfig(kind="claude", model="m")
+    if installed:
+        assert cli_arguments(config, tmp_path / "prompt", tmp_path / "out", "builder")[0] == str(native)
+    else:
+        with pytest.raises(ProviderFailure, match="ejecutable nativo"):
+            cli_arguments(config, tmp_path / "prompt", tmp_path / "out", "builder")
+
+
 def test_cli_missing_final_is_not_success():
     with pytest.raises(ProviderFailure):
         parse_cli("codex", '{"type":"item.completed"}', "unverified")
