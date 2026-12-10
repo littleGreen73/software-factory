@@ -839,3 +839,14 @@ del ensayo, **no** una decision definitiva de compatibilidad del producto.
 
 Referencia oficial:
 https://docs.python.org/3/using/windows.html#the-embeddable-package
+
+## Selector de motor por proyecto (lote 6)
+
+`factory.psd1` admite `Engine = 'ps'` (por defecto, PowerShell) o `Engine = 'py'` (Python); cualquier otro valor es un
+error. Con `Engine = 'py'`, `run.ps1` delega toda la cola en `python -m factory_cli run` (necesita el proyecto
+registrado en `projects.json`; usa `FACTORY_PYTHON` para elegir el intérprete) y propaga su código de salida; si Python
+no está disponible falla, sin volver al motor PowerShell en silencio. `factory.ps1` se niega a ejecutar las etapas del
+pipeline (`next` … `finish`) en esos proyectos para no mezclar dos motores sobre el mismo `state.json`; las etapas
+de texto (`context`, `prompt`, `chat`, `status`…) siguen funcionando. Revertir es cambiar la clave a `'ps'`.
+La producción sigue en PowerShell: ningún proyecto existente cambia hasta que su `factory.psd1` diga `py`.
+PowerShell no se retira en este lote.

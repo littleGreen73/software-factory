@@ -4,6 +4,20 @@ param([Parameter(Mandatory)][string]$Project, [int]$Max = 1)
 $ErrorActionPreference = 'Stop'
 $f = Join-Path $PSScriptRoot 'factory.ps1'
 $engineDir = Split-Path $PSScriptRoot
+. (Join-Path $PSScriptRoot 'project.ps1')
+# Selector de motor por proyecto: Engine = 'py' en factory.psd1 delega toda la cola en el motor Python (factory_cli run).
+# Por defecto ('ps' o sin clave) sigue este script. No hay vuelta atrás silenciosa: si Python no está disponible, falla.
+if ((Resolve-Project $Project).Engine -eq 'py') {
+    if (Test-Path (Join-Path $Project 'factory.psd1')) { throw "Engine='py' necesita un proyecto registrado en projects.json (se recibió una ruta)." }
+    $python = if ($env:FACTORY_PYTHON) { $env:FACTORY_PYTHON } else { 'python' }
+    $source = Join-Path (Join-Path $engineDir 'python') 'src'
+    $env:PYTHONPATH = if ($env:PYTHONPATH) { "$source$([IO.Path]::PathSeparator)$($env:PYTHONPATH)" } else { $source }
+    $pyArgs = @('-m', 'factory_cli', '--engine', $engineDir)
+    if ($env:FACTORY_REGISTRY) { $pyArgs += @('--registry', $env:FACTORY_REGISTRY) }
+    $pyArgs += @('run', '--project', $Project, '--max', [string]$Max)
+    & $python @pyArgs
+    exit $LASTEXITCODE
+}
 . (Join-Path $PSScriptRoot 'engine-queue.ps1')
 $queue = $null
 $previousQueueOwner = Get-Variable -Name FactoryEngineQueue -Scope Global -ValueOnly -ErrorAction SilentlyContinue

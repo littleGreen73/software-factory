@@ -11,8 +11,10 @@ function Resolve-Project([string]$Name) {
         $home_ = $reg.$Name
     }
     $cfg = Import-PowerShellDataFile (Join-Path $home_ 'factory.psd1')
+    $engine_ = if ($cfg.ContainsKey('Engine')) { [string]$cfg.Engine } else { 'ps' }
+    if ($engine_ -cnotin @('ps', 'py')) { throw "Engine no válido en factory.psd1: '$engine_'. Usa 'ps' (PowerShell, por defecto) o 'py' (Python)." }
     [pscustomobject]@{
-        Home = $home_; Cfg = $cfg
+        Home = $home_; Cfg = $cfg; Engine = $engine_
         Vault = Join-Path $home_ 'vault'; Target = Join-Path $home_ 'target'
         Work = Join-Path $home_ 'work'; FDir = Join-Path $home_ '.factory'
     }
