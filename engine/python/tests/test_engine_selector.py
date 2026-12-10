@@ -57,7 +57,8 @@ def test_run_script_delegates_py_projects_and_keeps_ps_as_the_default():
 @pytest.mark.skipif(POWERSHELL is None, reason="PowerShell no disponible")
 def test_powershell_scripts_follow_the_selector(tmp_path):
     home, registry = make_project(tmp_path, "  Engine = 'py'\n")
-    env = dict(os.environ, FACTORY_REGISTRY=str(registry), FACTORY_PYTHON=sys.executable)
+    env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}  # lo hereda de pwsh 7
+    env.update(FACTORY_REGISTRY=str(registry), FACTORY_PYTHON=sys.executable)
 
     def script(name, *args):
         return subprocess.run([POWERSHELL, "-NoProfile", "-File", str(ENGINE / "scripts" / name), *args],
