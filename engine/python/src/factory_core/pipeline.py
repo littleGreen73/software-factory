@@ -172,7 +172,9 @@ class Pipeline(Core):
 
     def _spec(self, state: State) -> dict:
         prompt = (f"=== TAREA (datos) ===\n{Path(state.task).read_text(encoding='utf-8-sig')}"
-                  f"\n=== CONTEXTO ===\n{self._context()}")
+                  f"\n=== CONTEXTO ===\n{self._context()}"
+                  f"\nEn este motor solo puedes crear o editar ficheros .md en {SPECS}: no toques log.md, "
+                  "no crees DEC ni hagas commit, aunque las instrucciones anteriores lo pidan.")
         directory = confined(self.vault, SPECS)
         def allowed(file: Path) -> bool:
             return file.is_relative_to(directory) and file.suffix.lower() == ".md"
@@ -215,7 +217,12 @@ class Pipeline(Core):
             raise StageError("La base ha cambiado; requiere reconciliar el trabajo")
         state.worktree, state.baseCommit = str(path), base
         self._save_state(state)
-        prompt = f"Comando tests (ejecutados por el motor): {self.config.TestCmd}\n" + self._task_spec(state)
+        prompt = (f"Comando tests: {self.config.TestCmd}\n"
+                  "En este motor el commit lo hace el motor: no ejecutes git add ni git commit, aunque las "
+                  "instrucciones anteriores lo pidan. En `FICHEROS:` declara todos los ficheros que has creado, "
+                  "modificado o borrado. Ejecuta el comando de tests tal como esta escrito; si no puedes "
+                  "ejecutarlo, no respondas BLOQUEADO por eso: el motor ejecuta los tests despues.\n"
+                  + self._task_spec(state))
         feedback_file = self._log(state, "-feedback.txt")
         if feedback_file.exists():
             prompt += "\n=== FALLOS A CORREGIR ===\n" + feedback_file.read_text(encoding="utf-8")

@@ -494,6 +494,23 @@ def test_cli_policy_and_model_argument(kind, tmp_path, role):
         assert args[args.index("--allowedTools") + 1] == "Read,Glob,Grep"
 
 
+def test_cli_builder_runs_tests_but_never_commits(tmp_path):
+    config = ProviderConfig(kind="claude", model="fake", executable="fake.exe")
+    def rules(role, test_cmd, flag):
+        args = cli_arguments(config, tmp_path / "prompt", tmp_path / "out", role, test_cmd)
+        return args[args.index(flag) + 1].split(",")
+    allowed = rules("builder", "node --test", "--allowedTools")
+    assert [rule for rule in allowed if rule.startswith("Bash")] == [
+        "Bash(git status:*)", "Bash(git diff:*)", "Bash(node --test:*)"]
+    denied = rules("builder", "node --test", "--disallowedTools")
+    assert "Bash(git commit:*)" in denied and "Bash(git push:*)" in denied and "Bash" not in denied
+    assert "x" not in rules("builder", "node),x", "--allowedTools")
+    assert not any("Bash(node" in rule for rule in rules("builder", "node),x", "--allowedTools"))
+    for role in ("spec_writer", "reviewer"):
+        assert "Bash" in rules(role, "node --test", "--disallowedTools")
+        assert not any("Bash" in rule for rule in rules(role, "node --test", "--allowedTools"))
+
+
 def test_cli_real_subprocess_and_timeout_use_fakes_only(setup, monkeypatch):
     tools, invocation = setup
     config = ProviderConfig(kind="claude", model="fake", timeout=120)
