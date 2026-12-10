@@ -14,13 +14,15 @@
   --mono:ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,monospace;
 }
 :root[data-theme="dark"]{
-  --bg:#0B0D12; --card:#151922; --elev:#1C2130; --text:#E8EAF0; --muted:#9AA3B2; --line:rgba(255,255,255,.09); --line-strong:rgba(255,255,255,.22); --track:#232838;
-  --accent:#9193FF; --accent-t:#B4B6FF;
-  --ok:#34D399; --ok-t:#6EE7B7;
+  /* Graphite Data (tema de bishop-hq / Madre CG): grafito casi negro y acento limón */
+  --bg:#050506; --card:#0E0E10; --elev:#151518; --text:#ECEEF1; --muted:#9097A1; --line:#1D1D21; --line-strong:#2A2A30; --track:#1D1D21;
+  --accent:#E6F06A; --accent-t:#EEF58F;
+  --ok:#3DDC84; --ok-t:#7BE8A8;
   --warn:#FBBF24; --warn-t:#FCD34D;
-  --bad:#F87171; --bad-t:#FCA5A5;
-  --idle:#6B7280;
-  --on-fill:#0B0D12;
+  --bad:#FF5A5F; --bad-t:#FF9A9D;
+  --idle:#5F6670;
+  --on-fill:#0B0B0B;
+  --glow:#191A0F;
   --shadow:none; --pop:0 10px 32px rgba(0,0,0,.6);
 }
 
@@ -589,3 +591,18 @@ button.card.next-card:focus-visible{outline:2px solid var(--accent);outline-offs
 .cols2{grid-template-columns:minmax(220px,1fr) minmax(0,2fr)}
 .df{margin:8px 0 0;max-height:260px;overflow:auto;font:12px/1.4 monospace;border:1px solid var(--line,#ddd);border-radius:6px;padding:6px;white-space:pre-wrap}
 .df-add{background:rgba(46,160,67,.16)}.df-del{background:rgba(248,81,73,.16)}
+
+/* ===== Tema Graphite Data (solo oscuro): superficies planas, borde fino, halo limón y etiquetas en mono ===== */
+:root[data-theme="dark"]{--font:Geist,-apple-system,BlinkMacSystemFont,"Segoe UI Variable","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,"Cascadia Mono",Consolas,monospace}
+:root[data-theme="dark"] body{background:radial-gradient(1000px 340px at 50% -160px,var(--glow) 0%,var(--bg) 70%) fixed,var(--bg)}
+:root[data-theme="dark"] body::before{background:none}
+:root[data-theme="dark"] .card,:root[data-theme="dark"] .asm,:root[data-theme="dark"] .pst-wrap,:root[data-theme="dark"] .strip{border:1px solid var(--line-strong);border-radius:16px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,0) 40%),var(--card);box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}
+:root[data-theme="dark"] .card.alert,:root[data-theme="dark"] .card.next-card{border-radius:16px;box-shadow:inset 4px 0 0 var(--warn)}
+:root[data-theme="dark"] .card.next-card{box-shadow:inset 4px 0 0 var(--accent)}
+:root[data-theme="dark"] .card.next-card.ok{box-shadow:inset 4px 0 0 var(--ok)}
+:root[data-theme="dark"] .eyebrow{font:500 11px var(--mono);letter-spacing:.09em}
+:root[data-theme="dark"] .chip{font-family:var(--mono);font-weight:500;font-size:11px;border:1px solid var(--line-strong)}
+:root[data-theme="dark"] .btn{border-radius:11px}
+:root[data-theme="dark"] .btn:not(.sec):not(.ghost){font-weight:600}
+:root[data-theme="dark"] .side,:root[data-theme="dark"] .codock,:root[data-theme="dark"] dialog,:root[data-theme="dark"] .fdrawer{background:var(--card)}
+:root[data-theme="dark"] .ahora .card{background:none;border:0;box-shadow:none;border-radius:0}:root[data-theme="dark"] .ahora .card.next-card{border:0;box-shadow:inset 4px 0 0 var(--accent);border-radius:12px}
