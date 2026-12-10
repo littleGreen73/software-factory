@@ -74,6 +74,7 @@ class NextSelected(CoreModel):
 class Configuration(CoreModel):
     model_config = ConfigDict(strict=True, extra="allow")
     ProjectName: str = ""
+    Engine: Literal["ps", "py"] = "ps"
     SharedVault: bool = False
     MaxRounds: Annotated[int, Field(strict=True, ge=1)] = 3
     MaxCallsPerProject: CounterInt = 0

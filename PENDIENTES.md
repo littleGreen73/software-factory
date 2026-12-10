@@ -816,7 +816,7 @@ restaura las copias del otro. El piloto Python ya copia, restaura y reanuda
 en la copia restaurada. `cryptography` pasa a dependencia explicita. P6: 28
 verificadas, 520/606 enlazadas, 87 diferencias explicitas. Lote 5 (panel, API,
 consola con «Publicar», auditoría y workflows): 49/49 verificadas, 606/606 enlazadas,
-21 divergencias aprobadas y documentadas. Falta el selector Engine=py (lote 6).
+21 divergencias aprobadas y documentadas. Lote 6: selector `Engine = 'ps'|'py'` por proyecto en `factory.psd1` (`run.ps1` delega en Python; por defecto sigue PowerShell). PowerShell no se retira.
 
 ### Requiere usuario
 

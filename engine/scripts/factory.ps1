@@ -22,6 +22,9 @@ $packageVersion = (Get-Content (Join-Path $EngineDir 'package.json') -Raw -Encod
 if ($packageVersion -ne $EngineVersion) { throw 'engine\VERSION no coincide con engine\package.json; no se ejecutará una build inconsistente.' }
 $P = Resolve-Project $Project
 $Cfg = $P.Cfg; $Vault = $P.Vault; $Target = $P.Target; $Work = $P.Work
+if ($P.Engine -eq 'py' -and $Stage -in @('next', 'spec', 'build', 'review', 'gate', 'block', 'finish')) {
+    throw "Este proyecto usa Engine='py': las etapas del pipeline las ejecuta el motor Python (run.ps1 delega en él); factory.ps1 no las ejecuta para no mezclar dos motores sobre el mismo state.json."
+}
 $StateFile = Join-Path $P.FDir 'state.json'
 $LogDir = Join-Path $P.FDir 'logs'
 New-Item -ItemType Directory -Force $LogDir, $Work | Out-Null
