@@ -97,7 +97,7 @@ export const ACTIONS = {
   },
   'import-issues': {
     label: 'Importar issues de GitHub', ayuda: 'Convierte las issues abiertas con una etiqueta en tareas de la cola (solo lee de GitHub).',
-    campos: [{ name: 'repo', tipo: 'texto', etiqueta: 'Repositorio (dueño/nombre)', defecto: '' }, { name: 'label', tipo: 'texto', etiqueta: 'Etiqueta', defecto: 'factory' }],
+    campos: [{ name: 'repo', tipo: 'texto', etiqueta: 'Repositorio (dueño/nombre)', defecto: '', requerido: true, max: 141 }, { name: 'label', tipo: 'texto', etiqueta: 'Etiqueta', defecto: 'factory', requerido: true, max: 40 }],
     build: (c, a) => ({ cmd: 'powershell', args: ['-NoProfile', '-File', c.script('import-issues.ps1'), '-Project', c.name, '-Repo', a.repo, '-Label', a.label] }),
   },
 };

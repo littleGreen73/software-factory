@@ -745,7 +745,10 @@ export function createServer(opts = {}) {
           try {
             if (u.pathname.endsWith('/lista')) return json(res, 200, await documentIndex.call(h, 'conversations', u.searchParams.get('offset') ?? 0, u.searchParams.get('limit') ?? 30));
             const r = await documentIndex.call(h, 'conversation', u.searchParams.get('id'), u.searchParams.get('before'), u.searchParams.get('limit') ?? 40);
-            return json(res, 200, { ...chatStore.prepararMensajes(h, r.id, r.records, new Set(r.applied)), before: r.before });
+            return json(res, 200, {
+              ...chatStore.prepararMensajes(h, r.id, r.records, new Set(r.applied), r.historyVersion),
+              before: r.before, historyVersion: r.historyVersion,
+            });
           }
           catch (e) { if (e instanceof chatStore.ChatError) throw new HttpError(e.status, e.message); throw e; }
         }

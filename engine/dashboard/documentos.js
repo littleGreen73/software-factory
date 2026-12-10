@@ -233,7 +233,7 @@ export function bindDocumentos(root) {
     if (g('data-dren')) {
       const t = cur(); if (sucio(t)) return toast('Guarda el documento antes de renombrarlo', 'bad');
       const n = prompt('Nueva ruta (los [[enlaces]] se actualizan):', t.ruta.replace(/\.md$/i, '')); if (!n) return;
-      try { const r = await post('renombrar', { ruta: t.ruta, nuevaRuta: `${n.replace(/\.md$/i, '')}.md` }); S.tabs = S.tabs.filter(x => x !== t); S.active = -1; await recargarLista(); toast(`${r.enlacesActualizados.length} enlace(s) actualizados`); await abrir(r.ruta); } catch (er) { toast(er.message, 'bad'); }
+      try { const r = await post('renombrar', { ruta: t.ruta, nuevaRuta: `${n.replace(/\.md$/i, '')}.md`, version: t.version }); S.tabs = S.tabs.filter(x => x !== t); S.active = -1; await recargarLista(); toast(`${r.enlacesActualizados.length} enlace(s) actualizados`); await abrir(r.ruta); } catch (er) { toast(er.message, 'bad'); }
     }
   });
   window.addEventListener('beforeunload', e => { if (hayCambiosSinGuardar()) { e.preventDefault(); e.returnValue = ''; } });

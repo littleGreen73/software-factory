@@ -16,7 +16,7 @@ export function executionReviewText(p) {
   const selectedProviders = p.providers || {};
   const providers = Object.entries(selectedProviders).map(([role, v]) => `${role}: ${v.provider}${v.adapter ? ` / ${v.adapter}` : ''} (${v.model})${v.billing ? ` · ${v.billing}` : ''}`).join('\n') || 'No usa IA';
   const parameters = Object.entries(p.args || {}).filter(([k]) => k !== 'mensaje').map(([k, v]) => `${k}: ${v}`).join(' · ');
-  return `${p.label} · ${p.project}\nRepositorio: ${p.repository}\nBóveda: ${p.vault}\n${parameters}\n\n${providers}${Object.keys(selectedProviders).length ? '\nAgentes reales: consume cuota y envía contexto al proveedor.' : ''}\nRespaldo del pipeline: ${c.fallback.join(', ') || 'ninguno'}\n\n${p.effects}\n${p.isolation}\n\nAutoPR: ${c.autoPR ? 'activo' : 'inactivo'} · AutoMergeBajo: ${c.autoMergeBajo ? 'activo' : 'inactivo'} · remoto: ${c.prRemote}\nLímites (0 = sin límite): ${Object.entries(c.limits).map(([k, v]) => `${k}=${v}`).join(', ')}${p.action === 'tests' ? `\nTestCmd: ${c.testCommand}` : ''}\n\nEl coste puede ser desconocido y una llamada puede superar el saldo monetario. ¿Ejecutar esta acción?`;
+  return `${p.label} · ${p.project}\nRepositorio: ${p.repository}\nBóveda: ${p.vault}\n${parameters}\n\n${providers}${Object.keys(selectedProviders).length ? '\nAgentes reales: consume cuota y envía contexto al proveedor.' : ''}\nRespaldo del pipeline: ${c.fallback.join(', ') || 'ninguno'}\n\n${p.effects}\n${p.isolation}\n\nAutoPR: ${c.autoPR ? 'activo' : 'inactivo'} · AutoMergeBajo: ${c.autoMergeBajo ? 'activo' : 'inactivo'} · remoto: ${c.prRemote}\nLímites (0 = sin límite): ${Object.entries(c.limits).map(([k, v]) => `${k}=${v}`).join(', ')}${['tests', 'run'].includes(p.action) ? `\nTestCmd: ${c.testCommand}` : ''}\n\nEl coste puede ser desconocido y una llamada puede superar el saldo monetario. ¿Ejecutar esta acción?`;
 }
 
 // El color nunca es la única señal: los estados con significado llevan además un glifo.
@@ -39,15 +39,19 @@ export function ring(pct, size, cls) {
 }
 
 const token = () => document.querySelector('meta[name="factory-token"]')?.content || '';
+const apiUrl = url => {
+  if (typeof url !== 'string' || !url.startsWith('/api/')) throw new Error('Solo se permiten rutas locales de la API');
+  return url;
+};
 
 export async function getJson(url) {
-  const r = await fetch(url, { cache: 'no-store' });
+  const r = await fetch(apiUrl(url), { cache: 'no-store', redirect: 'error', headers: { 'x-factory-token': token() } });
   const j = await r.json();
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
 export async function postJson(url, body) {
-  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', 'x-factory-token': token() }, body: JSON.stringify(body) });
+  const r = await fetch(apiUrl(url), { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json', 'x-factory-token': token() }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(r.status === 403 && /Token/i.test(j.error || '') ? 'La sesión del panel caducó (se reinició el servidor): recarga la página con F5.' : (j.error || r.statusText)), { status: r.status, data: j });
   return j;
@@ -67,12 +71,15 @@ export function hallazgosHTML(h) {
 
 // Resumen legible de un plan de acción masiva (/api/plan): qué se hará con cada tarea y cuáles se omiten
 const PLAN_VERBO = { descartar: 'Descartar', restaurar: 'Restaurar', devolver: 'Devolver al backlog', pausar: 'Poner en espera', reanudar: 'Reanudar', cerrar: 'Marcar como hechas', handoff: 'Enviar a Desarrollo' };
-export function planTexto(p) {
+function efectosTexto(p) {
   const omit = p.efectos?.omitidas || [];
   const hechas = Object.entries(p.efectos || {}).filter(([k]) => k !== 'omitidas').flatMap(([, v]) => Array.isArray(v) ? v : []);
   const id = h => typeof h === 'string' ? h.split('/').pop().replace(/\.md$/, '') : h.id;
-  return `Plan · ${PLAN_VERBO[p.op] || p.op}${p.motivo ? ` (motivo: ${p.motivo})` : ''}\n\nSe aplicará a ${hechas.length}: ${hechas.map(id).join(', ') || '—'}`
-    + (omit.length ? `\nSe omitirán ${omit.length}:\n${omit.map(o => `  · ${o.id}: ${o.motivo}`).join('\n')}` : '')
+  return `Se aplicará a ${hechas.length}: ${hechas.map(id).join(', ') || '—'}`
+    + (omit.length ? `\nSe omitirán ${omit.length}:\n${omit.map(o => `  · ${o.id}: ${o.motivo}`).join('\n')}` : '');
+}
+export function planTexto(p) {
+  return `Plan · ${PLAN_VERBO[p.op] || p.op}${p.motivo ? ` (motivo: ${p.motivo})` : ''}\n\n${efectosTexto(p)}`
     + `\n\nHuella del plan: ${String(p.planHash).slice(0, 12)}…\nSi el estado cambia antes de aplicar, no se escribirá nada y verás el plan nuevo. ¿Aplicar este plan?`;
 }
 // Acción masiva (2+ tareas): pide el plan, lo muestra y aplica solo ese plan (planHash). Si cambió entretanto, enseña el nuevo plan.
@@ -85,6 +92,24 @@ export async function postConPlan(url, op, body, dialogs = globalThis) {
     catch (e) { if (e.data?.codigo !== 'PLAN_CAMBIADO' || !e.data.plan) throw e; plan = e.data.plan; dialogs.alert?.('El estado ha cambiado desde que viste el plan; no se ha aplicado nada. Revisa el plan nuevo.'); }
   }
   throw new Error('El estado sigue cambiando: inténtalo de nuevo más tarde');
+}
+
+export async function recuperarMutacion(project, dialogs = globalThis) {
+  if (!project) throw new Error('Selecciona el proyecto cuya acción quieres recuperar');
+  const pending = await getJson(`/api/tareas/recuperacion?project=${encodeURIComponent(project)}`);
+  if (!pending.pendiente) {
+    if (pending.motorBloqueado) throw new Error('Hay una acción pendiente de otro proyecto. Selecciona ese proyecto para recuperarla.');
+    dialogs.alert?.('Este proyecto no tiene una acción pendiente de recuperación.');
+    return null;
+  }
+  if (typeof pending.transaction !== 'string' || !/^[a-f0-9]{32}$/.test(pending.transaction)) {
+    throw new Error('La transacción de recuperación no es válida; no se ha aplicado nada');
+  }
+  const text = `Recuperar en «${project}» · ${PLAN_VERBO[pending.op] || pending.op}\n\n${efectosTexto(pending)}`
+    + `\n\nTransacción: ${pending.transaction}\nSe completará solo esta acción interrumpida. `
+    + 'Los cambios externos en conflicto se conservarán y bloquearán la recuperación. ¿Continuar?';
+  if (!dialogs.confirm(text)) return null;
+  return postJson('/api/tareas/recuperar', { project, transaction: pending.transaction, confirmar: true });
 }
 
 let toastTimer;

@@ -139,7 +139,7 @@ test('el chat sembrado propone un cambio que se aplica sin IA', async () => {
   const c = (await get('/api/chat?project=demo&id=tutorialdemo')).json;
   const m = c.mensajes.find(x => x.cambios?.length);
   assert.ok(m, JSON.stringify(c));
-  const r = await post('/api/chat/aplicar', { project: 'demo', id: 'tutorialdemo', msg: m.idx, i: 0, version: m.cambios[0].version });
+  const r = await post('/api/chat/aplicar', { project: 'demo', id: 'tutorialdemo', msg: m.idx, i: 0, version: m.cambios[0].version, historyVersion: m.cambios[0].historyVersion });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.match(fs.readFileSync(path.join(demo(), 'vault', 'wiki', 'temas', 'cantidades.md'), 'utf8'), /mayor que cero/);
 });

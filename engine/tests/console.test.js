@@ -11,6 +11,7 @@ import { createServer } from '../dashboard/server.js';
 import { ACTIONS } from '../dashboard/console.js';
 import { executionReviewText } from '../dashboard/ui.js';
 import { executionPreview, configVersion } from '../dashboard/execution-preview.js';
+import { bindConsola, prepararAccion, toggleConsola } from '../dashboard/consola.js';
 
 let tmp, home, app, port, providersFile, script = '';
 const request = (method, url, body, headers = {}) => new Promise((resolve, reject) => {
@@ -22,6 +23,41 @@ const request = (method, url, body, headers = {}) => new Promise((resolve, rejec
 });
 const post = (url, body) => request('POST', url, body, { 'x-factory-token': 't' });
 const esperar = async (cond, ms = 15000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const v = await cond(); if (v) return v; await new Promise(r => setTimeout(r, 100)); } throw new Error('tiempo agotado'); };
+
+test('configured tests UI sends explicit confirmation after its reviewed preview', async t => {
+  const savedDocument = Object.getOwnPropertyDescriptor(globalThis, 'document');
+  const savedConfirm = Object.getOwnPropertyDescriptor(globalThis, 'confirm');
+  const handlers = [], sent = [];
+  globalThis.document = { getElementById: () => null, querySelector: () => ({ content: 'synthetic' }), addEventListener() {} };
+  globalThis.confirm = () => true;
+  t.after(() => {
+    toggleConsola(false);
+    if (savedDocument) Object.defineProperty(globalThis, 'document', savedDocument);
+    else delete globalThis.document;
+    if (savedConfirm) Object.defineProperty(globalThis, 'confirm', savedConfirm);
+    else delete globalThis.confirm;
+  });
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    let value;
+    if (url.startsWith('/api/console/actions')) value = { acciones: [{ id: 'tests', label: 'Tests', campos: [], cuesta: false }] };
+    else if (url === '/api/console/preview') value = {
+      label: 'Tests', project: 'demo', action: 'tests', args: {}, version: 'reviewed-tests',
+      providers: {}, effects: 'Configured command', isolation: 'No sandbox',
+      config: { fallback: [], limits: {}, testCommand: 'synthetic', prRemote: 'origin' },
+    };
+    else if (url === '/api/console/start') { sent.push(JSON.parse(options.body)); value = { id: 'synthetic' }; }
+    else value = { status: 'ok', action: 'tests', label: 'Tests', lineas: [], total: 0 };
+    return { ok: true, json: async () => value };
+  });
+  bindConsola({ classList: { toggle() {} }, setAttribute() {}, querySelector: () => null,
+    addEventListener: (name, fn) => { if (name === 'click') handlers.push(fn); } }, () => 'demo');
+  await prepararAccion('tests');
+  handlers.forEach(handler => handler({ target: { closest: () => ({ dataset: { co: 'run' } }) } }));
+  await esperar(() => sent.length);
+  assert.equal(sent[0].confirmar, true);
+  assert.equal(sent[0].reviewedVersion, 'reviewed-tests');
+  assert.deepEqual(sent[0].args, {});
+});
 
 before(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-console-'));
@@ -50,7 +86,7 @@ test('lista de acciones: solo las cerradas, y «run» avisa de que gasta cuota',
 test('execution preview reads actual configuration without running actions or writing chat', async () => {
   const file = path.join(home, 'factory.psd1'), original = fs.readFileSync(file, 'utf8');
   try {
-    fs.writeFileSync(file, "@{ Provider='codex'; Providers=@{ reviewer='copilot' }; Models=@{ builder='modelo' }; ProviderFallback=@('claude'); MaxCallsPerProject=2; AutoPR=$true; AutoMergeBajo=$true; PrRemote='publicacion'; PrivateValue='secret-not-in-preview' }");
+    fs.writeFileSync(file, "@{ Provider='codex'; Providers=@{ reviewer='copilot' }; Models=@{ builder='modelo' }; ProviderFallback=@('claude'); MaxCallsPerProject=2; AutoPR=$true; AutoMergeBajo=$true; PrRemote='publicacion'; TestCmd='echo review-only'; PrivateValue='secret-not-in-preview' }");
     const r = await post('/api/console/preview', { project: 'p', action: 'run', args: { max: 1 } });
     assert.equal(r.status, 200);
     assert.equal(r.json.providers.builder.provider, 'codex');
@@ -62,6 +98,7 @@ test('execution preview reads actual configuration without running actions or wr
     assert.equal(r.json.config.autoMergeBajo, true);
     assert.doesNotMatch(JSON.stringify(r.json), /secret-not-in-preview|PrivateValue/);
     assert.match(executionReviewText(r.json), /AutoPR: activo/);
+    assert.match(executionReviewText(r.json), /TestCmd: echo review-only/);
     assert.equal((await request('GET', '/api/console/actions')).json.actual, null);
     const chat = await post('/api/console/preview', { project: 'p', action: 'chat', args: { conv: 'preview1', mensaje: 'no escribir' } });
     assert.equal(chat.status, 200);

@@ -3,6 +3,7 @@
 // muestra como diff. El contenido que se aplica sale SIEMPRE del historial guardado (nunca de la petición) y solo con confirmación.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import * as md from './mdstore.js';
 
 export const ID_RX = /^[a-z0-9]{6,32}$/;
@@ -11,6 +12,11 @@ export const MAX_MENSAJE = 2000;
 export class ChatError extends Error { constructor(status, msg) { super(msg); this.status = status; } }
 
 const dir = home => path.join(home, '.factory', 'chat');
+const recordsVersion = records => {
+  const hash = crypto.createHash('sha256');
+  for (const { idx, record } of records) hash.update(`${idx}\0${JSON.stringify(record)}\n`, 'utf8');
+  return hash.digest('hex');
+};
 function historialLocal(home, id) {
   for (const component of ['.factory', path.join('.factory', 'chat'), ...(id ? [path.join('.factory', 'chat', `${id}.jsonl`)] : [])]) {
     try { if (fs.lstatSync(path.join(home, component)).isSymbolicLink()) throw new ChatError(403, 'El historial debe permanecer dentro del proyecto, sin enlaces'); }
@@ -87,8 +93,9 @@ export function leer(home, id) {
   return prepararMensajes(home, id, ls.map((record, idx) => ({ idx, record })), aplicados);
 }
 
-export function prepararMensajes(home, id, records, aplicados = new Set()) {
+export function prepararMensajes(home, id, records, aplicados = new Set(), historyVersion = '') {
   const mensajes = [];
+  const reviewedHistoryVersion = historyVersion || recordsVersion(records);
   records.forEach(({ record: l, idx }) => {
     if (!['usuario', 'asistente', 'error'].includes(l.rol)) return;
     const m = { idx, rol: l.rol, texto: l.texto, ts: l.ts };
@@ -98,7 +105,7 @@ export function prepararMensajes(home, id, records, aplicados = new Set()) {
         let actual = null, version = '', error = '';
         try { const r = md.leer(home, c.ruta); actual = r.markdown; version = r.version; }
         catch (e) { if (e.status !== 404) error = e.message; }
-        return { i, ruta: c.ruta, nuevo: c.markdown, actual, version, existe: actual !== null, error, aplicado: aplicados.has(`${idx}:${i}`) };
+        return { i, ruta: c.ruta, nuevo: c.markdown, actual, version, historyVersion: reviewedHistoryVersion, existe: actual !== null, error, aplicado: aplicados.has(`${idx}:${i}`) };
       });
     }
     mensajes.push(m);
@@ -118,7 +125,7 @@ export function lista(home) {
 }
 
 // Aplica UN cambio propuesto (msg = índice del mensaje, i = número de cambio). Solo .md de la bóveda; no borra nada.
-export function aplicar(home, { id, msg, i, version }, indexed = null) {
+export function aplicar(home, { id, msg, i, version, historyVersion }, indexed = null) {
   const filename = file(home, id);
   if (!Number.isSafeInteger(msg) || msg < 0 || !Number.isSafeInteger(i) || i < 0 || i >= MAX_CAMBIOS) throw new ChatError(400, 'Referencia de propuesta no válida');
   const ls = indexed ? null : lineas(home, id), m = indexed ? indexed.record : ls[msg];
@@ -128,6 +135,7 @@ export function aplicar(home, { id, msg, i, version }, indexed = null) {
   if (indexed) {
     const current = fs.statSync(filename), expected = indexed.sourceVersion;
     if (!expected || expected.position !== expected.size || current.size !== expected.size || current.mtimeMs !== expected.mtime) throw new ChatError(409, 'El historial cambió o está incompleto. Recarga la propuesta antes de confirmar.');
+    if (historyVersion !== indexed.historyVersion) throw new ChatError(409, 'El historial cambió desde el diff revisado. Recarga la propuesta antes de confirmar.');
   }
   if (indexed ? indexed.applied.includes(i) : ls.some(l => l.rol === 'aplicado' && l.msg === msg && l.i === i)) throw new ChatError(409, 'Ese cambio ya se aplicó');
   let r;

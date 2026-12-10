@@ -44,7 +44,8 @@ function diffHTML(c) {
 function cambioHTML(m, c) {
   return `<div class="ch-cambio"><div class="ch-cab"><b>${E(c.ruta)}</b> <span class="muted small">${c.existe ? 'modifica un documento' : 'documento nuevo'}</span></div>
     ${c.error ? `<div class="bad small">${E(c.error)}</div>` : diffHTML(c)}
-    <div class="ch-b">${c.aplicado ? '<span class="chip ok">aplicado</span>' : `<button class="btn sm" type="button" data-ch="aplicar" data-msg="${m.idx}" data-i="${c.i}" data-version="${E(c.version)}"${c.error ? ' disabled' : ''}>Aplicar</button> <span class="muted small">Si no pulsas Aplicar, no se toca nada.</span>`}</div></div>`;
+    ${c.recuperable ? '<p class="muted small">Aplicación interrumpida: el documento puede estar guardado. Recuperar completa el registro sin sobrescribir conflictos.</p>' : ''}
+    <div class="ch-b">${c.aplicado ? '<span class="chip ok">aplicado</span>' : `<button class="btn sm" type="button" data-ch="aplicar" data-msg="${m.idx}" data-i="${c.i}" data-version="${E(c.version)}" data-history-version="${E(c.historyVersion || '')}"${c.error ? ' disabled' : ''}>${c.recuperable ? 'Recuperar aplicación' : 'Aplicar'}</button> <span class="muted small">Si no pulsas Aplicar, no se toca nada.</span>`}</div></div>`;
 }
 
 export function chatHTML() {
@@ -58,15 +59,18 @@ export function chatHTML() {
 
 async function recargar(project) {
   const conv = C.conv;
+  const avisos = [];
   try {
     if (conv) {
       const r = await getJson(`/api/chat?project=${encodeURIComponent(project)}&id=${conv}`);
       if (C.proj !== project || C.conv !== conv) return;
       C.mensajes = r.mensajes; C.before = r.before;
+      if (r.pendingBytes) avisos.push('El historial tiene un mensaje final incompleto; se conserva hasta recuperarlo.');
     }
     const r = await getJson(`/api/chat/lista?project=${encodeURIComponent(project)}`);
     if (C.proj !== project || C.conv !== conv) return;
-    C.lista = r.conversaciones; C.listNext = r.nextOffset; C.error = '';
+    if (r.pendingBytes && !avisos.length) avisos.push('Hay un historial con un registro final incompleto; se conserva hasta recuperarlo.');
+    C.lista = r.conversaciones; C.listNext = r.nextOffset; C.error = avisos.join(' ');
   } catch (e) { if (C.proj === project && C.conv === conv) C.error = `No se pudo cargar el historial: ${e.message}`; }
 }
 export async function chatCargar(project) {
@@ -79,13 +83,14 @@ async function enviar(project) {
   const texto = (document.getElementById('ch-in')?.value ?? C.texto).trim();
   if (!texto || C.espera || !project) return;
   const previousConversation = C.conv;
+  const reviewedConversation = C.conv || nuevoId();
   let reviewedVersion;
   try {
-    const preview = await postJson('/api/console/preview', { project, action: 'chat', args: { conv: C.conv || nuevoId(), mensaje: texto } });
+    const preview = await postJson('/api/console/preview', { project, action: 'chat', args: { conv: reviewedConversation, mensaje: texto } });
     if (C.proj !== project || C.conv !== previousConversation || C.espera || !confirm(`${executionReviewText(preview)}\n\nSe enviará tu mensaje y contexto de la conversación al proveedor.`)) return;
     reviewedVersion = preview.version;
   } catch (e) { toast(e.message, 'bad'); return; }
-  if (!C.conv) C.conv = nuevoId();
+  if (!C.conv) C.conv = reviewedConversation;
   const conv = C.conv;
   C.espera = true; C.texto = '';
   C.mensajes.push({ idx: -1, rol: 'usuario', texto }); repintar(); alFinal();
@@ -123,12 +128,12 @@ export function bindChat(dockEl, getProject, repaint) {
         if (C.proj !== p || C.conv !== conv) return;
         if (older) { C.mensajes = [...r.mensajes, ...C.mensajes]; C.before = r.before; }
         else { C.lista.push(...r.conversaciones); C.listNext = r.nextOffset; }
-        C.error = ''; repintar();
+        C.error = r.pendingBytes ? 'El historial tiene un registro final incompleto; se conserva hasta recuperarlo.' : ''; repintar();
       } catch (err) { if (C.proj === p && C.conv === conv) { C.error = err.message; repintar(); } }
     }
     else if (b.dataset.ch === 'aplicar') {
       if (!confirm('¿Aplicar este cambio al documento de la bóveda? Se guarda una copia previa.')) return;
-      try { const r = await postJson('/api/chat/aplicar', { project: p, id: C.conv, msg: Number(b.dataset.msg), i: Number(b.dataset.i), version: b.dataset.version }); toast(`Aplicado en ${r.ruta}`); await recargar(p); repintar(); }
+      try { const r = await postJson('/api/chat/aplicar', { project: p, id: C.conv, msg: Number(b.dataset.msg), i: Number(b.dataset.i), version: b.dataset.version, historyVersion: b.dataset.historyVersion }); toast(`Aplicado en ${r.ruta}`); await recargar(p); repintar(); }
       catch (err) { toast(err.message, 'bad'); }
     }
   });

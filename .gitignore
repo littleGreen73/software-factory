@@ -5,6 +5,12 @@ engine/providers.json
 **/.factory/documents.sqlite
 **/.factory/documents.sqlite-journal
 **/.factory/global-run.lock
+**/__pycache__/
+**/.pytest_cache/
+**/*.pyc
+engine/python/.venv/
+engine/python/build/
+engine/python/src/*.egg-info/
 
 # Web de documentación generada (docs-site/build.mjs)
 /_site-src/

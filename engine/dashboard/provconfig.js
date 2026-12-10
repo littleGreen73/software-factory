@@ -30,6 +30,9 @@ export function configHTML(c) {
       <input class="pc-in" data-pc-env="valor" data-i="${i}" type="${/URL|HOST|ENDPOINT/.test(v.nombre) ? 'text' : 'password'}" value="${E(v.valor)}" placeholder="${v.puesta ? 'guardada (déjalo vacío para conservarla)' : 'valor / clave'}" aria-label="Valor" autocomplete="new-password" spellcheck="false">
       <button class="btn sec sm" type="button" data-pc="quitar-var" data-i="${i}" aria-label="Quitar variable">✕</button></div>`).join('');
   const prov = r => c.porRol[r] || '';
+  const roles = [...ROLES];
+  if (c.rolesAsignables?.includes('assistant')) roles.push(['assistant', 'Chat / asistente']);
+  if (c.rolesAsignables?.includes('vault_prompt')) roles.push(['vault_prompt', 'Prompts de la bóveda']);
   return `<div class="card"><div class="label">Proveedores propios</div>${lista}${c.propios.some(p => p.env.some(v => !v.protegida)) ? '<button class="btn sec sm" type="button" data-pc="proteger">Proteger credenciales existentes con Windows</button>' : ''}</div>
     <div class="card"><div class="label">${b.editando ? `Editar «${E(b.nombre)}»` : 'Añadir proveedor'}</div>
       <div class="pc-plant">${Object.entries(PLANTILLAS).map(([k, p]) => `<button class="btn sec sm" type="button" data-pc="plantilla" data-k="${k}">${E(p.etiqueta)}</button>`).join('')}</div>
@@ -43,7 +46,7 @@ export function configHTML(c) {
       <div class="sub">Las variables se guardan cifradas con Windows DPAPI para este usuario (<code>engine/providers.json</code>, fuera de Git). No son portables a otro usuario/equipo: allí tendrás que introducirlas de nuevo. Solo se descifran al lanzar el agente; no se devuelven al navegador. Los proveedores «API directa» consumen y facturan cuota de API; no usan la suscripción del CLI. El coste en USD se marcará desconocido si el proveedor no lo entrega.</div>
       <p class="sub"><strong>Antes de usar Gemini API:</strong> comprueba si el proyecto tiene facturación activa. Con el nivel sin cargo, Google indica que prompts y respuestas pueden usarse para mejorar productos y ser procesados por revisores humanos; no envíes información sensible, confidencial ni personal. La cuota de pago tiene condiciones distintas. <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Consulta los términos oficiales</a>. La factory no puede detectar tu modalidad de facturación o región.</p></div>
     <div class="card"><div class="label">Uso en este proyecto</div>
-      <div class="pc-grid">${ROLES.map(([r, n]) => `<label>${n}<select class="pc-in" data-pc-rol="${r}">${opciones(c, prov(r), `Por defecto (${c.proveedor})`)}</select></label>`).join('')}</div>
+      <div class="pc-grid">${roles.map(([r, n]) => `<label>${n}<select class="pc-in" data-pc-rol="${r}">${opciones(c, prov(r), `Por defecto (${c.proveedor})`)}</select></label>`).join('')}</div>
       <div class="label pc-sub">Respaldo si se agota la cuota (en orden)</div>
       <div class="pc-grid">${[0, 1].map(i => `<label>Respaldo ${i + 1}<select class="pc-in" data-pc-resp="${i}">${opciones(c, c.respaldo[i] || '', 'Ninguno')}</select></label>`).join('')}</div>
       <div class="actions"><button class="btn sm" type="button" data-pc="asignar">Guardar uso</button></div></div>
