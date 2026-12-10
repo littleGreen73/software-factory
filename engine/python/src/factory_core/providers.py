@@ -177,11 +177,20 @@ def stop_process(process: subprocess.Popen):
     process.wait(timeout=15)
 
 
+def npm_native_binary(config: ProviderConfig, binary: str) -> str:
+    """npm instala claude como claude.cmd; el ejecutable nativo va dentro del paquete."""
+    if os.name != "nt" or config.kind != "claude" or Path(binary).suffix.lower() not in (".cmd", ".ps1"):
+        return binary
+    native = Path(binary).parent / "node_modules/@anthropic-ai/claude-code/bin/claude.exe"
+    return str(native) if native.is_file() else binary
+
+
 def cli_arguments(config: ProviderConfig, prompt_file: Path, output_file: Path,
                   role: str) -> list[str]:
     binary = config.executable or shutil.which(config.kind)
     if not binary:
         raise ProviderPaused("auth", f"CLI {config.kind} no instalado")
+    binary = npm_native_binary(config, binary)
     if os.name == "nt" and Path(binary).suffix.lower() in (".cmd", ".bat", ".ps1"):
         raise ProviderFailure("Configura un ejecutable nativo; no se ejecutan shims shell ambiguos")
     if config.kind == "claude":
