@@ -61,6 +61,10 @@ def objects(source: ProjectSource, trace: dict, usage: dict, state: dict | None)
             vuelta=state.get("round") if active else None,
             espera=f"Espera a que se apruebe {spec}" if stage == "En cola" and spec and not approved else "",
             esperaFase=phase_wait, esperaDepende=dependency_wait, urgente=bool(record and record["urgente"]),
+            prioridadUrgente=bool(record and record["prioridadUrgente"]), hotfix=bool(record and record["hotfix"]),
+            dependeDe=[item for item in unique(record["depende"] if record and record["depende"]
+                                               else re.findall(r"T-[0-9]+", str(task.get("depende") or "")))
+                       if item != identifier],
             entorno=environment, manual=bool(re.search(r"🍎|\bmac\b|\bios\b|manual", environment, re.I | re.ASCII)),
             enEspera=stage == "En espera",
             motivoEspera=record["motivoEspera"] if record and record["motivoEspera"] else waiting.get(identifier, ""),
@@ -100,6 +104,10 @@ def objects(source: ProjectSource, trace: dict, usage: dict, state: dict | None)
                           cola="discarded", etapa="Descartada", hecha=False, descartada=True,
                           motivo=task["motivo"], fechaDescarte=task["fecha"], pausada=False, vuelta=None,
                           espera="", riesgo=None, proyecto="", costeUSD=0, llamadas=0, reintentos=0))
+    stage_of = {task["id"]: task["etapa"] for task in tasks}
+    for task in tasks:
+        task["dependencias"] = [dict(id=item, etapa=stage_of.get(item, "Desconocida"))
+                                for item in task.get("dependeDe", [])]
     return dict(specs=specs, tareas=tasks, fases=[dict(codigo=phase["codigo"], nombre=phase["nombre"])
                                                for phase in trace["fases"]],
                 pathTarea=TASK_PATH, pathSpec=SPEC_PATH, compartida=False)

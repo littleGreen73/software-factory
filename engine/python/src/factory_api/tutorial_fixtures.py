@@ -35,6 +35,11 @@ Una pequeña librería para gestionar una lista de compras.
 ## Fuera de alcance
 Usuarios, sincronización y precios.
 """,
+    "02_Requisitos_y_Consultoria/inputs_cliente/2026-01-01_notas-reunion.md": """# Notas de la reunión con el cliente
+
+- Quiere una lista de compras sencilla: añadir y quitar productos con cantidad.
+- Se comentó (sin decidir) si se podrían restar productos con cantidades negativas.
+""",
     "wiki/contexto/lista-de-compras.md": """# Contexto: lista de compras
 
 Los productos repetidos se suman. Ver [[PROP-01-Lista-de-compras]].

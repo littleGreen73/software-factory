@@ -310,6 +310,71 @@ class MarkdownStore:
         write_json(journal, record.model_dump())
         return dict(ruta=record.destination, enlacesActualizados=[change.ruta for change in record.changes])
 
+    def _rewrite(self, relative: str, transform):
+        """Cambia un documento existente con copia previa; devuelve (antes, despues) o None si no cambia."""
+        with file_lock(local_factory(self.home) / "markdown.lock"):
+            self._ready()
+            before = self.read(relative)
+            after = transform(before["markdown"])
+            if after == before["markdown"]:
+                return None
+            path, relative = self.path(relative)
+            self._backup(relative, before["markdown"])
+            if self.read(relative)["version"] != before["version"]:
+                raise MarkdownError(409, "El documento cambio durante el guardado; no se sobrescribe")
+            atomic_write(path, content(after))
+            return after
+
+    def change_spec_state(self, ruta: str, estado: str, confirmed: bool) -> dict:
+        """Cambia solo «**Estado**:» de una SPEC-nnn entre Borrador y Aprobada."""
+        if confirmed is not True:
+            raise MarkdownError(400, "Falta la confirmacion expresa")
+        if estado not in ("Borrador", "Aprobada"):
+            raise MarkdownError(400, "El estado debe ser Borrador o Aprobada")
+        _, relative = self.path(ruta)
+        if not re.search(r"(^|/)SPEC-\d+[^/]*\.md$", relative, re.I):
+            raise MarkdownError(403, "Solo se puede cambiar el estado de specs SPEC-nnn")
+        current = self.read(relative)["markdown"]
+        found = re.search(r"(?m)^(\*\*Estado\*\*:[ \t]*)([^\r\n]*)", current)
+        if not found:
+            raise MarkdownError(409, "La spec no tiene linea «**Estado**:»; editala a mano")
+        actual = (re.search(r"\w+", found[2], re.ASCII) or [""])[0]
+        if actual not in ("Borrador", "Aprobada"):
+            raise MarkdownError(409, f"La spec esta «{actual}»: ese estado lo gestiona la factory")
+        if actual == estado:
+            return dict(ruta=relative, estado=estado, sinCambios=True)
+        new = "Aprobada (" + datetime.now(timezone.utc).date().isoformat() + ")" if estado == "Aprobada" else "Borrador"
+        after = self._rewrite(relative, lambda text: text.replace(found[0], found[1] + new, 1))
+        return dict(ruta=relative, estado=estado, version=version(after))
+
+    TASK_FIELDS = {"prioridad": ("urgente",), "tipo": ("hotfix",), "riesgo": ("alto", "bajo")}
+
+    def change_task_field(self, ruta: str, campo: str, valor: str, confirmed: bool) -> dict:
+        """Pone o quita prioridad: urgente / tipo: hotfix y fija el riesgo en una tarea pendiente."""
+        if confirmed is not True:
+            raise MarkdownError(400, "Falta la confirmacion expresa")
+        if not isinstance(campo, str) or campo not in self.TASK_FIELDS:
+            raise MarkdownError(400, "Solo se pueden cambiar «prioridad», «tipo» y «riesgo»")
+        allowed = self.TASK_FIELDS[campo]
+        if not isinstance(valor, str) or (valor not in allowed if campo == "riesgo" else valor not in ("", allowed[0])):
+            raise MarkdownError(400, f"El valor de «{campo}» debe ser «{'» o «'.join(allowed)}»"
+                                + ("" if campo == "riesgo" else " o vacio"))
+        _, relative = self.path(ruta)
+        if not re.search(r"(^|/)tasks/pending/T-\d+[^/]*\.md$", relative, re.I):
+            raise MarkdownError(403, "Solo se pueden editar tareas pendientes (tasks/pending/T-nnn)")
+        current = self.read(relative)["markdown"]
+        front = re.match(r"^(\ufeff?)---\r?\n([\s\S]*?)\r?\n---", current)
+        if not front:
+            raise MarkdownError(409, "La tarea no tiene frontmatter; editala a mano")
+        body = re.sub(rf"(?mi)^{campo}:.*(?:\r?\n|$)", "", front[2], count=1).rstrip()
+        if valor:
+            body += f"\n{campo}: {valor}"
+        out = f"{front[1]}---\n{body}\n---{current[front.end():]}"
+        if out == current:
+            return dict(ruta=relative, campo=campo, valor=valor, sinCambios=True)
+        after = self._rewrite(relative, lambda text: out)
+        return dict(ruta=relative, campo=campo, valor=valor, version=version(after))
+
     def resolve_doubt(self, ruta: str, confirmed: bool) -> dict:
         if confirmed is not True:
             raise MarkdownError(400, "Falta la confirmacion expresa")

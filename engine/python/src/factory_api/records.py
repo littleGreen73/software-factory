@@ -76,6 +76,8 @@ def task_metadata(filename: str, text: str, state: str) -> dict | None:
                 depende=[item for item in dependencies if item != identifier],
                 urgente=bool(re.search(r'^prioridad:\s*"?urgente\b|^tipo:\s*"?hotfix\b', text,
                                       re.M | re.I | re.ASCII)),
+                prioridadUrgente=bool(re.search(r'^prioridad:\s*"?urgente\b', text, re.M | re.I | re.ASCII)),
+                hotfix=bool(re.search(r'^tipo:\s*"?hotfix\b', text, re.M | re.I | re.ASCII)),
                 spec=capture(r"^spec:\s*(SPEC-[0-9]+)", text, None))
 
 

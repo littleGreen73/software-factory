@@ -27,7 +27,8 @@ def traceability(source: ProjectSource, status: dict | None = None) -> dict:
         tasks.append(dict(id=task["id"], titulo=task["titulo"], fase=norm_phase(task["fase"]),
                           faseNombre=task["fase"], origen="TEC", entorno=task["entorno"], refs=refs,
                           rf=re.findall(r"RF-[0-9]+", task["rf"]),
-                          cola=queue[task["id"]]["k"] if task["id"] in queue else "sin enviar"))
+                          cola=queue[task["id"]]["k"] if task["id"] in queue else "sin enviar",
+                          depende=task.get("depende") or ""))
     in_tec = {task["id"] for task in tec}
     for identifier, task in queue.items():
         if identifier in in_tec or identifier in discarded:

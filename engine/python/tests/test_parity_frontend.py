@@ -33,6 +33,7 @@ MODULES = {
     "mutation-recovery.test.js": ["ui.js"],
     "nav.test.js": ["nav.js", "md.js", "documentos.js"],
     "plegables.test.js": ["plegables.js", "factory.css"],
+    "poll.test.js": ["poll.js"],
     "provconfig.test.js": ["provconfig.js"],
     "proveedores-store.test.js": ["proveedores.js", "provconfig.js"],
     "tutorial.test.js": ["tutorial.js", "tutorial-model.js"],
@@ -41,6 +42,13 @@ MODULES = {
 
 # suite -> casos legacy que solo dependen de codigo de navegador o de plantillas compartidas
 CASES = {
+    "poll.test.js": [
+        "ejecuta cada tarea a su ritmo",
+        "no solapa llamadas de una misma tarea",
+        "no corre con la pestaña oculta y no deja temporizadores",
+        "tarea inactiva no se ejecuta; quitar y tocar",
+        "un fallo en la tarea no detiene el bucle",
+    ],
     "salida.test.js": [
         "runHTML: fallos, pausa, bloqueo y avisos de cola",
         "runHTML: una tarea a medias aparece «en marcha» y el PR creado enseña su enlace",
