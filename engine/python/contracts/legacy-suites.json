@@ -45,7 +45,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\ampliacion.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/api-runner.test.js",
@@ -64,7 +64,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\api-runner.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/bridge.tests.ps1",
@@ -178,7 +178,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\chat.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/console.test.js",
@@ -209,7 +209,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\console.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/contract.tests.ps1",
@@ -260,7 +260,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\contrast.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/core.tests.ps1",
@@ -328,7 +328,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\document-index.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/editor-unico.test.js",
@@ -347,7 +347,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\editor-unico.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/estado.test.js",
@@ -371,7 +371,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\estado.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/findings.tests.ps1",
@@ -425,7 +425,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\github-workflows.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/guard.tests.ps1",
@@ -550,7 +550,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\methodology.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/mutation-recovery.test.js",
@@ -569,7 +569,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\mutation-recovery.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/nav.test.js",
@@ -587,7 +587,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\nav.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/newproject.test.js",
@@ -617,7 +617,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\newproject.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/objetos.test.js",
@@ -657,7 +657,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\objetos.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/offline-package.test.js",
@@ -781,7 +781,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\plegables.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/pr.tests.ps1",
@@ -865,7 +865,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\provconfig.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/proveedores-store.test.js",
@@ -889,7 +889,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\proveedores-store.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/providers.tests.ps1",
@@ -1107,7 +1107,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\salida.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/server.test.js",
@@ -1259,7 +1259,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\tutorial-demo.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/tutorial.test.js",
@@ -1279,7 +1279,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\tutorial.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/usage.test.js",
@@ -1299,7 +1299,7 @@
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\usage.test.js"
       ],
-      "python_parity": "partial"
+      "python_parity": "verified"
     },
     {
       "path": "engine/tests/usage.tests.ps1",

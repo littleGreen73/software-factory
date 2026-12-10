@@ -35,7 +35,7 @@ def start(console, action="status", **extra):
 def test_native_http_status_is_a_real_python_worker_without_agents_or_git(store, console):
     response = console.get("/api/console/actions", params=dict(project="demo"))
     assert response.status_code == 200
-    assert {action["id"] for action in response.json()["acciones"]} == {"status", "context", "prompt", "tests", "run", "ask", "gendoc", "vault-prompt", "import-issues"}
+    assert {action["id"] for action in response.json()["acciones"]} == {"status", "context", "prompt", "tests", "run", "ask", "gendoc", "vault-prompt", "import-issues", "publicar"}
     assert all(not action["cuesta"] for action in response.json()["acciones"] if action["id"] in ("status", "context", "prompt", "tests"))
     assert next(action for action in response.json()["acciones"] if action["id"] == "run")["cuesta"]
     response = start(console)
@@ -64,8 +64,7 @@ def test_python_console_actions_match_legacy_ui_contract_except_remote_publish(s
     assert response.status_code == 200, response.text
     native = {action["id"]: action for action in response.json()["acciones"]}
 
-    assert set(legacy) - set(native) == {"publicar"}
-    assert set(native) == set(legacy) - {"publicar"}
+    assert set(native) == set(legacy)
     mismatches = []
     for identifier, action in native.items():
         old = legacy[identifier]

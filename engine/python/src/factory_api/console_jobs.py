@@ -109,7 +109,7 @@ class ConsoleJobs:
             raw = json.dumps(payload, ensure_ascii=True).encode("ascii")
             if len(raw) > 32768:
                 raise MarkdownError(413, "Solicitud de consola demasiado grande")
-            job.timeout = payload.get("timeout", self.timeout) if job.action in ("chat", "tests", "run", "ask", "gendoc", "vault-prompt") else self.timeout
+            job.timeout = payload.get("timeout", self.timeout) if job.action in ("chat", "tests", "run", "ask", "gendoc", "vault-prompt", "publicar") else self.timeout
             maximum = 3615 if job.action == "tests" else 3600
             if not isinstance(job.timeout, (float, int)) or not math.isfinite(job.timeout) or not 0 < job.timeout <= maximum:
                 raise MarkdownError(400, "Timeout de trabajo no valido")

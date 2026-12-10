@@ -138,28 +138,44 @@ def owners(entries, vault):
             if (Path(home) / "vault").exists() and (Path(home) / "vault").resolve(strict=True) == vault]
 
 
+def _notes(folder: Path, limit=500) -> str:
+    count = 0
+    for _ in folder.rglob("*.md"):
+        count += 1
+        if count >= limit:
+            return f"{limit}+"
+    return str(count)
+
+
 def check(opts, engine, registry, projects_root):
+    """Dry-run check with the same ids, levels and wording as newproject.js checkNew."""
     checks, plan = [], []
     def add(level, identifier, title, detail=""):
         checks.append(dict(nivel=level, id=identifier, titulo=title, detalle=detail))
     entries = registry.entries()
     name, repo, vault = (opts[key] for key in ("name", "repo", "vault"))
     base, test = opts["baseBranch"], opts["testCmd"]
+    link = opts["repoMode"] == "enlazar"
     directory = projects_root / name
     if not NAME.fullmatch(name) or name.upper() in {"CON", "PRN", "AUX", "NUL",
                                                        *(f"COM{i}" for i in range(1, 10)),
                                                        *(f"LPT{i}" for i in range(1, 10))}:
-        add("bad", "nombre", "Nombre no valido", "Letras, numeros, guiones; hasta 41 caracteres.")
-    elif name.casefold() in {key.casefold() for key in entries} or directory.exists() or linked(directory):
-        add("bad", "nombre", "Nombre o carpeta de proyecto ya existente", str(directory))
+        add("bad", "nombre", "Nombre no válido",
+            "Usa letras, números, guiones y guiones bajos (hasta 41 caracteres, sin espacios).")
+    elif name.casefold() in {key.casefold() for key in entries}:
+        add("bad", "nombre", f"Ya existe un proyecto «{name}»", "Elige otro nombre.")
+    elif directory.exists() or linked(directory):
+        add("bad", "nombre", "La carpeta del proyecto ya existe", str(directory))
     else:
-        add("ok", "nombre", f"Nombre libre: {name}", str(directory))
+        add("ok", "nombre", f"Nombre libre: «{name}»", str(directory))
         plan.append(f"Carpeta del proyecto: {directory}")
     git_available = shutil.which("git") is not None
-    add("ok" if git_available else "bad", "git", "git instalado" if git_available else "No se encuentra git")
-    add("ok" if shutil.which("claude") else "warn", "claude",
-        "claude instalado" if shutil.which("claude") else "No se encuentra claude en PATH",
-        "No es necesario para crear el proyecto; no se ejecuta ningun proveedor.")
+    add("ok" if git_available else "bad", "git", "git instalado" if git_available else "No se encuentra git",
+        "" if git_available else "La factory necesita git en el PATH.")
+    has_claude = shutil.which("claude") is not None
+    add("ok" if has_claude else "warn", "claude",
+        "claude instalado" if has_claude else "No se encuentra «claude» en el PATH",
+        "Hace falta para ejecutar agentes reales (no para crear el proyecto).")
     branch_valid = bool(BRANCH.fullmatch(base)) and not base.startswith("-")
     if branch_valid and git_available:
         try:
@@ -167,27 +183,33 @@ def check(opts, engine, registry, projects_root):
         except (ProjectCreationError, OSError, subprocess.TimeoutExpired):
             branch_valid = False
     if not branch_valid:
-        add("bad", "rama", "Nombre de rama base no valido")
+        add("bad", "rama", "Nombre de rama base no válido")
     local_repo = None
     if not repo:
-        add("bad" if opts["repoMode"] == "enlazar" else "ok", "repo",
-            "Enlazar necesita repo local" if opts["repoMode"] == "enlazar" else "Repo nuevo y vacio")
-        plan.append("Repo vacio en target/")
-    elif repo.startswith("-") or not URL.fullmatch(repo) and not Path(repo).is_absolute():
-        add("bad", "repo", "Ruta o URL de repo no valida")
+        if link:
+            add("bad", "repo", "Enlazar necesita un repo local", "Indica la carpeta del repo o cambia a «clonar».")
+        else:
+            add("ok", "repo", "Repo nuevo y vacío", "Se crea en target/ con un commit inicial.")
+            plan.append("Repo vacío en target/")
+    elif repo.startswith("-"):
+        add("bad", "repo", "Repo no válido", "No puede empezar por «-».")
     elif URL.fullmatch(repo):
-        if opts["repoMode"] == "enlazar":
-            add("bad", "repo", "No se puede enlazar una URL")
+        if link:
+            add("bad", "repo", "No se puede enlazar una URL",
+                "Enlazar solo vale para una carpeta local; para una URL se clona.")
         elif git_available and branch_valid:
             try:
                 refs = git("ls-remote", "--heads", "--", repo, timeout=20)
+                # The URL is not echoed back: it may carry credentials.
                 add("ok", "repo", "Repo remoto accesible")
-                found = any(line.endswith("refs/heads/" + base) for line in refs.splitlines())
-                add("ok" if found else "bad", "rama", "Rama base disponible" if found else "No existe la rama base")
-                plan.append("Clonar repo en target/ sin modificar la fuente")
+                if any(line.endswith("refs/heads/" + base) for line in refs.splitlines()):
+                    add("ok", "rama", f"La rama base «{base}» existe")
+                else:
+                    add("bad", "rama", f"No existe la rama base «{base}»")
+                plan.append("Clonar el repo remoto en target/")
             except (ProjectCreationError, OSError, subprocess.TimeoutExpired):
-                add("bad", "repo", "No se puede leer el repo remoto", "Comprueba URL y acceso; no se muestran credenciales.")
-    elif Path(repo).is_dir() and git_available:
+                add("bad", "repo", "No se puede leer el repo remoto", "Comprueba la URL y tu acceso.")
+    elif Path(repo).is_absolute() and Path(repo).is_dir() and git_available:
         try:
             local_repo = local_directory(Path(repo))
             if directory.resolve().is_relative_to(local_repo):
@@ -195,70 +217,101 @@ def check(opts, engine, registry, projects_root):
             top = git("rev-parse", "--show-toplevel", cwd=local_repo, timeout=15)
             if Path(top).resolve(strict=True) != local_repo:
                 raise ProjectCreationError("Debe ser la raiz del repo")
-            add("ok", "repo", "Repo local valido", str(local_repo))
+            add("ok", "repo", "Repo local válido", repo)
             if branch_valid:
                 try:
                     git("rev-parse", "--verify", "--quiet", "refs/heads/" + base, cwd=local_repo, timeout=15)
-                    add("ok", "rama", "Rama base disponible")
+                    add("ok", "rama", f"La rama base «{base}» existe")
                 except ProjectCreationError:
-                    add("bad", "rama", "No existe la rama base")
-            dirty = git("status", "--porcelain", cwd=local_repo, timeout=15)
-            if dirty:
-                add("warn" if opts["repoMode"] == "enlazar" else "ok", "limpio",
-                    "El repo original tiene cambios sin confirmar", "No se modifican durante el alta.")
-            if test.startswith("npm") and not (local_repo / "package.json").exists():
-                add("warn", "tests", "Comando npm sin package.json", "Indica el comando de tu stack.")
-            plan.append("target apunta al repo local" if opts["repoMode"] == "enlazar" else "Clon dedicado en target/")
+                    add("bad", "rama", f"No existe la rama base «{base}»",
+                        "Créala o indica la que usa el repo (p. ej. master, develop).")
+            if git("status", "--porcelain", cwd=local_repo, timeout=15):
+                if link:
+                    add("warn", "limpio", "El repo tiene cambios sin commitear",
+                        "La factory crea ramas y worktrees en este repo: conviene dejarlo limpio.")
+                else:
+                    add("ok", "limpio", "El repo original tiene cambios sin commitear",
+                        "No afecta: se trabaja sobre un clon dedicado.")
+            plan.append(f"target/ apunta a {repo} (la factory crea ramas factory/* en él)" if link
+                        else f"Clon dedicado de {repo} en target/ (tu carpeta no se toca)")
+            if re.match(r"npm\b", test) and not (local_repo / "package.json").exists():
+                add("warn", "tests", "El comando de tests usa npm y el repo no tiene package.json",
+                    "Cambia el comando de tests al de tu stack.")
         except (ProjectCreationError, OSError, subprocess.TimeoutExpired):
             local_repo = None
-            add("bad", "repo", "La carpeta no es la raiz de un repo Git legible")
+            add("bad", "repo", "La carpeta no es la raíz de un repo git")
     else:
-        add("bad", "repo", "Ruta de repositorio no disponible")
+        add("bad", "repo", "Ruta o URL de repo no válida",
+            "Indica una URL (https, ssh) o una carpeta local con ruta absoluta que exista.")
     if not vault:
-        add("bad" if opts["sharedVault"] else "ok", "boveda",
-            "Compartir requiere boveda existente" if opts["sharedVault"] else "Boveda nueva desde plantilla")
-        plan.append("Boveda nueva desde plantilla")
+        if opts["sharedVault"]:
+            add("bad", "boveda", "No hay ningún otro proyecto con esa bóveda",
+                "Desmarca «Bóveda compartida»: solo se usa para compartir una bóveda que ya tiene dueño.")
+        else:
+            add("ok", "boveda", "Bóveda nueva desde la plantilla", "Se crea con su propio git.")
+            plan.append("Bóveda nueva desde la plantilla")
     elif not Path(vault).is_absolute() or not Path(vault).is_dir():
-        add("bad", "boveda", "La boveda no existe")
+        add("bad", "boveda", "La bóveda no existe", "Indica la carpeta de la bóveda con ruta absoluta.")
     else:
         actual = local_directory(Path(vault))
-        if directory.resolve().is_relative_to(actual):
-            add("bad", "boveda", "La carpeta de alta no puede estar dentro de la boveda adoptada")
         shared = owners(entries, actual)
-        if shared and not opts["sharedVault"] or opts["sharedVault"] and not shared:
-            add("bad", "boveda", "Propiedad de boveda incompatible",
-                "Marca compartida solo cuando ya exista otro proyecto propietario.")
+        if directory.resolve().is_relative_to(actual):
+            add("bad", "boveda", "La carpeta de alta no puede estar dentro de la bóveda adoptada")
+        if shared and not opts["sharedVault"]:
+            add("bad", "boveda", f"Esa bóveda ya la usa el proyecto «{shared[0][0]}»",
+                "Si es a propósito (dos repos, una bóveda), marca «Bóveda compartida».")
+        elif opts["sharedVault"] and not shared:
+            add("bad", "boveda", "No hay ningún otro proyecto con esa bóveda",
+                "Desmarca «Bóveda compartida»: solo se usa para compartir una bóveda que ya tiene dueño.")
         else:
-            add("ok", "boveda", "Boveda existente: se adopta", str(actual))
+            names = ", ".join(owner for owner, _ in shared)
+            if shared:
+                add("warn", "compartida", f"Bóveda compartida con: {names}",
+                    f"Cada tarea llevará «proyecto: <nombre>»; las que no lo digan no se ejecutan en ninguno. "
+                    f"Si {shared[0][0]} tiene tareas pendientes sin «proyecto:», se le anotan. "
+                    "No lances las dos factories a la vez.")
+                plan.append(f"Compartir la bóveda con {names} (tareas separadas por «proyecto:»)")
+            add("ok", "boveda", "Bóveda existente: se adopta",
+                f"{vault} · {_notes(actual)} notas. No se modifica nada de lo que ya hay.")
             required = requirements(engine)
             for kind, predicate in (("dirs", Path.is_dir), ("files", Path.is_file)):
                 for item in required[kind]:
                     path = safe_path(actual, item)
                     if path.exists() and not predicate(path):
                         add("bad", "estructura", "Tipo de elemento incompatible", item)
-            missing = [item + "/" for item in required["dirs"] if not safe_path(actual, item).is_dir()]
-            missing += [item for item in required["files"] if not safe_path(actual, item).is_file()]
-            add("warn" if missing else "ok", "estructura", f"Faltan {len(missing)} elementos",
-                ", ".join(missing))
-            if shared:
-                add("warn", "compartida", "Boveda compartida con: " + ", ".join(name for name, _ in shared),
-                    "Se actualizan propietarios y tareas sin proyecto; cada nueva tarea debe declarar proyecto.")
-            plan.append("Completar solo elementos ausentes; conservar lo existente")
+            dirs = [item for item in required["dirs"] if not safe_path(actual, item).is_dir()]
+            files = [item for item in required["files"] if not safe_path(actual, item).is_file()]
+            if dirs or files:
+                add("warn", "estructura", f"Faltan {len(dirs) + len(files)} elemento(s) que la factory necesita",
+                    "Se crearán: " + ", ".join([item + "/" for item in dirs] + files) + ".")
+                plan.append(f"Crear en la bóveda lo que falta ({len(dirs)} carpetas, {len(files)} ficheros), "
+                            "sin tocar lo existente")
+            else:
+                add("ok", "estructura", "La bóveda ya tiene toda la estructura", "No se crea nada en ella.")
+            if "03_Arquitectura_y_Codigo/CONVENCIONES.md" in files:
+                add("warn", "convenciones", "No hay CONVENCIONES.md",
+                    "Es el contexto base de los agentes: se crea la plantilla y conviene rellenarla "
+                    "(o ponerla al día con las reglas de ese proyecto).")
+            plan.append("<carpeta>/vault apunta a tu bóveda (unión de directorio); la bóveda sigue en su sitio")
     valid_test = bool(test) and len(test) <= 200 and not re.search(r"['\r\n]", test)
     if not valid_test:
-        add("bad", "tests", "Comando de tests no valido", "Maximo 200 caracteres; sin comillas simples ni saltos.")
+        add("bad", "tests", "Comando de tests no válido",
+            "Sin comillas simples ni saltos de línea, máximo 200 caracteres.")
     elif opts["runTests"] and local_repo is not None and not any(item["nivel"] == "bad" for item in checks):
         try:
             shell = (subprocess.list2cmdline([os.environ.get("ComSpec", r"C:\Windows\System32\cmd.exe")])
                      + ' /d /s /c "' + test + '"' if os.name == "nt" else ["/bin/sh", "-c", test])
             command(shell, cwd=local_repo, timeout=120)
-            add("ok", "tests", "Los tests pasan en el repo tal como esta", test)
+            add("ok", "tests", "Los tests pasan en el repo tal como está", f"Línea base: {test}")
         except (ProjectCreationError, OSError, subprocess.TimeoutExpired):
-            add("warn", "tests", "Los tests FALLAN en el repo tal como esta", "No se certifica una linea base verde.")
+            add("warn", "tests", "Los tests FALLAN en el repo tal como está",
+                "Si ya están en rojo, la factory no podrá distinguir un fallo suyo de uno previo.")
     elif opts["runTests"]:
-        add("warn", "tests", "No se ejecutan los tests ahora", "Solo se ejecutan con un repo local.")
+        add("warn", "tests", "No se ejecutan los tests ahora",
+            "Solo se pueden probar si indicas un repo local (con una URL no hay copia todavía).")
     else:
-        add("ok", "tests", "Comando de tests: " + test, "No se ha ejecutado.")
+        add("ok", "tests", f"Comando de tests: {test}",
+            "No se ha ejecutado (marca «Probar los tests» para comprobar la línea base).")
     level = "bad" if any(item["nivel"] == "bad" for item in checks) else "warn" if any(
         item["nivel"] == "warn" for item in checks) else "ok"
     return dict(ok=level != "bad", nivel=level, checks=checks, plan=plan, dir=str(directory))
