@@ -605,3 +605,4 @@ button.card.next-card:focus-visible{outline:2px solid var(--accent);outline-offs
 :root[data-theme="dark"] .btn{border-radius:11px}
 :root[data-theme="dark"] .btn:not(.sec):not(.ghost){font-weight:600}
 :root[data-theme="dark"] .side,:root[data-theme="dark"] .codock,:root[data-theme="dark"] dialog,:root[data-theme="dark"] .fdrawer{background:var(--card)}
+:root[data-theme="dark"] .ahora .card{background:none;border:0;box-shadow:none;border-radius:0}:root[data-theme="dark"] .ahora .card.next-card{border:0;box-shadow:inset 4px 0 0 var(--accent);border-radius:12px}
