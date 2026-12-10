@@ -70,4 +70,4 @@ def test_powershell_scripts_follow_the_selector(tmp_path):
     assert refused.returncode != 0 and "Engine='py'" in refused.stderr + refused.stdout
     (home / "factory.psd1").write_text("@{ Engine = 'otro' }", encoding="utf-8")
     invalid = script("run.ps1", "-Project", "proyecto")
-    assert invalid.returncode != 0 and "Engine no válido" in invalid.stderr + invalid.stdout
+    assert invalid.returncode != 0 and "'otro'" in invalid.stderr + invalid.stdout
