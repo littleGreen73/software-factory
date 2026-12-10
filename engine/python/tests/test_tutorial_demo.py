@@ -57,6 +57,16 @@ def test_native_tutorial_create_design_and_seeded_proposal_without_providers(set
     assert not (home / ".factory/usage.jsonl").exists()
 
 
+def test_simulating_everything_until_closure_closes_t001_and_refuses_a_second_time(setup):
+    home = create(setup)
+    handoff(setup)
+    response = post(setup, "simular", etapa="todo")
+    assert response.status_code == 200, response.text
+    assert response.json()["etapa"] == "todo" and response.json()["fin"] is True
+    assert list((home / "vault" / tutorial_demo.TASKS / "done").glob("T-001-*.md"))
+    assert post(setup, "simular", etapa="todo").status_code == 409
+
+
 def test_complete_simulation_real_tests_pause_resume_and_preserving_retirement(setup):
     home = create(setup)
     handoff(setup)
@@ -86,7 +96,9 @@ def test_complete_simulation_real_tests_pause_resume_and_preserving_retirement(s
     state = read_json(home / ".factory/state.json")
     assert state["status"] == "pausada" and state["pauseReason"] == "cuota" and state["id"] == "T-002"
     assert post(setup, "simular", etapa="reanudar").status_code == 200
-    assert not (home / ".factory/state.json").exists()
+    resumed = read_json(home / ".factory/state.json")
+    assert resumed["status"] == "en curso" and resumed["resumed"] is True and resumed["id"] == "T-002"
+    assert "pauseReason" not in resumed
     (home / "vault/user-training-note.md").write_text("Keep my edits")
     response = post(setup, "demo/borrar")
     assert response.status_code == 200, response.text

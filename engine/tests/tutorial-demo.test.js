@@ -126,7 +126,13 @@ test('pausa simulada por cuota y reanudación', async () => {
   const st = (await get('/api/status?project=demo')).json.state;
   assert.equal(st.status, 'pausada'); assert.equal(st.pauseReason, 'cuota'); assert.equal(st.id, 'T-002');
   assert.equal((await post('/api/tutorial/simular', { etapa: 'reanudar' })).status, 200);
-  assert.equal((await get('/api/status?project=demo')).json.state, null);
+  const r = (await get('/api/status?project=demo')).json.state;
+  assert.equal(r.status, 'en curso'); assert.equal(r.resumed, true); assert.equal(r.id, 'T-002'); assert.equal(r.pauseReason, undefined);
+});
+
+test('rutas de ficha: estado de spec y campos de tarea exigen confirmación y valores válidos', async () => {
+  assert.equal((await post('/api/specs/estado', { ruta: 'x/SPEC-002-a.md', estado: 'Aprobada' })).status >= 400, true);
+  assert.equal((await post('/api/tareas/campo', { ruta: 'x/T-002-a.md', campo: 'prioridad', valor: 'otra', confirmar: true })).status >= 400, true);
 });
 
 test('el chat sembrado propone un cambio que se aplica sin IA', async () => {

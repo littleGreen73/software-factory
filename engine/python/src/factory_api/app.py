@@ -33,6 +33,7 @@ from .diagnostics import router as diagnostics_routes
 from .project_creation import router as project_creation_routes
 from .tutorial_demo import router as tutorial_routes, TutorialDemo
 from .markdown import MarkdownError
+from .motor_routes import router as motor_routes
 
 STATIC = {
     name: ("text/css" if name.endswith(".css") else "text/javascript")
@@ -41,6 +42,7 @@ STATIC = {
         "assembly.js", "design.js", "guide.js", "md.js", "ui.js", "estado.js", "nuevo.js",
         "live.js", "objetos.js", "ficha.js", "plegables.js", "consola.js", "salida.js",
         "proveedores.js", "provconfig.js", "editor.js", "ia.js", "tutorial.js", "tutorial-model.js",
+        "motor-ui.js", "quitar.js", "poll.js",
     )
 }
 logger = logging.getLogger(__name__)
@@ -136,6 +138,7 @@ def create_app(engine: Path, registry_file: Path | None = None, *, port: int = 5
     app.include_router(console_routes)
     app.include_router(diagnostics_routes)
     app.include_router(project_creation_routes)
+    app.include_router(motor_routes)
     app.include_router(tutorial_routes)
     app.include_router(provider_routes)
     app.include_router(chat_routes)

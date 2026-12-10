@@ -235,6 +235,14 @@ class TutorialDemo:
             return dict(proyecto=DEMO, dir=result["dir"], respaldo=backup)
 
     def simulate(self, stage):
+        if stage != "todo":
+            return self._simulate(stage)
+        result = self._simulate("siguiente")
+        while not result["fin"]:
+            result = self._simulate("siguiente")
+        return dict(result, etapa="todo", mensaje="Simuladas todas las etapas hasta el cierre de T-001.")
+
+    def _simulate(self, stage):
         with self.exclusive("simulando el motor"):
             self.ensure_root()
             if stage not in ("siguiente", "pausa", "reanudar"):
@@ -263,15 +271,18 @@ class TutorialDemo:
                 if stage == "reanudar":
                     if not isinstance(state, dict) or state.get("status") != "pausada" or state.get("id") != "T-002":
                         raise MarkdownError(409, "No hay pausa simulada que reanudar")
-                    state_path.unlink()
-                    return dict(etapa=stage, mensaje="Pausa simulada resuelta; la cuota real no se modifica.")
+                    resumed = {key: value for key, value in state.items() if key not in ("pauseReason", "pauseDetail")}
+                    write_json(state_path, resumed | dict(status="en curso", resumed=True))
+                    return dict(etapa=stage, mensaje="T-002 reanudada: sigue en la fase «build» donde se pausó. "
+                                "En un proyecto real comprobarías la cuota y relanzarías run.ps1.")
                 if marker.motor >= len(MOTOR):
                     raise MarkdownError(409, "T-001 ya esta cerrada")
                 if marker.motor and (not isinstance(state, dict) or state.get("id") != "T-001"):
                     raise MarkdownError(409, "Estado del demo incompatible; regenera conservando respaldo")
                 name = MOTOR[marker.motor]
                 if name == "tomar":
-                    if state is not None:
+                    if state is not None and not (isinstance(state, dict) and state.get("id") == "T-002"
+                                                  and state.get("status") == "en curso"):
                         raise MarkdownError(409, "Resuelve primero la pausa del demo antes de tomar T-001")
                     task = self.task("pending", "T-001")
                     if not re.search(r"\*\*Estado\*\*:\s*(Aprobada|Implementada)",

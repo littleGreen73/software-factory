@@ -395,6 +395,7 @@ export function taskMetadata(filename, text, state) {
     faseN: (() => { const m = text.match(/^origen:.*?\bF(\d+)/m); return m ? Number(m[1]) : null; })(),
     depende: [...new Set(((text.match(/Depende de:\s*([^\r\n]*)/i) || [])[1] || '').match(/T-\d+/g) || [])].filter(d => d !== id),
     urgente: /^prioridad:\s*"?urgente\b/mi.test(text) || /^tipo:\s*"?hotfix\b/mi.test(text),
+    prioridadUrgente: /^prioridad:\s*"?urgente\b/mi.test(text), hotfix: /^tipo:\s*"?hotfix\b/mi.test(text),
     spec: (text.match(/^spec:\s*(SPEC-\d+)/m) || [])[1] || null,
   };
 }
@@ -431,7 +432,7 @@ export function traceability(home, status = null, source = null) {
   const tareas = tec.map(t => ({
     id: t.id, titulo: t.titulo, fase: normPhase(t.fase), faseNombre: t.fase, origen: 'TEC', entorno: t.entorno,
     refs: [...t.rf.matchAll(/(SPEC-\d+)(?:\/(FR-\d+))?/g)].map(m => ({ spec: m[1], fr: m[2] || null })), rf: t.rf.match(/RF-\d+/g) || [],
-    cola: cola.get(t.id)?.estado || 'sin enviar',
+    cola: cola.get(t.id)?.estado || 'sin enviar', depende: t.depende || '',
   }));
   const enTec = new Set(tec.map(t => t.id));
   for (const [id, c] of cola) {
@@ -650,7 +651,8 @@ export function objetos(home, traza, consumo, state, source = null) {
       id: t.id, titulo: t.titulo, fase: t.fase, faseNombre: nombreFase.get(t.fase) || t.faseNombre || '', origen: t.origen,
       spec, specs: [...new Set(t.refs.map(r => r.spec))], rf: t.rf, cola: t.cola, etapa, hecha: !!t.hecha,
       pausada: activa && ['pausada', 'interrumpida'].includes(state.status), vuelta: activa ? state.round ?? null : null,
-      espera: etapa === 'En cola' && spec && specAprobada === false ? `Espera a que se apruebe ${spec}` : '', esperaFase, esperaDepende, urgente: !!c?.urgente,
+      espera: etapa === 'En cola' && spec && specAprobada === false ? `Espera a que se apruebe ${spec}` : '', esperaFase, esperaDepende, urgente: !!c?.urgente, prioridadUrgente: !!c?.prioridadUrgente, hotfix: !!c?.hotfix,
+      dependeDe: [...new Set(c?.depende?.length ? c.depende : String(t.depende || '').match(/T-\d+/g) || [])].filter(d => d !== t.id),
       entorno: t.entorno || '', manual: esManual(t.entorno), enEspera: etapa === 'En espera', motivoEspera: c?.motivoEspera || esperando.get(t.id) || '', sinEnviar: t.cola === 'sin enviar',
       riesgo: c?.riesgo || null, proyecto: c?.proyecto || '', costeUSD: u ? u.costUSD : 0, sinCosteUSD: u?.sinCosteUSD || 0, llamadas: u ? u.llamadas : 0, reintentos: u ? u.reintentos : 0,
     };
@@ -677,6 +679,8 @@ export function objetos(home, traza, consumo, state, source = null) {
     const fase = (d.origen.match(/\bF\d+[a-z]?\b/i) || [''])[0].toUpperCase();
     tareas.push({ id: d.id, titulo: d.titulo, fase: fase || null, faseNombre: nombreFase.get(fase) || '', origen: d.stub ? 'TEC' : 'cola', spec: null, specs: [], rf: [], cola: 'discarded', etapa: 'Descartada', hecha: false, descartada: true, motivo: d.motivo, fechaDescarte: d.fecha, pausada: false, vuelta: null, espera: '', riesgo: null, proyecto: '', costeUSD: 0, llamadas: 0, reintentos: 0 });
   }
+  const etapaDe = new Map(tareas.map(t => [t.id, t.etapa]));
+  for (const t of tareas) t.dependencias = (t.dependeDe || []).map(d => ({ id: d, etapa: etapaDe.get(d) || 'Desconocida' }));
   const fases = (traza?.fases || []).map(f => ({ codigo: f.codigo, nombre: f.nombre }));
   return { specs, tareas, fases, pathTarea: PATH_TAREA, pathSpec: PATH_SPEC, compartida: false };
 }

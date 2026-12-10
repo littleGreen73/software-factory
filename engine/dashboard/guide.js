@@ -97,7 +97,11 @@ async function wikiClick(e) {
   if ((x = e.target.closest('[data-wresolver]'))) {
     if (!confirm(`¿Marcar como resuelta la duda «${x.dataset.wtitulo}»? Se moverá a revisar/resueltas/.`)) return;
     x.disabled = true;
-    try { await postJson('/api/wiki/resolver-duda', { project: wikiProject, ruta: x.dataset.wresolver, confirmar: true }); toast('Duda marcada como resuelta'); load(current); }
+    try {
+      await postJson('/api/wiki/resolver-duda', { project: wikiProject, ruta: x.dataset.wresolver, confirmar: true }); toast('Duda marcada como resuelta');
+      const g = await load(current);
+      if (current === 'dudas' && g && !(g.paginas || []).length) closePanel();
+    }
     catch (er) { x.disabled = false; toast(er.message, 'bad'); }
   }
 }
@@ -112,8 +116,10 @@ async function load(id) {
     $('dr-title').textContent = g.titulo;
     $('dr-body').innerHTML = t.wiki ? wikiBodyHTML(g, id) : g.markdown.trim() ? mdToHtml(g.markdown) : '<p class="muted">Este documento está vacío.</p>';
     $('dr-body').scrollTop = 0;
+    return g;
   } catch (e) {
     $('dr-body').innerHTML = `<p class="muted">No se pudo cargar: ${E(e.message)}</p>`;
+    return null;
   }
 }
 

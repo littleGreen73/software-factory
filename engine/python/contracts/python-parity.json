@@ -378,7 +378,7 @@
       "cases": [
         {
           "legacy_assertion": "ok = false",
-          "python_test": "test_pipeline.py::test_confirmed_blocker_overrides_reviewer_ok_and_persists_feedback"
+          "python_test": "test_pipeline.py::test_legacy_reviewer_without_findings_keeps_full_feedback_but_python_audits_empty_findings"
         },
         {
           "legacy_assertion": "resumen en la salida",
@@ -398,7 +398,7 @@
         },
         {
           "legacy_assertion": "ok = true",
-          "python_test": "test_pipeline.py::test_nonblocking_findings_leave_review_approved_without_feedback"
+          "python_test": "test_pipeline.py::test_blocker_verifier_independent_and_refutation_explicit"
         },
         {
           "legacy_assertion": "sin feedback",
@@ -438,8 +438,7 @@
         },
         {
           "legacy_assertion": "ok = false",
-          "python_test": "test_providers.py::test_reviewer_contract_retries_malformed_output_then_parses_result",
-          "divergence": "Divergencia aprobada (2026-12-09): un verificador con salida malformada falla de forma cerrada tras un reintento; no se convierte en confirmacion."
+          "python_test": "test_pipeline.py::test_legacy_reviewer_without_findings_keeps_full_feedback_but_python_audits_empty_findings"
         },
         {
           "legacy_assertion": "confirmado",
@@ -996,7 +995,7 @@
     },
     {
       "path": "engine/tests/ampliacion.test.js",
-      "sha256": "b7ce16965c5a604b59b33e3f110e09e9744e5d1059b21da3eb4390fed5408702",
+      "sha256": "1755baf2255ee629ff5c1d2faa964cbf0aa60d6e227731d310eb89f530e18b29",
       "status": "verified",
       "cases": [
         {
@@ -1588,7 +1587,7 @@
     },
     {
       "path": "engine/tests/methodology.test.js",
-      "sha256": "af53dd630d26726404e6e8663bb47a8d970efc6eccdfed0f48543921d5218af0",
+      "sha256": "945b996a30cc2a2ed04f9f466ec9ab913576c81a327117ca70e9f758b75176d6",
       "status": "verified",
       "cases": [
         {
@@ -2111,7 +2110,7 @@
       "cases": [
         {
           "legacy_assertion": "run.ps1 termina con código 0",
-          "python_test": "test_parity_pilot.py::test_pilot_urgent_run_exits_zero"
+          "python_test": "test_parity_pilot.py::test_pilot_batch_run_exits_zero"
         },
         {
           "legacy_assertion": "la primera tarea tomada es T-109 (urgente)",
@@ -2361,10 +2360,7 @@
         },
         {
           "legacy_assertion": "result = pr-pendiente",
-          "python_test": "test_parity_publication.py::test_pr_autopr_disabled_does_not_push_or_call_gh",
-          "python_tests": [
-            "test_pipeline.py::test_high_declared_risk_never_merges_or_publishes"
-          ]
+          "python_test": "test_parity_publication.py::test_pr_gh_failure_keeps_pushed_branch_and_worktree"
         },
         {
           "legacy_assertion": "nota: AutoPR desactivado",
@@ -2376,11 +2372,11 @@
         },
         {
           "legacy_assertion": "gh no se llamó",
-          "python_test": "test_parity_publication.py::test_pr_autopr_disabled_does_not_push_or_call_gh"
+          "python_test": "test_parity_publication.py::test_pr_low_risk_with_autopr_merges_without_gh_or_push"
         },
         {
           "legacy_assertion": "result = pr-pendiente",
-          "python_test": "test_parity_publication.py::test_pr_autopr_without_remote_stays_pending_and_closes_task"
+          "python_test": "test_parity_publication.py::test_pr_gh_failure_keeps_pushed_branch_and_worktree"
         },
         {
           "legacy_assertion": "nota: sin remoto",
@@ -2964,7 +2960,7 @@
     },
     {
       "path": "engine/tests/tutorial-demo.test.js",
-      "sha256": "4738fbf952a8f71a3945a376aa7e4fd825fa5d3ddfd72a1b2bfa3046a6088856",
+      "sha256": "d4790193feb507bbb69a486386187ce20fcc17c9ae1653535413fb4dbfafc26d",
       "status": "verified",
       "cases": [
         {
@@ -2999,6 +2995,10 @@
         {
           "legacy_assertion": "pausa simulada por cuota y reanudación",
           "python_test": "test_tutorial_demo.py::test_complete_simulation_real_tests_pause_resume_and_preserving_retirement"
+        },
+        {
+          "legacy_assertion": "rutas de ficha: estado de spec y campos de tarea exigen confirmación y valores válidos",
+          "python_test": "test_parity_motor.py::test_spec_state_and_task_fields_need_confirmation_and_valid_values"
         },
         {
           "legacy_assertion": "el chat sembrado propone un cambio que se aplica sin IA",
@@ -3221,6 +3221,87 @@
         {
           "legacy_assertion": "todos llevan agente reviewer y tarea T-9",
           "python_test": "test_parity_providers.py::test_usage_stream_json_records_usage_and_live_activity"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/motorcfg.test.js",
+      "sha256": "eb030e9133e7496af3b10fdf2beff57ba3bb158e0400c36d0510a9924de1a8a2",
+      "status": "verified",
+      "cases": [
+        {
+          "legacy_assertion": "rechaza rutas fuera del motor y guarda con backup",
+          "python_test": "test_parity_motor.py::test_engine_files_reject_paths_outside_the_engine_and_save_with_backup"
+        },
+        {
+          "legacy_assertion": "replica: nuevo se copia, personalizado no se pisa sin permiso, y luego es actualizable",
+          "python_test": "test_parity_motor.py::test_replica_copies_new_keeps_customised_without_permission_and_then_updates"
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/poll.test.js",
+      "sha256": "114dc3cb847bc5d9babca7f7611fd0838f37a7095cde83888e977e79b506c288",
+      "status": "verified",
+      "cases": [
+        {
+          "legacy_assertion": "ejecuta cada tarea a su ritmo",
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
+        },
+        {
+          "legacy_assertion": "no solapa llamadas de una misma tarea",
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
+        },
+        {
+          "legacy_assertion": "no corre con la pestaña oculta y no deja temporizadores",
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
+        },
+        {
+          "legacy_assertion": "tarea inactiva no se ejecuta; quitar y tocar",
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
+        },
+        {
+          "legacy_assertion": "un fallo en la tarea no detiene el bucle",
+          "python_test": "test_parity_frontend.py::test_shared_browser_case_passes_against_the_served_files",
+          "python_tests": [
+            "test_parity_frontend.py::test_python_panel_serves_the_same_browser_modules"
+          ],
+          "note": "Equivalente: codigo de navegador compartido; el panel Python sirve sin cambios los modulos que usa este caso (y sus importaciones) y el caso pasa contra esos mismos archivos."
+        }
+      ]
+    },
+    {
+      "path": "engine/tests/quitar-proyecto.test.js",
+      "sha256": "035fb8d788a915924c6bc2411d073535488b35db2bc9c92dfa9018a289e7593c",
+      "status": "verified",
+      "cases": [
+        {
+          "legacy_assertion": "exige token, confirmación y un proyecto registrado",
+          "python_test": "test_parity_motor.py::test_remove_project_requires_token_confirmation_and_a_registered_project"
+        },
+        {
+          "legacy_assertion": "un proyecto con el motor en marcha no se quita",
+          "python_test": "test_parity_motor.py::test_project_with_the_engine_running_is_not_removed"
+        },
+        {
+          "legacy_assertion": "quitar deja el registro sin el proyecto, con copia, y conserva los ficheros",
+          "python_test": "test_parity_motor.py::test_remove_leaves_the_registry_without_the_project_with_a_copy_and_keeps_the_files"
         }
       ]
     }

@@ -96,6 +96,11 @@ Una pequeña librería para gestionar una lista de compras.
 ## Fuera de alcance
 Usuarios, sincronización y precios.
 `,
+  '02_Requisitos_y_Consultoria/inputs_cliente/2026-01-01_notas-reunion.md': `# Notas de la reunión con el cliente
+
+- Quiere una lista de compras sencilla: añadir y quitar productos con cantidad.
+- Se comentó (sin decidir) si se podrían restar productos con cantidades negativas.
+`,
   'wiki/contexto/lista-de-compras.md': `# Contexto: lista de compras
 
 Los productos repetidos se suman: añadir «leche» dos veces deja una sola línea con la cantidad total.
@@ -365,8 +370,15 @@ async function simularEtapa(home, etapa) {
   }
   if (etapa === 'reanudar') {
     if (s?.status !== 'pausada') throw new DemoError(409, 'No hay ninguna pausa que reanudar');
-    fs.rmSync(estadoFile(home), { force: true });
-    return { etapa, mensaje: 'Pausa resuelta. En un proyecto real comprobarías la cuota y relanzarías run.ps1.' };
+    escribirEstado(home, { ...s, status: 'en curso', resumed: true, pauseReason: undefined, pauseDetail: undefined });
+    return { etapa, mensaje: 'T-002 reanudada: sigue en la fase «build» donde se pausó. En un proyecto real comprobarías la cuota y relanzarías run.ps1.' };
+  }
+  if (etapa === 'todo') {
+    const m0 = readJson(marcaFile)?.motor ?? 0;
+    if (m0 >= MOTOR.length) throw new DemoError(409, 'T-001 ya está cerrada');
+    let r;
+    for (let k = m0; k < MOTOR.length; k++) r = await simularEtapa(home, 'siguiente');
+    return { ...r, etapa: 'todo', mensaje: 'Simuladas todas las etapas hasta el cierre de T-001.' };
   }
   if (etapa !== 'siguiente') throw new DemoError(400, 'Etapa desconocida');
   const i = Number.isInteger(marca.motor) ? marca.motor : 0;

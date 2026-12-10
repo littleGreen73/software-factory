@@ -39,10 +39,11 @@ function arbol(files, q) {
   return `<ul class="dtree">${pinta(raiz, '')}</ul>`;
 }
 
-function barra() {
+export function barraFormato() {
   const b = (c, l, t) => `<button class="btn sec sm" type="button" data-dfmt="${c}" title="${t}">${l}</button>`;
   return b('b', '<b>N</b>', 'Negrita') + b('i', '<i>C</i>', 'Cursiva') + b('h', 'H', 'Título') + b('ul', '• Lista', 'Lista') + b('code', '&lt;/&gt;', 'Código') + b('link', '[[ ]]', 'Enlace a otro documento') + b('task', '☐', 'Tarea');
 }
+const barra = barraFormato;
 
 function html() {
   const t = cur();
@@ -63,11 +64,14 @@ function html() {
     <div class="dmain"><div class="dtabs">${tabs}</div>${main}</div>${lateral}</div>`;
 }
 
+export function previaHTML(text) {
+  const { fm, body } = frontmatter(text);
+  return (fm.length ? `<div class="tbl"><table><tbody>${fm.map(([k, v]) => `<tr><th>${E(k)}</th><td>${E(v)}</td></tr>`).join('')}</tbody></table></div>` : '') + mdToHtml(body);
+}
 function previa() {
   const t = cur(), pv = $('dpv');
   if (!t || !pv) return;
-  const { fm, body } = frontmatter(t.text);
-  pv.innerHTML = (fm.length ? `<div class="tbl"><table><tbody>${fm.map(([k, v]) => `<tr><th>${E(k)}</th><td>${E(v)}</td></tr>`).join('')}</tbody></table></div>` : '') + mdToHtml(body);
+  pv.innerHTML = previaHTML(t.text);
 }
 
 function pinta() {
@@ -128,12 +132,16 @@ function cerrar(i) {
   S.tabs.splice(i, 1); S.active = Math.min(S.active >= i ? S.active - 1 : S.active, S.tabs.length - 1); if (S.active < 0 && S.tabs.length) S.active = 0;
   backs().then(pinta);
 }
-function formato(k) {
-  const ta = $('dta'), t = cur(); if (!ta || !t) return;
+// Aplica un formato Markdown a la selección de un textarea (lo usan Documentos y el editor del Motor)
+export function aplicarFormato(ta, k) {
   const a = ta.selectionStart, b = ta.selectionEnd, sel = ta.value.slice(a, b);
   const env = { b: ['**', '**', 'texto'], i: ['*', '*', 'texto'], code: ['`', '`', 'código'], link: ['[[', ']]', 'documento'], h: ['## ', '', 'Título'], ul: ['- ', '', 'elemento'], task: ['- [ ] ', '', 'tarea'] }[k];
-  const ins = env[0] + (sel || env[2]) + env[1];
-  ta.setRangeText(ins, a, b, 'select'); t.text = ta.value; ta.focus(); refrescarLigero();
+  if (!env) return;
+  ta.setRangeText(env[0] + (sel || env[2]) + env[1], a, b, 'select'); ta.focus();
+}
+function formato(k) {
+  const ta = $('dta'), t = cur(); if (!ta || !t) return;
+  aplicarFormato(ta, k); t.text = ta.value; refrescarLigero();
 }
 function refrescarLigero() {
   const t = cur(); if (!t) return;

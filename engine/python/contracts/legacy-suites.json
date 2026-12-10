@@ -19,13 +19,13 @@
   ],
   "counts": {
     "powershell": 21,
-    "node": 28
+    "node": 31
   },
   "suites": [
     {
       "path": "engine/tests/ampliacion.test.js",
       "kind": "node",
-      "sha256": "b7ce16965c5a604b59b33e3f110e09e9744e5d1059b21da3eb4390fed5408702",
+      "sha256": "1755baf2255ee629ff5c1d2faa964cbf0aa60d6e227731d310eb89f530e18b29",
       "assertions": [
         "docTitle: frontmatter titulo, luego H1, luego nombre",
         "dudaInfo: título, descripción (primera línea de texto) y origen",
@@ -534,7 +534,7 @@
     {
       "path": "engine/tests/methodology.test.js",
       "kind": "node",
-      "sha256": "af53dd630d26726404e6e8663bb47a8d970efc6eccdfed0f48543921d5218af0",
+      "sha256": "945b996a30cc2a2ed04f9f466ec9ab913576c81a327117ca70e9f758b75176d6",
       "assertions": [
         "ODD and BDD contracts preserve phase outcomes and single-line FR/SC parsing",
         "discard confirmation: cancel, blank, overlong and declined never authorize writes",
@@ -549,6 +549,22 @@
         "--test",
         "--test-timeout=120000",
         "{repo}\\engine\\tests\\methodology.test.js"
+      ],
+      "python_parity": "verified"
+    },
+    {
+      "path": "engine/tests/motorcfg.test.js",
+      "kind": "node",
+      "sha256": "eb030e9133e7496af3b10fdf2beff57ba3bb158e0400c36d0510a9924de1a8a2",
+      "assertions": [
+        "rechaza rutas fuera del motor y guarda con backup",
+        "replica: nuevo se copia, personalizado no se pisa sin permiso, y luego es actualizable"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\motorcfg.test.js"
       ],
       "python_parity": "verified"
     },
@@ -784,6 +800,25 @@
       "python_parity": "verified"
     },
     {
+      "path": "engine/tests/poll.test.js",
+      "kind": "node",
+      "sha256": "114dc3cb847bc5d9babca7f7611fd0838f37a7095cde83888e977e79b506c288",
+      "assertions": [
+        "ejecuta cada tarea a su ritmo",
+        "no solapa llamadas de una misma tarea",
+        "no corre con la pestaña oculta y no deja temporizadores",
+        "tarea inactiva no se ejecuta; quitar y tocar",
+        "un fallo en la tarea no detiene el bucle"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\poll.test.js"
+      ],
+      "python_parity": "verified"
+    },
+    {
       "path": "engine/tests/pr.tests.ps1",
       "kind": "powershell",
       "sha256": "2b7502568491353c06f474d89d4bdcff565af568dee28cd95abbe5b38f699dbf",
@@ -987,6 +1022,23 @@
         "-NonInteractive",
         "-File",
         "{repo}\\engine\\tests\\queue.tests.ps1"
+      ],
+      "python_parity": "verified"
+    },
+    {
+      "path": "engine/tests/quitar-proyecto.test.js",
+      "kind": "node",
+      "sha256": "035fb8d788a915924c6bc2411d073535488b35db2bc9c92dfa9018a289e7593c",
+      "assertions": [
+        "exige token, confirmación y un proyecto registrado",
+        "un proyecto con el motor en marcha no se quita",
+        "quitar deja el registro sin el proyecto, con copia, y conserva los ficheros"
+      ],
+      "command": [
+        "node",
+        "--test",
+        "--test-timeout=120000",
+        "{repo}\\engine\\tests\\quitar-proyecto.test.js"
       ],
       "python_parity": "verified"
     },
@@ -1241,7 +1293,7 @@
     {
       "path": "engine/tests/tutorial-demo.test.js",
       "kind": "node",
-      "sha256": "4738fbf952a8f71a3945a376aa7e4fd825fa5d3ddfd72a1b2bfa3046a6088856",
+      "sha256": "d4790193feb507bbb69a486386187ce20fcc17c9ae1653535413fb4dbfafc26d",
       "assertions": [
         "sin token no se puede crear ni borrar el demo",
         "crear: aparta el demo ajeno como respaldo y genera uno limpio registrado",
@@ -1249,6 +1301,7 @@
         "simular exige T-001 en la cola y solo funciona en el demo",
         "el motor simulado recorre build, review con fallos, corrección, tests reales y cierre con fusión local",
         "pausa simulada por cuota y reanudación",
+        "rutas de ficha: estado de spec y campos de tarea exigen confirmación y valores válidos",
         "el chat sembrado propone un cambio que se aplica sin IA",
         "regenerar deja el demo limpio otra vez",
         "borrar elimina la carpeta y el registro; un demo sin marca no se borra"

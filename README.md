@@ -1,6 +1,8 @@
 # factory-piloto · Software Factory local
 
-Convierte tareas escritas en un fichero en código revisado y probado: **tarea → spec → build (TDD) → review → tests → merge/PR**, con tres agentes de IA (Claude vía `claude -p`, login OAuth), trazabilidad completa y revisión humana para lo arriesgado.
+Convierte tareas escritas en un fichero en código revisado y probado: **tarea → spec → build (TDD) → review → tests → merge/PR**, con tres agentes de IA (spec_writer, builder y reviewer), trazabilidad completa y revisión humana para lo arriesgado. Por defecto usa Claude Code (`claude -p`, login OAuth); también admite Copilot y Codex por CLI y APIs directas de OpenAI, Anthropic, Gemini y DeepSeek.
+
+**Documentación en la web:** https://littlegreen73.github.io/software-factory/ (se publica sola desde `main`).
 
 ## Empezar en 5 minutos
 
@@ -26,6 +28,7 @@ Y abre `Abrir dashboard.bat` para seguirla (http://127.0.0.1:5680): pestañas **
 | [GUIA_CONFIGURACION.md](GUIA_CONFIGURACION.md) | Instalar, conectar la IA y conectar proyectos (nuevos o con repo) |
 | [GUIA_DISTRIBUCION.md](GUIA_DISTRIBUCION.md) | Issues y PR, CI de GitHub Actions, ZIP portable, instalacion y limites de recuperacion |
 | [PENDIENTES.md](PENDIENTES.md) | Hoja de ruta por fases y lo que falta |
+| [PLAN_MVP_HODIE_Y_PROVEEDORES.md](PLAN_MVP_HODIE_Y_PROVEEDORES.md) | Plan histórico (2026-10-30) del primer proyecto piloto y de los proveedores de IA |
 | `engine\prompts\CHANGELOG.md` | Versiones de los prompts de los agentes |
 
 ## Cómo está organizado
@@ -43,11 +46,20 @@ Y abre `Abrir dashboard.bat` para seguirla (http://127.0.0.1:5680): pestañas **
 
 ## Probar el motor
 
-Las suites están en `engine\tests\` (`guard`, `contract`, `resilience`, `pr`, `core`, `bridge`) y `node --test engine\tests\server.test.js engine\tests\estado.test.js engine\tests\contrast.test.js engine\tests\traza.test.js engine\tests\usage.test.js engine\tests\newproject.test.js engine\tests\live.test.js engine\tests\console.test.js engine\tests\objetos.test.js` para el panel (y `usage.tests.ps1`, `taskcontext.tests.ps1` y `shared.tests.ps1` entre las de PowerShell) (incluye el contraste WCAG de la paleta). Lánzalas **de una en una** (1–2 min cada una; no gastan cuota). La regresión con agentes reales (`engine\regression\regress.ps1`, ~12 min) sí gasta cuota: úsala al cambiar prompts, modelo o motor.
+Las pruebas están en `engine\tests\`: `*.test.js` para el panel y los scripts Node, y `*.tests.ps1` para el motor PowerShell. Ninguna llama a una IA real ni gasta cuota (usan CLI y proveedores falsos). Lánzalas **de una en una**, igual que la CI:
+
+```powershell
+Get-ChildItem engine\tests\*.test.js  | ForEach-Object { node --test --test-timeout=120000 $_.FullName }
+Get-ChildItem engine\tests\*.tests.ps1 | ForEach-Object { powershell -NoProfile -File $_.FullName }
+```
+
+Cada suite PowerShell tarda 1–2 min (la simulación de punta a punta `pilot-e2e`, bastante más). GitHub Actions ejecuta las mismas pruebas en Windows en cada PR y en cada push a `main` (`local-regression.yml`). La regresión con agentes reales (`engine\regression\regress.ps1`, ~12 min) sí gasta cuota: úsala al cambiar prompts, modelo o motor.
 
 ## Estado
 
-Fases A–E hechas (consistencia, recuperación de fallos, PR automático, prompts versionados y regresión, guías). Pendiente verificar con casos reales la pausa por cuota y el PR contra GitHub. Detalle en [PENDIENTES.md](PENDIENTES.md). n8n queda pospuesto (`npm install n8n` falla con npm 12); el workflow de ejemplo está en `engine\workflows\factory.json`.
+Versión del motor: **0.2.0-beta.1** (`engine\VERSION`). Beta local, monousuario y para Windows. Hechas las fases A–H del MVP; de v1.0 están cerradas F1 (estabilidad) y F2 (API directa), y F3–F5 (distribución, legal y piloto) avanzan en parte a la espera de pruebas reales y decisiones del titular. El detalle vigente está al principio de [PENDIENTES.md](PENDIENTES.md).
+
+**Motor en Python (en curso):** la migración se reactivó el 2026-12-09 y avanza en la rama `integracion/python-engine` (fases P0–P6 integradas; ahora se completa la paridad con este motor). Mientras no alcance el 100 % de paridad, el motor que se usa es el de PowerShell + Node de `main`. n8n queda como backlog opcional (`engine\workflows\factory.json`).
 
 ## Licencia
 

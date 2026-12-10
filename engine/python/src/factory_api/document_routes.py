@@ -122,3 +122,17 @@ def resolve_doubt(request: Request):
     return store_for(request, body.get("project")).resolve_doubt(
         body.get("ruta"), body.get("confirmar"),
     )
+
+
+@router.post("/api/specs/estado")
+def spec_state(request: Request):
+    body = request.state.body
+    return store_for(request, body.get("project")).change_spec_state(
+        body.get("ruta"), body.get("estado"), body.get("confirmar"))
+
+
+@router.post("/api/tareas/campo")
+def task_field(request: Request):
+    body = request.state.body
+    return store_for(request, body.get("project")).change_task_field(
+        body.get("ruta"), body.get("campo"), body.get("valor"), body.get("confirmar"))
