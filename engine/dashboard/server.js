@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createConsole } from './console.js';
 import * as mdStore from './mdstore.js';
+import * as motorCfg from './motorcfg.js';
 import * as chatStore from './chat.js';
 import { diagnostics } from './diagnostics.js';
 import { createIndexService } from './index-service.js';
@@ -30,7 +31,7 @@ const MAX_PAGE_SIZE = 100;
 const UPLOAD_EXT = new Set(['.md', '.txt', '.csv', '.json', '.pdf', '.docx', '.xlsx', '.pptx', '.png', '.jpg', '.jpeg']);
 const JS = 'text/javascript; charset=utf-8';
 const STATIC = {
-  '/tutorial.js': ['tutorial.js', JS], '/tutorial-model.js': ['tutorial-model.js', JS],
+  '/tutorial.js': ['tutorial.js', JS], '/tutorial-model.js': ['tutorial-model.js', JS], '/motor-ui.js': ['motor-ui.js', JS], '/quitar.js': ['quitar.js', JS], '/poll.js': ['poll.js', JS],
   '/': ['index.html', 'text/html; charset=utf-8'], '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/factory.css': ['factory.css', 'text/css; charset=utf-8'], '/app.js': ['app.js', JS], '/stages.js': ['stages.js', JS], '/nav.js': ['nav.js', JS], '/documentos.js': ['documentos.js', JS], '/chat-ui.js': ['chat-ui.js', JS],
   '/assembly.js': ['assembly.js', JS], '/design.js': ['design.js', JS], '/guide.js': ['guide.js', JS], '/md.js': ['md.js', JS], '/ui.js': ['ui.js', JS], '/estado.js': ['estado.js', JS], '/nuevo.js': ['nuevo.js', JS], '/live.js': ['live.js', JS], '/objetos.js': ['objetos.js', JS], '/ficha.js': ['ficha.js', JS], '/plegables.js': ['plegables.js', JS], '/consola.js': ['consola.js', JS], '/salida.js': ['salida.js', JS], '/proveedores.js': ['proveedores.js', JS], '/provconfig.js': ['provconfig.js', JS], '/editor.js': ['editor.js', JS], '/ia.js': ['ia.js', JS], '/prototipo': ['prototipo/index.html', 'text/html; charset=utf-8'], '/prototipo/apple': ['prototipo/apple.html', 'text/html; charset=utf-8'],
@@ -891,6 +892,17 @@ export function createServer(opts = {}) {
           if (!g) throw new HttpError(404, 'Guía desconocida');
           return json(res, 200, { titulo: g[1], markdown: readAll(path.join(guideDir, g[0])) });
         }
+        if (u.pathname.startsWith('/api/motor/')) {
+          const op = u.pathname.slice('/api/motor/'.length);
+          try {
+            if (op === 'lista') return json(res, 200, motorCfg.listar(root));
+            if (op === 'leer') return json(res, 200, motorCfg.leer(root, { tipo: u.searchParams.get('tipo'), rel: u.searchParams.get('rel') }));
+            if (op === 'replica') {
+              const reg = registry();
+              return json(res, 200, Object.keys(reg).filter(n => fs.existsSync(reg[n])).map(n => ({ proyecto: n, ficheros: motorCfg.estadoReplica(root, reg[n]) })));
+            }
+          } catch (e) { if (e instanceof motorCfg.MotorError) throw new HttpError(e.status, e.message); throw e; }
+        }
         throw new HttpError(404, 'No encontrado');
       }
       if (req.method === 'POST' && ['/api/proveedores/guardar', '/api/proveedores/borrar', '/api/proveedores/asignar', '/api/proveedores/proteger', '/api/proveedores/limites'].includes(u.pathname)) {
@@ -909,6 +921,26 @@ export function createServer(opts = {}) {
         if (u.pathname.endsWith('/check')) return json(res, 200, checkNew(body, projCtx()));
         return json(res, 201, await createProject(body, projCtx()));
       }
+      if (req.method === 'POST' && u.pathname === '/api/projects/quitar') {
+        checkWrite(req, res);
+        const body = await readBody(req, 4096);
+        const name = String(body.name || '');
+        const reg = registry();
+        if (!Object.hasOwn(reg, name)) throw new HttpError(404, 'Proyecto no registrado');
+        if (body.confirmar !== true) throw new HttpError(400, 'Falta la confirmación');
+        const stateText = readAll(path.join(reg[name], '.factory', 'state.json'));
+        if (stateText) {
+          let s = null; try { s = JSON.parse(stateText); } catch { throw new HttpError(503, 'state.json no válido: no se puede comprobar si el motor trabaja en este proyecto'); }
+          if (s && s.status && !['pausada', 'interrumpida'].includes(s.status)) throw new HttpError(409, 'El motor está trabajando en este proyecto: espera o págalo antes de quitarlo');
+        }
+        const copia = `${registryFile}.bak-${Date.now()}`;
+        fs.copyFileSync(registryFile, copia);
+        const { [name]: quitado, ...resto } = reg;
+        const tmp = `${registryFile}.tmp`;
+        fs.writeFileSync(tmp, JSON.stringify(resto, null, 2)); fs.renameSync(tmp, registryFile);
+        estadoCache.clear(); statusCache.clear(); documentIndex.invalidate();
+        return json(res, 200, { ok: true, nombre: name, carpeta: quitado, copiaRegistro: copia });
+      }
       if (req.method === 'POST' && u.pathname === '/api/chat/aplicar') {
         checkWrite(req, res);
         const body = await readBody(req, 4096);
@@ -924,6 +956,22 @@ export function createServer(opts = {}) {
         const body = await readBody(req, 4096);
         try { return json(res, 200, mdStore.resolverDuda(homeOf(body.project), body)); }
         catch (e) { if (e instanceof mdStore.MdError) throw new HttpError(e.status, e.message); throw e; }
+      }
+      if (u.pathname.startsWith('/api/motor/')) {
+        const op = u.pathname.slice('/api/motor/'.length);
+        try {
+          if (req.method === 'POST' && op === 'guardar') { checkWrite(req, res); return json(res, 200, motorCfg.guardar(root, await readBody(req, 400000))); }
+          if (req.method === 'POST' && op === 'replicar') { checkWrite(req, res); const b = await readBody(req, 65536); return json(res, 200, motorCfg.replicar(root, homeOf(b.project), b)); }
+        } catch (e) { if (e instanceof motorCfg.MotorError) throw new HttpError(e.status, e.message); throw e; }
+      }
+      if (req.method === 'POST' && ['/api/specs/estado', '/api/tareas/campo'].includes(u.pathname)) {
+        checkWrite(req, res);
+        const body = await readBody(req, 4096);
+        try {
+          const r = u.pathname === '/api/specs/estado' ? mdStore.cambiarEstadoSpec(homeOf(body.project), body) : mdStore.cambiarCampoTarea(homeOf(body.project), body);
+          estadoCache.clear(); statusCache.clear(); documentIndex.invalidate();
+          return json(res, 200, r);
+        } catch (e) { if (e instanceof mdStore.MdError) throw new HttpError(e.status, e.message); throw e; }
       }
       if (req.method === 'POST' && ['/api/md/nuevo', '/api/md/duplicar', '/api/md/renombrar'].includes(u.pathname)) {
         checkWrite(req, res);

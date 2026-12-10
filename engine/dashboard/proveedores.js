@@ -33,6 +33,19 @@ export function proveedoresHTML(consumo, project) {
       <div class="sub">El proveedor de cada rol y el respaldo por cuota se configuran en la sección Configuración. * Coste a precio de lista de la API: con suscripción o peticiones premium no es lo que pagas.</div></div>`;
 }
 
+let consumoAbierto = false;
+if (typeof document !== 'undefined') document.addEventListener('toggle', e => { if (e.target.id === 'consumo-ia') consumoAbierto = e.target.open; }, true);
+// Tarjeta plegable de consumo para Desarrollo y Diseño: una línea de resumen y, desplegada, el reparto completo
+export function consumoCardHTML(consumo, project) {
+  const ps = consumo?.porProveedor || [];
+  if (!consumo?.hayDatos || !ps.length) return `<div class="consumo consumo-vacio muted small"><b>IA</b> · Aún sin llamadas registradas.</div>`;
+  const total = ps.reduce((a, p) => a + p.llamadas, 0), q = cuota[project];
+  const coste = ps.reduce((a, p) => a + (p.costUSD || 0), 0), sinCoste = ps.some(p => p.sinCosteUSD);
+  const barra = `<span class="cs-bar" aria-hidden="true">${ps.map(p => `<i style="flex:${p.llamadas};background:${color(p.proveedor)}" title="${E(p.proveedor)}: ${p.llamadas}"></i>`).join('')}</span>`;
+  const cuotaChip = q && q.uso != null ? chip(`cuota ${q.limite === 'seven_day' ? 'semanal' : q.limite === 'five_hour' ? '5 h' : E(q.limite)} ${Math.round(q.uso * 100)} %`, q.uso >= 0.9 ? 'bad' : q.uso >= 0.75 ? 'warn' : '') : '';
+  return `<details class="consumo" id="consumo-ia"${consumoAbierto ? ' open' : ''}><summary><b>IA</b> · ${total} llamada${total === 1 ? '' : 's'} · ${formatCostUSD(coste, sinCoste)} ${barra} ${cuotaChip}</summary>${proveedoresHTML(consumo, project).replace('class="card pvcard"', 'class="pvcard"')}</details>`;
+}
+
     export const provCfg = {};
     export async function loadConfig(project) {
       try { provCfg[project] = await getJson(`/api/proveedores/config?project=${encodeURIComponent(project)}`); } catch (e) { provCfg[project] = { error: e.message, proveedor: 'claude', porRol: {}, respaldo: [], modelosRespaldo: {}, modelos: {}, propios: [], adaptadores: ['claude', 'copilot', 'codex', 'openai-api', 'anthropic-api', 'gemini-api', 'deepseek-api'], integrados: ['claude', 'copilot', 'codex'] }; }

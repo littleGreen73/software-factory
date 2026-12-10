@@ -11,3 +11,7 @@ engine/providers.json
 engine/python/.venv/
 engine/python/build/
 engine/python/src/*.egg-info/
+
+# Web de documentación generada (docs-site/build.mjs)
+/_site-src/
+/_site/

@@ -1,8 +1,9 @@
 // Barra de actividad en vivo (pestaña Desarrollo): qué hace el agente ahora mismo, no solo que giren las ruedas.
 // Lee /api/live cada 2 s mientras la pestaña está a la vista; el cronómetro corre en el cliente.
 import { $, E, chip, getJson, hace } from './ui.js';
+import { poll } from './poll.js';
 
-let timer = null, clock = null, current = null;
+let clock = null, current = null;
 const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const FRESCO_MS = 3 * 60 * 1000;   // sin eventos durante 3 min con la tarea «en curso»: se avisa de que puede estar atascado
 
@@ -47,17 +48,17 @@ function paint(l) {
   el.innerHTML = liveHTML(l);
   if (abierto) el.querySelector('details')?.setAttribute('open', '');
 }
-async function poll(project) {
+async function pollLive(project) {
   if (!project || !$('live-bar')) return;
   try { paint(await getJson(`/api/live?project=${encodeURIComponent(project)}`)); } catch { paint(null); }
 }
 
 // Se llama tras cada render de Desarrollo; con `project` vacío (otra pestaña) se detienen los temporizadores
 export function startLive(project) {
-  clearInterval(timer); clearInterval(clock); timer = clock = null;
+  poll.quitar('live'); clearInterval(clock); clock = null;
   if (!project || !$('live-bar')) return;
-  poll(project);
-  timer = setInterval(() => { if (!document.hidden) poll(project); }, 2000);
+  pollLive(project);
+  poll.registrar('live', 2000, () => !!$('live-bar'), () => pollLive(project));
   clock = setInterval(() => {
     document.querySelectorAll('.live-el').forEach(e => { e.textContent = mmss(Date.now() - Number(e.dataset.t0)); });
   }, 1000);

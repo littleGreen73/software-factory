@@ -569,7 +569,15 @@ El botón **Guía** (arriba a la derecha) abre esta guía y la de configuración
 - **Wiki.** Los chips con 0 notas salen atenuados con «+» para crear la primera. Todos abren el visor del wiki, que enseña el frontmatter como chips (las fuentes son enlaces), navega los `[[wikilinks]]` (si no existe la nota, ofrece crearla) y tiene «Editar» en cada página.
 - **Dudas.** El chip «! N dudas» abre la pestaña **Dudas** del visor: título, descripción, origen y enlace de cada nota de `revisar/`. «Marcar resuelta» pide confirmación, pone `estado: resuelta` y la mueve a `revisar/resueltas/`. En Documentos las dudas llevan la etiqueta *duda*, un aviso encima del documento y el filtro «Solo dudas».
 - **Selector de fase** con el mismo estilo que el selector de proyecto.
-- **Modo foco.** Pulsa una etapa del tren (o «Siguiente acción»): se oscurecen las demás tarjetas, la vía hasta esa etapa se ilumina y su tarjeta se centra y resalta. Un segundo clic abre su contenido (Requisitos → «Nuevo REQ», Wiki → visor…). Sale con Esc o clic fuera. La etapa que toca dice «Siguiente»; las posteriores, «Bloqueada por …». Con «reducir movimiento» el resalte es estático.
+
+### Avisos, tarjeta «Ahora», consola y tutorial
+- **Avisos en el menú lateral** (⚠ + número): Desarrollo (pausadas, bloqueos, cola con el motor parado), Diseño (dudas, specs en Borrador, tareas sin enviar) y Estado (fases con nivel malo o vencidas). Se cargan en segundo plano.
+- **Tarjeta «Ahora»** en Desarrollo: señales, tarea **reanudada** (franja verde con enlace a su ficha), actividad en vivo, cola y alertas. Al reanudar desaparece el aviso de pausa.
+- **Consola flotante:** el botón «Consola» del menú la despliega y solo se recoge al pulsarlo otra vez (o con Esc). La entrada de texto va dentro de la tarjeta.
+- **Ficha editable:** estado de la spec, prioridad/hotfix y dependencias de la tarea. **Backlog** es una subpestaña de Etapas.
+- **Tutorial interactivo:** panel flotante que se arrastra por la cabecera (se recuerda; doble clic lo restablece), se pliega o se cierra; «Saltar este paso» y «hasta el cierre» en las fases largas de la demo.
+- **Quitar un proyecto:** menú «Más» → «Quitar proyecto de la factoría…». Pide escribir el nombre y solo lo borra del registro (con copia `projects.json.bak-*`); el repo, la bóveda y las ramas siguen en disco y puede volver a adoptarse con «Nuevo proyecto». No se permite con el motor trabajando en él.
+- **Pestaña Motor** (grupo IA): edita agentes, skills, prompts y documentos maestros con control de versión y copia previa en `.factory/engine-backups`. «Replicar» compara con cada proyecto (nuevo / igual / actualizable / personalizado) y pide confirmación; lo personalizado solo se sobrescribe si lo marcas. Prompts y skills son globales y cada proyecto puede sobrescribirlos (`vault\prompts\<agente>.override.md`).- **Modo foco.** Pulsa una etapa del tren (o «Siguiente acción»): se oscurecen las demás tarjetas, la vía hasta esa etapa se ilumina y su tarjeta se centra y resalta. Un segundo clic abre su contenido (Requisitos → «Nuevo REQ», Wiki → visor…). Sale con Esc o clic fuera. La etapa que toca dice «Siguiente»; las posteriores, «Bloqueada por …». Con «reducir movimiento» el resalte es estático.
 
 ## 6c. Estado y auditoría dual (paso 5 de la bóveda)
 
@@ -657,7 +665,7 @@ La versión activa se lee de `engine/VERSION`, debe coincidir con `engine/packag
 
 ## 7. Costes y límites que conviene saber
 
-- **Cuota:** la factory usa tu suscripción de Claude. Cada tarea consume varias llamadas; muchas tareas seguidas pueden agotarla (queda pausada, no se pierde).
+- **Cuota:** la factory usa la cuenta del proveedor que configures (por defecto, tu suscripción de Claude). Cada tarea consume varias llamadas; muchas tareas seguidas pueden agotarla (queda pausada, no se pierde, o pasa al proveedor de respaldo si configuraste `ProviderFallback`). Pon topes en **Configuración → Límites de gasto** (sección 11).
 - **Una tarea a la vez por proyecto.** No hay ejecución en paralelo todavía.
 - **Sin remoto no hay PR:** el PR automático necesita que el repo tenga remoto de GitHub y que actives `AutoPR` en `factory.psd1`.
 - **La máquina importa:** en equipos con antivirus/EDR agresivo lanzar procesos tarda segundos; es normal que una tarea tarde más.
@@ -688,7 +696,7 @@ La versión activa se lee de `engine/VERSION`, debe coincidir con `engine/packag
 | Ver el contexto que reciben los agentes | `engine\scripts\factory.ps1 -Project x -Stage context` |
 | Ver el prompt resuelto de un agente | `engine\scripts\factory.ps1 -Project x -Stage prompt -Agent reviewer` |
 | Ver el estado de la tarea en curso | `engine\scripts\factory.ps1 -Project x -Stage status` |
-| Probar el motor | `engine\tests\<suite>.tests.ps1` (de una en una) y `node --test engine\tests\server.test.js engine\tests\estado.test.js engine\tests\contrast.test.js` (el panel) |
+| Probar el motor | `powershell -File engine\tests\<suite>.tests.ps1` y `node --test engine\tests\<suite>.test.js`, de una en una (todas: ver README, «Probar el motor») |
 | Regresión con agentes reales | `engine\regression\regress.ps1` |
 
 ## 10. Datos locales, búsquedas e historial

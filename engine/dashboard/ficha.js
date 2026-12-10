@@ -34,6 +34,23 @@ export const reqLink = r => {
   return `${mdLink(texto, r.md, r.linea, `Abrir ${r.id} en su documento`)}${r.titulo ? '' : ` ${chip('sin título', 'warn')}`}`;
 };
 
+// Selector segmentado (bajo|alto, normal|urgente…): cambia un campo del .md de una tarea pendiente sin abrirlo
+function segHTML(f, campo, opciones, actual, tip) {
+  return `<div class="seg" role="group" title="${tip}">${opciones.map(([valor, txt]) => `<button type="button" class="${valor === actual ? 'on' : ''}" aria-pressed="${valor === actual}" data-tcampo="${campo}" data-tvalor="${valor}" data-truta="${E(f.rel)}" data-tid="${E(f.id)}">${txt}</button>`).join('')}</div>`;
+}
+const puedeAjustar = f => !!f.rel && /tasks\/pending\//.test(f.rel) && !f.vuelta;
+const TIP_URGENTE = 'Urgente / hotfix salta la puerta de fase y de «Depende». Regulariza después la spec, la DEC y el REQ.';
+
+// Tarjeta «Ajustes»: riesgo, prioridad y tipo (solo tareas pendientes)
+function ajustesHTML(f) {
+  if (!puedeAjustar(f)) return '';
+  return `<div class="card"><div class="label">Ajustes de la tarea</div><dl class="fields">
+      <dt>Riesgo</dt><dd>${segHTML(f, 'riesgo', [['bajo', 'Bajo'], ['alto', 'Alto']], f.riesgo === 'alto' ? 'alto' : 'bajo', 'Alto = revisión humana: no se fusiona sola')}</dd>
+      <dt>Prioridad</dt><dd>${segHTML(f, 'prioridad', [['', 'Normal'], ['urgente', 'Urgente']], f.prioridadUrgente ? 'urgente' : '', TIP_URGENTE)}</dd>
+      <dt>Tipo</dt><dd>${segHTML(f, 'tipo', [['', 'Normal'], ['hotfix', 'Hotfix']], f.hotfix ? 'hotfix' : '', TIP_URGENTE)}</dd></dl>
+    <p class="muted small fnote">Urgente / hotfix salta la puerta de fase y de «Depende»; regulariza después spec, DEC y REQ. Edita el .md con copia de seguridad.</p></div>`;
+}
+
 function fichaTarea(f) {
   const malo = f.etapa === 'Bloqueada';
   const i = f.etapa === 'Hecha' ? PATH_TAREA.length - 1 : malo ? PATH_TAREA.indexOf('Review') : Math.max(0, PATH_TAREA.indexOf(f.etapa));
@@ -44,23 +61,29 @@ function fichaTarea(f) {
   const yaConCommits = puedeCerrar && f.commits.length > 0;
   const puedeDevolver = f.etapa === 'En cola' && f.origen === 'TEC' && !f.vuelta;
   const eventos = [...f.runs.map(r => ({ ts: r.ts, texto: `${r.agente}${r.reintento ? ' (reintento)' : ''} · ${r.proveedor && r.proveedor !== 'claude' ? r.proveedor + ' · ' : ''}${r.modelo} · ${r.seg} s · ${coste(r.costeUSD)}${r.error ? ' · con error' : ''}` })), ...f.commits.map(c => ({ ts: c.fecha, texto: `commit ${c.hash} · ${c.asunto}` }))].sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
+  const bt = (attr, txt, tip, cls = '') => `<button class="btn sm sec ${cls}" type="button" ${attr}="${E(f.id)}" title="${tip}">${txt}</button>`;
+  const barraEstado = puedeDescartar ? `<div class="actions estado">${puedeCerrar && !yaConCommits ? bt('data-cerrar', 'Marcar como hecha', 'Se hizo a mano o con otra herramienta: cuenta como hecha y no se ejecuta') : ''}${puedeEsperar ? bt('data-pausar', 'Poner en espera', f.etapa === 'En cola' ? 'Sigue en la cola, pero la factory no la coge hasta que la reanudes' : 'No saldrá marcada en «Enviar a Desarrollo» hasta que la reanudes') : ''}${puedeDevolver ? bt('data-devolver', 'Devolver al backlog', 'La saca de la cola y vuelve a «Sin enviar», lista para enviarla más adelante') : ''}${bt('data-descartar', 'Descartar', 'La quita de la cola y de «Enviar a Desarrollo»; se puede restaurar', 'danger')}</div>` : '';
+  const nota = t => (t ? `<div class="fnote">${t}</div>` : '');
+  const notaSpec = f.espera ? nota(`${E(f.espera)}. ${f.spec ? `<button class="btn sm sec" type="button" data-fco="spec_revision.md" data-fnota="sobre ${E(f.spec)}">Revisar la spec con IA</button>` : ''}`) : '';
+  const notaDepende = f.esperaDepende ? nota(`${E(f.esperaDepende)}. La factory no la coge hasta entonces.`) : '';
+  const notaFase = f.esperaFase ? nota(`${E(f.esperaFase)}. La factory no la coge hasta entonces.`) : '';
+  const lecturaAjustes = puedeAjustar(f) ? '' : `<dt>Riesgo</dt><dd>${f.riesgo === 'alto' ? chip('riesgo alto', 'warn') : f.riesgo ? chip('bajo') : '<span class="muted">—</span>'}</dd>${f.prioridadUrgente ? `<dt>Prioridad</dt><dd>${chip('urgente', 'warn')}</dd>` : ''}${f.hotfix ? `<dt>Tipo</dt><dd>${chip('hotfix', 'warn')}</dd>` : ''}`;
   return `${yaConCommits ? `<div class="warnbox"><b>Hay ${f.commits.length} commit(s) que citan ${E(f.id)}.</b> Puede que ya esté hecha fuera de la factory (revisa la tarjeta Commits). <button class="btn sm" type="button" data-cerrar="${E(f.id)}">Marcar como hecha</button></div>` : ''}${f.manual ? `<div class="warnbox"><b>Tarea manual (${E(f.entorno)}).</b> El TEC dice que se hace fuera de Windows o a mano: <b>la factory no la ejecuta</b>. Hazla tú y, cuando esté, ciérrala a mano (o descártala si ya no aplica).</div>` : ''}${enEspera ? `<div class="warnbox"><b>En espera.</b> ${f.sinEnviar ? 'Todavía no se ha enviado: no sale marcada en «Enviar a Desarrollo» hasta que la reanudes' : 'Sigue en la cola, pero la factory no la coge hasta que la reanudes'}${f.motivoEspera ? `. Motivo: ${E(f.motivoEspera)}` : ''}. <button class="btn sm" type="button" data-reanudar="${E(f.id)}">Reanudar</button></div>` : ''}${descartada ? `<div class="warnbox"><b>Descartada</b>${f.fechaDescarte ? ` el ${E(f.fechaDescarte)}` : ''}${f.motivo ? `: ${E(f.motivo)}` : ''}. No se envía a la factory ni cuenta en las specs. <button class="btn sm sec" type="button" data-restaurar="${E(f.id)}">Restaurar</button></div>` : sinEtapa ? `<div class="warnbox">Esta tarea está en el TEC pero todavía <b>no se ha enviado</b> a la cola de Desarrollo.</div>` : pathHTML(PATH_TAREA, i, malo)}
-    ${puedeDescartar ? `<div class="actions">${puedeCerrar && !yaConCommits ? `<button class="btn sm sec" type="button" data-cerrar="${E(f.id)}" title="Se hizo a mano o con otra herramienta: cuenta como hecha y no se ejecuta">Marcar como hecha</button>` : ''}${puedeEsperar ? `<button class="btn sm sec" type="button" data-pausar="${E(f.id)}" title="${f.etapa === 'En cola' ? 'Sigue en la cola, pero la factory no la coge hasta que la reanudes' : 'No saldrá marcada en «Enviar a Desarrollo» hasta que la reanudes'}">Poner en espera</button>` : ''}${puedeDevolver ? `<button class="btn sm sec" type="button" data-devolver="${E(f.id)}" title="La saca de la cola y vuelve a «Sin enviar», lista para enviarla más adelante">Devolver al backlog</button>` : ''}<button class="btn sm sec" type="button" data-descartar="${E(f.id)}" title="La quita de la cola y de «Enviar a Desarrollo»; se puede restaurar">Descartar esta tarea</button></div>` : ''}
-    ${f.esperaFase || f.esperaDepende ? `<div class="warnbox">${E([f.esperaFase, f.esperaDepende].filter(Boolean).join(' · '))}. La factory no la coge hasta entonces; para saltarse la regla, añade «prioridad: urgente» o «tipo: hotfix» al .md de la tarea (y regulariza después spec/DEC/REQ).</div>` : ''}${f.urgente ? '<div class="warnbox">Tarea rápida (urgente / hotfix): se salta la puerta de fase y de «Depende». Regulariza después la spec, la DEC y el REQ.</div>' : ''}
-${f.espera ? `<div class="warnbox">${E(f.espera)}. ${f.spec ? `<button class="btn sm sec" type="button" data-fco="spec_revision.md" data-fnota="sobre ${E(f.spec)}">Revisar la spec con IA</button>` : ''}</div>` : ''}
-    ${f.pausada ? `<div class="warnbox"><b>Pausada</b> en ${E(f.etapa)}: resuelve el motivo (cuota, sesión) y vuelve a lanzar la factory; reanuda donde se quedó.</div>` : ''}
+    ${f.pausada ?  `<div class="warnbox"><b>Pausada</b> en ${E(f.etapa)}: resuelve el motivo (cuota, sesión) y vuelve a lanzar la factory; reanuda donde se quedó.</div>` : ''}
     ${malo && f.bloqueo ? `<div class="warnbox"><b>Bloqueada.</b> <pre class="mini">${E(f.bloqueo)}</pre></div>` : ''}
     <div class="card"><dl class="fields">
-      <dt>Spec</dt><dd>${f.spec ? `${enlace('spec', f.spec)} <span class="muted">${E(f.specTitulo)}</span>${f.specEtapa ? ` ${chip(f.specEtapa, CLS[f.specEtapa] || '')}` : ''}` : '<span class="muted">sin spec</span>'}</dd>
-      <dt>Fase</dt><dd>${E(f.faseNombre || f.fase || '—')}</dd>
+      <dt>Spec</dt><dd>${f.spec ? `${enlace('spec', f.spec)} <span class="muted">${E(f.specTitulo)}</span>${f.specEtapa ? ` ${chip(f.specEtapa, CLS[f.specEtapa] || '')}` : ''}` : '<span class="muted">sin spec</span>'}${notaSpec}</dd>
+      <dt>Fase</dt><dd>${E(f.faseNombre || f.fase || '—')}${notaFase}</dd>
       <dt>Proceso</dt><dd>${miniVia(f, PATH_TAREA)} ${chip(f.etapa, CLS[f.etapa] || '')}${f.vuelta ? ` <span class="muted small">vuelta ${f.vuelta}</span>` : ''}</dd>
-      <dt>Riesgo</dt><dd>${f.riesgo === 'alto' ? chip('riesgo alto', 'warn') : f.riesgo ? chip('bajo') : '<span class="muted">—</span>'}</dd>
+      ${f.dependencias?.length ? `<dt>Depende de</dt><dd><ul class="reqs">${f.dependencias.map(d => `<li><button class="link" type="button" data-obj="task:${E(d.id)}">${E(d.id)}</button> ${chip(d.etapa, CLS[d.etapa] || '')}</li>`).join('')}</ul>${notaDepende}</dd>` : ''}
+      ${lecturaAjustes}
       ${f.proyecto ? `<dt>Proyecto</dt><dd>${E(f.proyecto)}</dd>` : ''}
       <dt>Origen</dt><dd>${f.origen === 'TEC' ? 'TEC (planificación)' : 'cola de Desarrollo'}</dd>
       <dt>Coste*</dt><dd>${coste(f.costeUSD, f.sinCosteUSD)}${f.llamadas ? ` <span class="muted small">· ${f.llamadas} llamada(s)${f.reintentos ? `, ${f.reintentos} reintento(s)` : ''}</span>` : ''}</dd>
       ${f.frs?.length ? `<dt>Requisitos (FR)</dt><dd><ul class="reqs">${f.frs.map(r => `<li>${reqLink(r)}</li>`).join('')}</ul></dd>` : ''}
       ${f.rfs?.length ? `<dt>Requisito (RF)</dt><dd><ul class="reqs">${f.rfs.map(r => `<li>${reqLink(r)}</li>`).join('')}</ul></dd>` : ''}
       <dt>Fichero</dt><dd>${fichero(f.ruta, f.rel)}</dd></dl></div>
+    ${ajustesHTML(f)}${barraEstado}
     <div style="height:10px"></div>
     ${f.hallazgos ? acc('t-hall', 'Revisión: hallazgos', chip(`${f.hallazgos.confirmados} confirmados`, f.hallazgos.confirmados ? 'bad' : 'ok'), hallazgosHTML(f.hallazgos)) : ''}
     ${acc('t-runs', 'Ejecuciones de agentes', `${chip(`${f.runs.length} de ${f.runsTotal ?? f.runs.length}`)} ${chip(coste(f.costeUSD, f.sinCosteUSD))}`, `${f.runsTotal > f.runs.length ? '<p class="muted small">Se muestran las últimas 100 ejecuciones. El historial completo se conserva en usage.jsonl.</p>' : ''}<table class="rel"><tbody>${f.runs.map(r => `<tr><td><b>${E(r.agente)}</b>${r.reintento ? ' <span class="muted small">reintento</span>' : ''}</td><td class="muted">${E(r.proveedor && r.proveedor !== 'claude' ? r.proveedor + ' · ' : '')}${E(r.modelo)}</td><td>${r.seg} s</td><td>${r.medido ? coste(r.costeUSD) : '<span class="muted small">coste desconocido</span>'}</td><td class="muted small">${E((r.ts || '').slice(5, 16).replace('T', ' '))}</td></tr>`).join('')}</tbody></table>`, !f.runs.length)}
@@ -69,12 +92,20 @@ ${f.espera ? `<div class="warnbox">${E(f.espera)}. ${f.spec ? `<button class="bt
     ${acc('t-tl', 'Línea de tiempo', chip(`${eventos.length} eventos`), `<ul class="tl">${eventos.map(e => `<li><span class="tm">${E((e.ts || '').slice(5, 16).replace('T', ' '))}</span><span>${E(e.texto)}</span></li>`).join('')}</ul>`, !eventos.length)}`;
 }
 
+function estadoSpecHTML(f) {
+  if (f.autogenerada || !f.rel) return '';
+  const nota = '<span class="muted small">El estado se cambia aquí con un botón; también puedes editar la línea «**Estado**:» directamente en el fichero. El .md solo hace falta tocarlo para cambiar la definición.</span>';
+  if (f.etapa === 'Borrador') return `<div class="warnbox">Esta spec está en <b>Borrador</b>: sus tareas esperan en la cola hasta que se apruebe. <div class="actions"><button class="btn sm" type="button" data-sestado="Aprobada" data-sruta="${E(f.rel)}" data-sid="${E(f.id)}">Aprobar spec</button><button class="btn sm sec" type="button" data-fco="spec_revision.md" data-fnota="sobre ${E(f.id)}">Revisar con IA en la consola</button></div>${nota}</div>`;
+  if (['Aprobada', 'En cola'].includes(f.etapa)) return `<div class="actions"><button class="btn sm sec" type="button" data-sestado="Borrador" data-sruta="${E(f.rel)}" data-sid="${E(f.id)}" title="Las tareas vuelven a esperar hasta que se apruebe de nuevo">Volver a Borrador</button> ${nota}</div>`;
+  return '';
+}
+
 function fichaSpec(f) {
   const i = Math.max(0, PATH_SPEC.indexOf(f.etapa));
   const t = f.tareas, hechas = t.filter(x => x.hecha).length;
   const cub = f.requisitos.filter(r => r.cubierto).length;
   return `${pathHTML(PATH_SPEC, i, false)}
-    ${f.etapa === 'Borrador' ? `<div class="warnbox">Esta spec está en <b>Borrador</b>: sus tareas esperan en la cola hasta que se apruebe. <button class="btn sm sec" type="button" data-fco="spec_revision.md" data-fnota="sobre ${E(f.id)}">Revisar con IA en la consola</button></div>` : ''}
+    ${estadoSpecHTML(f)}
     <div class="card"><dl class="fields">
       <dt>Fase</dt><dd>${E(f.faseNombre || f.fase || '—')}</dd>
       <dt>Requisito</dt><dd>${f.rfs?.length ? `<ul class="reqs">${f.rfs.map(r => `<li>${reqLink(r)}</li>`).join('')}</ul>` : '—'}</dd>
@@ -163,6 +194,28 @@ export function bindFicha(getProject, onChange, onConsola, refrescar = () => {})
         const o = (r.omitidas || [])[0];
         if (o) toast(`${o.id}: ${o.motivo}`, 'bad'); else toast(`${id} devuelta al backlog`);
         await refrescar(); if (!o) openFicha(trail.at(-1).kind, trail.at(-1).id, false);
+      } catch (err) { toast(err.message, 'bad'); }
+      return;
+    }
+    const se = e.target.closest('[data-sestado]');
+    if (se) {
+      const { sestado: estado, sruta: ruta, sid: id } = se.dataset;
+      if (!confirm(estado === 'Aprobada' ? `¿Aprobar ${id}? Sus tareas podrán entrar en la cola.` : `¿Volver ${id} a Borrador? Sus tareas esperarán hasta que se apruebe de nuevo.`)) return;
+      try {
+        await postJson('/api/specs/estado', { project: proyecto(), ruta, estado, confirmar: true });
+        toast(`${id}: ${estado}`);
+        await refrescar(); openFicha(trail.at(-1).kind, trail.at(-1).id, false);
+      } catch (err) { toast(err.message, 'bad'); }
+      return;
+    }
+    const tc = e.target.closest('[data-tcampo]');
+    if (tc) {
+      if (tc.classList.contains('on')) return;
+      const { tcampo: campo, tvalor: valor, truta: ruta, tid: id } = tc.dataset;
+      if (!confirm(campo === 'riesgo' ? `¿Cambiar el riesgo de ${id} a ${valor}? Se edita el .md de la tarea (con copia de seguridad).` : `¿${valor ? `Marcar ${id} como ${valor}` : `Quitar «${campo}» de ${id}`}? Se edita el .md de la tarea       (con copia de seguridad).`)) return;      try {
+        await postJson('/api/tareas/campo', { project: proyecto(), ruta, campo, valor, confirmar: true });
+        toast(`${id} actualizada`);
+        await refrescar(); openFicha(trail.at(-1).kind, trail.at(-1).id, false);
       } catch (err) { toast(err.message, 'bad'); }
       return;
     }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { confirmTaskDiscard } from '../dashboard/ui.js';
-import { designHTML, designStates } from '../dashboard/design.js';
+import { designHTML, designCabeceraHTML, designStates } from '../dashboard/design.js';
 import { destino } from '../dashboard/nav.js';
 import { OBJ, inPhase, objetosHTML, paginar, POR_PAGINA } from '../dashboard/objetos.js';
 
@@ -55,7 +55,7 @@ test('Design selector and chips carry phase; object counters and batch scope exc
   const d = { fase: 'F1', fases: [{ codigo: 'F0', nombre: 'Base' }, { codigo: 'F1', nombre: 'MVP' }],
     stages, siguiente: 'requisitos', docs: { propuestas: [], inputs: [], reqs: [], specs: [], tec: [], wiki: {}, dudas: 0 },
     cola: { pendientes: 1, hechas: 0, bloqueadas: 0 }, handoff: [] };
-  const html = designHTML(d);
+  const html = designCabeceraHTML(d) + designHTML(d);
   assert.match(html, /value="F1" selected/);
   assert.match(html, /data-go="tareas" data-filtro="En cola" data-fase="F1"/);
   assert.equal(designStates(d)[2], 'empty');
