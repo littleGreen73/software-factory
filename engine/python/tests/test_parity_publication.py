@@ -343,6 +343,7 @@ def test_publish_auto_merge_low_risk_enables_squash_auto_merge(tmp_path, monkeyp
 def test_publish_auto_merge_high_risk_stays_draft(tmp_path, monkeypatch):
     _, gh = run_auto(tmp_path, monkeypatch, "pub5", "alto", True)
     assert "--draft" in gh.created()[0] and not any(call[:2] == ["pr", "merge"] for call in gh.calls)
+    assert "**Riesgo:** alto" in gh.bodies[0]
 
 
 def test_publish_auto_merge_off_by_default_stays_draft(tmp_path, monkeypatch):

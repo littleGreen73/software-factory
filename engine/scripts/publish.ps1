@@ -95,7 +95,7 @@ foreach ($c in $cand) {
     if ($GitExit -ne 0) { Write-Host "ERROR ${id}: no se pudo empujar $($c.Branch): $($push.Trim())"; continue }
     Write-Host "Rama $($c.Branch) empujada"
     $body = "Generado por la Software Factory (tarea **$id**). **Requiere revisión humana antes de fusionar.**`n`n" +
-            "- **Tarea:** $titulo`n- **Spec:** $spec`n- **Riesgo:** bajo · revisión del reviewer OK · tests en verde antes de cerrar`n" +
+            "- **Tarea:** $titulo`n- **Spec:** $spec`n- **Riesgo:** $riesgo · revisión del reviewer OK · tests en verde antes de cerrar`n" +
             "- **Coste de agentes:** $llamadas llamada(s) · `$$('{0:N2}' -f $coste) de lista (con suscripción es una medida relativa)`n" +
             "- **Rama:** ``$($c.Branch)``, construida en un worktree aislado por el builder y revisada por el reviewer.`n"
     if ($base -ne $baseBranch) { $body += "`n**Apilado:** este PR se basa en ``$base``; fusiona primero el anterior (al borrar su rama GitHub reapunta este a ``$baseBranch``).`n" }

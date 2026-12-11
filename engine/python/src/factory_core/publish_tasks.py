@@ -184,7 +184,7 @@ def publish_tasks(target: Path, vault: Path, factory_dir: Path, config, publish:
         body = (f"Generado por la Software Factory (tarea **{task}**). "
                 "**Requiere revisión humana antes de fusionar.**\n\n"
                 f"- **Tarea:** {title}\n- **Spec:** {spec}\n"
-                "- **Riesgo:** bajo · revisión del reviewer OK · tests en verde antes de cerrar\n"
+                f"- **Riesgo:** {risk} · revisión del reviewer OK · tests en verde antes de cerrar\n"
                 f"- **Coste de agentes:** {calls} llamada(s) · ${cost:,.2f} de lista "
                 "(con suscripción es una medida relativa)\n"
                 f"- **Rama:** `{candidate.branch}`, construida en un worktree aislado por el builder "

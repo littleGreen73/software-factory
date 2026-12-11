@@ -5,11 +5,14 @@ $ErrorActionPreference = 'Stop'
 $f = Join-Path $PSScriptRoot 'factory.ps1'
 $engineDir = Split-Path $PSScriptRoot
 . (Join-Path $PSScriptRoot 'project.ps1')
-# Selector de motor por proyecto: Engine = 'py' en factory.psd1 delega toda la cola en el motor Python (factory_cli run).
-# Por defecto ('ps' o sin clave) sigue este script. No hay vuelta atrás silenciosa: si Python no está disponible, falla.
+# Selector de motor por proyecto: con 'py' la cola entera se delega en el motor Python (factory_cli run).
+# Sin clave Engine en factory.psd1 es 'py' si el proyecto está registrado y hay Python (Get-FactoryPython); si no, 'ps'.
+# Engine = 'ps' vuelve a este script. Un motor Python que falla no se sustituye por el de PowerShell.
 if ((Resolve-Project $Project).Engine -eq 'py') {
     if (Test-Path (Join-Path $Project 'factory.psd1')) { throw "Engine='py' necesita un proyecto registrado en projects.json (se recibió una ruta)." }
-    $python = if ($env:FACTORY_PYTHON) { $env:FACTORY_PYTHON } else { 'python' }
+    $python = Get-FactoryPython
+    if (-not $python) { $python = 'python' }
+    $env:PYTHONUTF8 = '1'   # sin esto las tildes salen rotas al redirigir la salida
     $source = Join-Path (Join-Path $engineDir 'python') 'src'
     $env:PYTHONPATH = if ($env:PYTHONPATH) { "$source$([IO.Path]::PathSeparator)$($env:PYTHONPATH)" } else { $source }
     $pyArgs = @('-m', 'factory_cli', '--engine', $engineDir)

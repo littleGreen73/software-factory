@@ -55,6 +55,24 @@ def test_run_script_delegates_py_projects_and_keeps_ps_as_the_default():
 
 
 @pytest.mark.skipif(POWERSHELL is None, reason="PowerShell no disponible")
+def test_without_engine_key_registered_projects_use_python_when_present(tmp_path):
+    home, registry = make_project(tmp_path)
+    env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
+    env.update(FACTORY_REGISTRY=str(registry), FACTORY_PYTHON=sys.executable)
+    command = f". '{ENGINE / 'scripts' / 'project.ps1'}'; (Resolve-Project '{{}}').Engine"
+
+    def engine_of(name):
+        done = subprocess.run([POWERSHELL, "-NoProfile", "-Command", command.format(name)],
+                              capture_output=True, text=True, env=env, timeout=120)
+        assert done.returncode == 0, done.stderr
+        return done.stdout.strip()
+    assert engine_of("proyecto") == "py"
+    assert engine_of(home) == "ps"  # por ruta: el motor Python necesita el nombre registrado
+    (home / "factory.psd1").write_text("@{ Engine = 'ps' }", encoding="utf-8")
+    assert engine_of("proyecto") == "ps"
+
+
+@pytest.mark.skipif(POWERSHELL is None, reason="PowerShell no disponible")
 def test_powershell_scripts_follow_the_selector(tmp_path):
     home, registry = make_project(tmp_path, "  Engine = 'py'\n")
     env = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}  # lo hereda de pwsh 7
