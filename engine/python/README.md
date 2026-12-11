@@ -840,13 +840,20 @@ del ensayo, **no** una decision definitiva de compatibilidad del producto.
 Referencia oficial:
 https://docs.python.org/3/using/windows.html#the-embeddable-package
 
-## Selector de motor por proyecto (lote 6)
+## Selector de motor por proyecto
 
-`factory.psd1` admite `Engine = 'ps'` (por defecto, PowerShell) o `Engine = 'py'` (Python); cualquier otro valor es un
-error. Con `Engine = 'py'`, `run.ps1` delega toda la cola en `python -m factory_cli run` (necesita el proyecto
-registrado en `projects.json`; usa `FACTORY_PYTHON` para elegir el intérprete) y propaga su código de salida; si Python
-no está disponible falla, sin volver al motor PowerShell en silencio. `factory.ps1` se niega a ejecutar las etapas del
-pipeline (`next` … `finish`) en esos proyectos para no mezclar dos motores sobre el mismo `state.json`; las etapas
-de texto (`context`, `prompt`, `chat`, `status`…) siguen funcionando. Revertir es cambiar la clave a `'ps'`.
-La producción sigue en PowerShell: ningún proyecto existente cambia hasta que su `factory.psd1` diga `py`.
-PowerShell no se retira en este lote.
+Sin clave `Engine`, un proyecto registrado en `projects.json` usa **Python** si existe `engine\python\.venv`
+(o está definida `FACTORY_PYTHON`); si no, o si se lanza por ruta, usa PowerShell. Para instalarlo:
+
+```powershell
+py -3.12 -m venv engine\python\.venv
+engine\python\.venv\Scripts\python.exe -m pip install -e engine\python
+```
+
+`Engine = 'ps'` en `factory.psd1` vuelve a PowerShell y `Engine = 'py'` exige Python; cualquier otro valor es un error.
+Con Python, `run.ps1` delega toda la cola en `python -m factory_cli run` y propaga su código de salida; si falla no se
+vuelve al motor PowerShell. `factory.ps1` se niega a ejecutar las etapas del pipeline (`next` … `finish`) en esos
+proyectos para no mezclar dos motores sobre el mismo `state.json` (afecta también a quien las llame por su cuenta, como
+el flujo de n8n); las etapas de texto (`context`, `prompt`, `chat`, `status`…) siguen funcionando.
+PowerShell todavía no se retira.
+
