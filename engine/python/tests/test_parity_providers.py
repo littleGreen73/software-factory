@@ -65,9 +65,9 @@ def fake_cli(monkeypatch, lines, record=None):
     """CLI falso: imprime las lineas dadas; opcionalmente anota sus argumentos reales."""
     script = "import sys\n" + "".join(f"print({line!r})\n" for line in lines)
 
-    def arguments(config, prompt_file, output_file, role):
+    def arguments(config, prompt_file, output_file, role, test_cmd=""):
         real = cli_arguments(config.model_copy(update={"executable": sys.executable}),
-                             prompt_file, output_file, role)
+                             prompt_file, output_file, role, test_cmd)
         if record is not None:
             record.append(real[1:])
         if config.kind == "codex":

@@ -186,7 +186,7 @@ def npm_native_binary(config: ProviderConfig, binary: str) -> str:
 
 
 def cli_arguments(config: ProviderConfig, prompt_file: Path, output_file: Path,
-                  role: str) -> list[str]:
+                  role: str, test_cmd: str = "") -> list[str]:
     binary = config.executable or shutil.which(config.kind)
     if not binary:
         raise ProviderPaused("auth", f"CLI {config.kind} no instalado")
@@ -195,13 +195,23 @@ def cli_arguments(config: ProviderConfig, prompt_file: Path, output_file: Path,
         raise ProviderFailure("Configura un ejecutable nativo; no se ejecutan shims shell ambiguos")
     if config.kind == "claude":
         allowed = "Read,Glob,Grep"
+        denied = "Bash,WebFetch,WebSearch,Agent,Task"
         if role in {"builder", "spec_writer"}:
             allowed += ",Write,Edit"
+        if role == "builder":
+            # Como en PowerShell, salvo git add/commit: aqui confirma el motor. Lo no permitido se deniega.
+            allowed += ",Bash(git status:*),Bash(git diff:*)"
+            # La lista va separada por comas: un TestCmd con estos signos podria colar otra regla.
+            if test_cmd.strip() and not any(char in test_cmd for char in ",()\r\n"):
+                allowed += f",Bash({test_cmd.strip()}:*)"
+            denied = ",".join([*(f"Bash({name}:*)" for name in (
+                "git add", "git commit", "git push", "git merge", "git checkout", "git switch",
+                "git reset", "git branch", "git worktree", "curl", "wget", "powershell", "cmd")),
+                "WebFetch", "WebSearch", "Agent", "Task"])
         return [binary, "-p", "--output-format", "stream-json", "--verbose",
                 "--model", config.model, "--no-session-persistence", "--setting-sources", "",
                 "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}',
-                "--allowedTools", allowed, "--disallowedTools",
-                "Bash,WebFetch,WebSearch,Agent,Task"]
+                "--allowedTools", allowed, "--disallowedTools", denied]
     if config.kind == "codex":
         sandbox = "workspace-write" if role in {"builder", "spec_writer"} else "read-only"
         return [binary, "exec", "--json", "--skip-git-repo-check", "-m", config.model,
@@ -345,7 +355,8 @@ def invoke_cli(config: ProviderConfig, tools: WorkspaceTools, prompt: str,
         root = Path(directory)
         prompt_file, output_file = root / "prompt.txt", root / "result.txt"
         prompt_file.write_text(prompt, encoding="utf-8")
-        args = cli_arguments(config, prompt_file, output_file, invocation.role)
+        args = cli_arguments(config, prompt_file, output_file, invocation.role,
+                             invocation.config.TestCmd)
         environment = config.child_environment()
         reservation = invocation.reserve()
         start = time.monotonic()
