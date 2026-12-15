@@ -218,7 +218,7 @@ Después, **rellena** (esto es lo que hace que la factory trabaje siempre igual)
 
 ## 5. Conectar un proyecto que ya tiene código
 ```bash
-powershell -File engine\scripts\new-project.ps1 -Name orbitex -TargetRepo "C:\ruta\a\mi\repo" -TestCmd "pytest"
+powershell -File engine\scripts\new-project.ps1 -Name cliente-piloto -TargetRepo "C:\ruta\a\mi\repo" -TestCmd "pytest"
 ```
 - `-TargetRepo` acepta una ruta local o una URL de git. Se **clona** en `target\`: la factory trabaja en ese clon, con ramas `factory/<id>`. **Tu repo original no se toca.**
 - El merge de riesgo bajo se hace **en el clon**. Para llevar los cambios a tu repo real: `git pull` desde el clon, o un PR **[pendiente, fase C]**.
