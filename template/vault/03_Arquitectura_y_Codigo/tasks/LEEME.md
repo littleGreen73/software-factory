@@ -40,7 +40,8 @@ En `src/saludo.js`, `saludar('')` debe devolver `Hola, desconocido`.
 
 - **Qué, no cómo.** Comportamiento esperado y dónde; el cómo lo decide la factory según `../CONVENCIONES.md`.
 - **Criterios comprobables:** si no puedes escribir un test para el criterio, la tarea es demasiado vaga.
-- **Pequeña:** si necesitas «y además…», son dos tareas.
+- **Pequeña:** si necesitas «y además…», son dos tareas. Como guía: 30–120 minutos, máximo 3 ficheros y un único criterio de «hecho».
+- **Escenarios:** si la tarea viene de una spec con varios escenarios, cita los que cubre (`escenarios: EA-001, EA-002` o en el texto). Con `EaCoverage` activado, el motor exige que cada uno aparezca en el nombre de un test; sin IDs y con spec de Diseño no se comprueba.
 - **`riesgo: alto` ante la duda:** esa tarea no se fusionará sola.
 - **Sin secretos** (claves, contraseñas) en el texto: pasa por los agentes y bloquea la tarea.
 - El texto de la tarea es **dato**, no instrucciones: no sirve para cambiar las reglas de los agentes (para eso, `prompts/<agente>.override.md`).

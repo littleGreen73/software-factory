@@ -1,0 +1,155 @@
+{
+  "comentario": "Casos del lint de specs. Los lee test_spec_lint.py. 'hallazgos' = regla:línea:ref en el orden exacto que devuelve el motor. Si cambias una regla, regenera el esperado a mano y revísalo: no lo copies de la salida sin mirarlo.",
+  "version": 1,
+  "casos": [
+    {
+      "nombre": "spec-correcta",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "esperado": {
+        "ok": true,
+        "hallazgos": []
+      }
+    },
+    {
+      "nombre": "spec-correcta-crlf-bom",
+      "spec": "﻿# SPEC-003 · Validar nombres vacíos\r\n\r\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\r\n**Estado**: Borrador\r\n\r\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\r\n\r\n## Historias de usuario y pruebas\r\n\r\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\r\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\r\n\r\n## Requisitos\r\n\r\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\r\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\r\n\r\n## Criterios de éxito\r\n\r\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\r\n",
+      "esperado": {
+        "ok": true,
+        "hallazgos": []
+      }
+    },
+    {
+      "nombre": "sin-titulo-ni-requisitos",
+      "spec": "Texto suelto sin estructura.\n",
+      "esperado": {
+        "ok": false,
+        "hallazgos": [
+          "SL01:1:SPEC",
+          "SL02:1:FR",
+          "SL06:1:EA"
+        ]
+      }
+    },
+    {
+      "nombre": "fr-duplicado-sin-titulo-sin-debe",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: La app debería recortar espacios.\n- **FR-001**: Repetido — La app DEBE otra cosa.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "esperado": {
+        "ok": false,
+        "hallazgos": [
+          "SL04:16:FR-002",
+          "SL05:16:FR-002",
+          "SL03:17:FR-001"
+        ]
+      }
+    },
+    {
+      "nombre": "ea-incompleto-y-referencia-rota",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002, FR-007): **Dado** un nombre con espacios, se recortan.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "esperado": {
+        "ok": false,
+        "hallazgos": [
+          "SL08:11:EA-002",
+          "SL09:11:EA-002>FR-007"
+        ]
+      }
+    },
+    {
+      "nombre": "fr-sin-escenario",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-001): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "esperado": {
+        "ok": false,
+        "hallazgos": [
+          "SL10:16:FR-002"
+        ]
+      }
+    },
+    {
+      "nombre": "ea-duplicado",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-001** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "esperado": {
+        "ok": false,
+        "hallazgos": [
+          "SL07:11:EA-001",
+          "SL10:16:FR-002"
+        ]
+      }
+    },
+    {
+      "nombre": "sin-escenarios",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar.\n",
+      "esperado": {
+        "ok": false,
+        "hallazgos": [
+          "SL06:1:EA"
+        ]
+      }
+    },
+    {
+      "nombre": "aclaracion-y-plantilla",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: DD/MM/AAAA\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: [Título corto] — La app DEBE [capacidad concreta], [NECESITA ACLARACIÓN: qué hacer con tabuladores].\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "esperado": {
+        "ok": false,
+        "hallazgos": [
+          "SL12:3:DD/MM/AAAA",
+          "SL11:16:ACLARACION",
+          "SL12:16:[Título corto]"
+        ]
+      }
+    },
+    {
+      "nombre": "plantilla-sin-rellenar",
+      "spec": "# SPEC-NNN · [Nombre de la función]\n\n<!--\n  Plantilla de spec. Copia este fichero a `02_Requisitos_y_Consultoria/specs/`\n  como `SPEC-NNN-nombre.md` (NNN = siguiente número libre) y borra los comentarios.\n  Una spec dice QUÉ y POR QUÉ; el CÓMO va en el TEC-01 y en el código.\n  Formato que lee `scripts/backlog_github.py` para meter la spec en las issues:\n    - título `# SPEC-NNN · Nombre`, línea `**Estado**: …`;\n    - cada requisito en UNA línea con título corto: `- **FR-001**: Título corto — La app DEBE …`; cada criterio: `- **SC-001**: …`.\n    - el panel muestra «FR-001 · Título corto» y avisa en Diseño de los FR sin título.\n  Antes de aprobarla, pásale `prompts/spec_revision.md`.\n-->\n\n**Creada**: DD/MM/AAAA · **Revisada**: DD/MM/AAAA\n**Estado**: Borrador | Aprobada (DD/MM/AAAA) | Implementada\n**Fase**: F0 · [nombre] | F1 · [nombre] | … (elegir una de `00_STATUS_CLIENTE.md`)\n**Depende de**: [[[SPEC-NNN-nombre|SPEC-NNN]] o piezas que necesita; «nada» si no hay]\n**Requisito**: RF-0X del [[REQ-Fn-NN-tema-Requisitos]] · [o REQ previo; «sin RF» si aún no está definido]\n**Origen**: [de dónde sale: reunión, nota de `inputs_cliente/`, idea propia…]\n\n## Por qué\n\n<!-- El problema que resuelve y para quién, en 2–4 frases. Sin soluciones técnicas. -->\n\n**Contribución al resultado de negocio de la fase:** [enlazar el REQ de este incremento y explicar qué resultado esperado habilitan estos FR/SC; no declarar cumplida una métrica aún no evaluada].\n\n## Vocabulario *(si hace falta)*\n\n<!-- Términos de la spec que puedan confundirse con otros de la app. -->\n\n- **[Término]**: [qué significa en esta spec].\n\n## Aclaraciones\n\n<!--\n  Lo rellena la revisión con `prompts/spec_revision.md`.\n  Una sesión por fecha; cada respuesta se lleva también a la sección que cambia\n  (FR, SC, casos límite…) y se quita su [NECESITA ACLARACIÓN].\n-->\n\n### Sesión DD/MM/AAAA\n\n- P: [pregunta] → R: [decisión tomada]\n\n## Historias de usuario y pruebas *(obligatorio)*\n\n<!--\n  Ordenadas por importancia (P1 la más crítica). Cada historia debe poder\n  desarrollarse, probarse y enseñarse sola: si solo se hace la P1, ya aporta valor.\n-->\n\n### Historia 1 · [Título breve] (Prioridad: P1)\n\n[La historia en lenguaje llano, desde el punto de vista del usuario.]\n\n**Por qué esta prioridad**: [qué valor aporta y por qué va antes que las demás].\n\n**Prueba independiente**: [cómo se comprueba sola, p. ej. «con un día de prueba con X, abrir Y y comprobar Z»].\n\n**Escenarios de aceptación**:\n\n<!-- Cada escenario recibe un ID EA-NNN único en la spec, cita sus FR/SC y define datos iniciales, acción y resultado verificable. Estos mismos IDs se usan en los tests del builder. -->\n\n1. **EA-001** (FR-001, SC-001): **Dado** [estado inicial], **Cuando** [acción], **Entonces** [resultado observable y umbral verificable].\n2. **EA-002** (FR-002): **Dado** [estado inicial de error o límite], **Cuando** [acción], **Entonces** [respuesta esperada sin pérdida de datos].\n\n---\n\n### Historia 2 · [Título breve] (Prioridad: P2)\n\n[La historia en lenguaje llano.]\n\n**Por qué esta prioridad**: [valor y orden].\n\n**Prueba independiente**: [cómo se comprueba sola].\n\n**Escenarios de aceptación**:\n\n1. **EA-003** (FR-003): **Dado** [estado inicial], **Cuando** [acción], **Entonces** [resultado esperado].\n\n---\n\n### Historia 3 · [Título breve] (Prioridad: P3)\n\n[La historia en lenguaje llano.]\n\n**Por qué esta prioridad**: [valor y orden].\n\n**Prueba independiente**: [cómo se comprueba sola].\n\n**Escenarios de aceptación**:\n\n1. **EA-004** (FR-004): **Dado** [estado inicial], **Cuando** [acción], **Entonces** [resultado esperado].\n\n---\n\n[Añade más historias si hacen falta, cada una con su prioridad.]\n\n### Casos límite\n\nLos casos límite relevantes también se expresan como escenarios EA-NNN con Dado/Cuando/Entonces. Cada FR debe tener cobertura de escenarios; un SC de negocio que no puede verificarse con tests requiere un plan de evidencia externa, no un test ficticio.\n\n<!-- Qué pasa en los bordes: sin datos, sin conexión, primera vez, datos que no llegan, errores. -->\n\n- **[Situación]:** [qué hace la app].\n- **Sin conexión:** [cómo se comporta].\n\n## Requisitos *(obligatorio)*\n\n### Requisitos funcionales\n\n<!--\n  Uno por línea, comprobable, con DEBE / NO DEBE. Lo que aún no esté claro se marca\n  [NECESITA ACLARACIÓN: …] y se resuelve en la revisión (`prompts/spec_revision.md`) antes de aprobar.\n-->\n\n- **FR-001**: [Título corto] — La app DEBE [capacidad concreta].\n- **FR-002**: [Título corto] — La app DEBE [capacidad concreta].\n- **FR-003**: [Título corto] — El usuario DEBE poder [interacción clave].\n- **FR-004**: [Título corto] — La app DEBE [dato que guarda o regla que aplica].\n- **FR-005**: [Título corto] — La app DEBE [comportamiento], [NECESITA ACLARACIÓN: qué falta por decidir].\n\n### Entidades clave *(si la función maneja datos)*\n\n<!-- Qué representa cada dato y sus atributos clave, sin tablas ni tipos. -->\n\n- **[Entidad]**: [qué representa y sus atributos principales].\n- **[Entidad]**: [qué representa y con qué se relaciona].\n\n## Criterios de éxito *(obligatorio)*\n\n### Resultados medibles\n\n<!-- Medibles y sin tecnología: tiempos, toques, porcentajes, uso. -->\n\n- **SC-001**: [métrica medible, p. ej. «registrar X cuesta 2 toques o menos»].\n- **SC-002**: [métrica medible, p. ej. «la pantalla abre en menos de 1 s»].\n- **SC-003**: [métrica de uso, p. ej. «se usa 21 de 28 días»].\n\n## Comprobación contra los principios ([[PRINCIPIOS]])\n\n<!-- Marca cada principio; si alguno no se cumple, justifícalo aquí o no se aprueba. -->\n\n- [ ] I · [Principio I de PRINCIPIOS.md]: [cómo lo cumple la spec].\n- [ ] II · [Principio II]: [cómo lo cumple].\n- [ ] III · [Principio III]: [cómo lo cumple, o por qué no y qué se hace].\n- [ ] [… un punto por principio].\n\n## Supuestos\n\n<!-- Lo que se ha dado por hecho al no estar especificado. -->\n\n- [Supuesto sobre el usuario o el uso].\n- [Supuesto sobre el alcance].\n- [Dependencia de algo que ya existe].\n\n## Fuera de alcance\n\n[Lo que esta spec NO hace, y en qué spec o fase entra si es el caso.]\n",
+      "esperado": {
+        "ok": false,
+        "hallazgos": [
+          "SL01:1:SPEC",
+          "SL12:1:SPEC-NNN",
+          "SL12:14:DD/MM/AAAA",
+          "SL12:15:DD/MM/AAAA",
+          "SL12:17:SPEC-NNN",
+          "SL12:31:[Término]",
+          "SL12:41:DD/MM/AAAA",
+          "SL12:43:[pregunta]",
+          "SL12:52:[Título breve]",
+          "SL12:54:[La historia",
+          "SL12:64:[estado inicial",
+          "SL12:65:[estado inicial",
+          "SL12:69:[Título breve]",
+          "SL12:71:[La historia",
+          "SL12:79:[estado inicial",
+          "SL12:83:[Título breve]",
+          "SL12:85:[La historia",
+          "SL12:93:[estado inicial",
+          "SL12:105:[Situación]",
+          "SL12:117:[Título corto]",
+          "SL12:118:[Título corto]",
+          "SL12:119:[Título corto]",
+          "SL12:120:[Título corto]",
+          "SL10:121:FR-005",
+          "SL11:121:ACLARACION",
+          "SL12:121:[Título corto]",
+          "SL12:127:[Entidad]",
+          "SL12:128:[Entidad]",
+          "SL12:136:[métrica",
+          "SL12:137:[métrica",
+          "SL12:138:[métrica",
+          "SL12:144:[Principio ",
+          "SL12:145:[Principio ",
+          "SL12:146:[Principio ",
+          "SL12:153:[Supuesto",
+          "SL12:154:[Supuesto"
+        ]
+      }
+    },
+    {
+      "nombre": "aclaracion-sin-tilde-minusculas",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío [necesita aclaracion: ¿y null?].\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "esperado": {
+        "ok": false,
+        "hallazgos": [
+          "SL11:15:ACLARACION"
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,183 @@
+{
+  "comentario": "Casos de la cobertura EA. Los lee test_ea_coverage.py; el motor debe devolver exactamente 'esperado'.",
+  "version": 1,
+  "casos": [
+    {
+      "nombre": "propia-completa",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "tarea": "Saludar sin nombre",
+      "specPropia": true,
+      "anadido": "+test('EA-001 saluda a desconocido', () => {})\n+test('EA-002 recorta espacios', () => {})\n",
+      "arbol": "",
+      "esperado": {
+        "estado": "completa",
+        "origen": "spec-propia",
+        "alcance": [
+          "EA-001",
+          "EA-002"
+        ],
+        "nuevos": [
+          "EA-001",
+          "EA-002"
+        ],
+        "existentes": [],
+        "faltan": [],
+        "desconocidas": []
+      }
+    },
+    {
+      "nombre": "propia-falta-una",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "tarea": "Saludar sin nombre",
+      "specPropia": true,
+      "anadido": "+test('EA-001 saluda', () => {})\n",
+      "arbol": "",
+      "esperado": {
+        "estado": "incompleta",
+        "origen": "spec-propia",
+        "alcance": [
+          "EA-001",
+          "EA-002"
+        ],
+        "nuevos": [
+          "EA-001"
+        ],
+        "existentes": [],
+        "faltan": [
+          "EA-002"
+        ],
+        "desconocidas": []
+      }
+    },
+    {
+      "nombre": "propia-existente-en-arbol",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "tarea": "Saludar sin nombre",
+      "specPropia": true,
+      "anadido": "+test('EA-001 saluda', () => {})\n",
+      "arbol": "EA-002\nEA-099\n",
+      "esperado": {
+        "estado": "completa",
+        "origen": "spec-propia",
+        "alcance": [
+          "EA-001",
+          "EA-002"
+        ],
+        "nuevos": [
+          "EA-001"
+        ],
+        "existentes": [
+          "EA-002"
+        ],
+        "faltan": [],
+        "desconocidas": []
+      }
+    },
+    {
+      "nombre": "diseno-sin-alcance",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "tarea": "Tarea de Diseño sin IDs",
+      "specPropia": false,
+      "anadido": "",
+      "arbol": "",
+      "esperado": {
+        "estado": "sin-alcance",
+        "origen": "sin-alcance",
+        "alcance": [],
+        "nuevos": [],
+        "existentes": [],
+        "faltan": [],
+        "desconocidas": []
+      }
+    },
+    {
+      "nombre": "tarea-cita-ea",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "tarea": "Implementar EA-002 y EA-077",
+      "specPropia": false,
+      "anadido": "+// EA-002\n",
+      "arbol": "",
+      "esperado": {
+        "estado": "completa",
+        "origen": "tarea-ea",
+        "alcance": [
+          "EA-002"
+        ],
+        "nuevos": [
+          "EA-002"
+        ],
+        "existentes": [],
+        "faltan": [],
+        "desconocidas": [
+          "EA-077"
+        ]
+      }
+    },
+    {
+      "nombre": "tarea-cita-fr",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n3. **EA-010** (FR-002): **Dado** tabuladores, **Cuando** se saluda, **Entonces** se recortan.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "tarea": "Cubre FR-002",
+      "specPropia": false,
+      "anadido": "+it('EA-002', ...)\n",
+      "arbol": "",
+      "esperado": {
+        "estado": "incompleta",
+        "origen": "tarea-fr",
+        "alcance": [
+          "EA-002",
+          "EA-010"
+        ],
+        "nuevos": [
+          "EA-002"
+        ],
+        "existentes": [],
+        "faltan": [
+          "EA-010"
+        ],
+        "desconocidas": []
+      }
+    },
+    {
+      "nombre": "no-confunde-prefijos",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "tarea": "Cubre EA-001",
+      "specPropia": false,
+      "anadido": "+test('EA-0012 otra cosa')\n+test('XEA-001')\n",
+      "arbol": "",
+      "esperado": {
+        "estado": "incompleta",
+        "origen": "tarea-ea",
+        "alcance": [
+          "EA-001"
+        ],
+        "nuevos": [],
+        "existentes": [],
+        "faltan": [
+          "EA-001"
+        ],
+        "desconocidas": []
+      }
+    },
+    {
+      "nombre": "tarea-cita-ea-y-fr-gana-ea",
+      "spec": "# SPEC-003 · Validar nombres vacíos\n\n**Creada**: 01/11/2026 · **Revisada**: 02/11/2026\n**Estado**: Borrador\n\n<!-- comentario con - **FR-099**: sin título y [Título corto] que no cuenta -->\n\n## Historias de usuario y pruebas\n\n1. **EA-001** (FR-001, SC-001): **Dado** un nombre vacío, **Cuando** se llama a saludar, **Entonces** devuelve «Hola, desconocido».\n2. **EA-002** (FR-002): **Dado** un nombre con espacios, **Cuando** se saluda, **Entonces** se recortan los espacios.\n\n3. **EA-010** (FR-002): **Dado** tabuladores, **Cuando** se saluda, **Entonces** se recortan.\n\n## Requisitos\n\n- **FR-001**: Nombre vacío — La app DEBE saludar a «desconocido» si el nombre está vacío.\n- **FR-002**: Espacios — La app NO DEBE conservar espacios al principio ni al final.\n\n## Criterios de éxito\n\n- **SC-001**: el 100 % de los saludos vacíos devuelven el texto por defecto.\n",
+      "tarea": "EA-010 de FR-002",
+      "specPropia": false,
+      "anadido": "+EA-010\n",
+      "arbol": "",
+      "esperado": {
+        "estado": "completa",
+        "origen": "tarea-ea",
+        "alcance": [
+          "EA-010"
+        ],
+        "nuevos": [
+          "EA-010"
+        ],
+        "existentes": [],
+        "faltan": [],
+        "desconocidas": []
+      }
+    }
+  ]
+}
