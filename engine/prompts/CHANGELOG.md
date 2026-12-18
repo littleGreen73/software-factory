@@ -4,6 +4,12 @@ Cada prompt base lleva su versión en la primera línea (`<!-- prompt-version: X
 
 Un proyecto puede **añadir** ajustes (nunca quitar reglas) con `vault\prompts\<agente>.override.md`; se anexan al final del prompt base.
 
+## Spec writer 1.1.0 · Builder 1.3.0 · 2026-11-03 (huecos ASDD)
+- Spec writer: si recibe `=== FALLOS DE LA SPEC (lint del motor) ===` corrige la misma spec en el sitio y repite su ruta en `SPEC:`; la spec debe pasar el lint determinista (`engine\rules\spec-lint.json`: título, FR con título y DEBE, EA con Dado/Cuando/Entonces, FR cubiertos, sin `[NECESITA ACLARACIÓN]` ni marcadores de plantilla). Lo activa `SpecLint = 'avisar'|'bloquear'` (por defecto `'no'`).
+- Builder: cada EA de su alcance debe aparecer literalmente (`EA-NNN`) en el nombre de su test; el motor lo comprueba antes del reviewer con `EaCoverage = 'avisar'|'bloquear'` (por defecto `'no'`).
+- Los dos: línea opcional `DUDAS: …` que el motor guarda en `state.dudas` (no cambia el contrato de salida).
+- Tests sin cuota: `engine\tests\spec-lint.tests.ps1`, `ea-coverage.tests.ps1`, `huecos-etapas.tests.ps1` y sus equivalentes Python. **Pendiente:** regresión IA (`engine\regression\regress.ps1`) con autorización de cuota.
+
 ## Triaje / Documentation / Release manager / Knowledge curator 1.0.0 · 2026-11-02
 - Cuatro asesores opt-in con frontmatter `model`/`version`, rol, entradas, JSON de salida y limites. Para estos prompts la version viene del frontmatter; `model` documenta el modelo base, mientras `Models`, `Model` y los proveedores del proyecto conservan precedencia en ejecucion.
 - `triaje` recomienda Tier 0-3 sin modificar riesgo, prioridades ni puertas. `documentation` propone texto interno/externo con fuentes. `release_manager` recomienda SemVer/RC y bloqueos, nunca publica. `knowledge_curator` complementa fase F con lecciones y propuestas anonimizadas locales; la promocion sigue siendo humana.

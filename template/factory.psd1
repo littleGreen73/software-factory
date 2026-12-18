@@ -4,6 +4,11 @@
     VerifyFindings = $false   # $true: un agente verificador intenta refutar cada blocker del reviewer (1 llamada más por revisión con blockers)
     OptionalAgents = @()      # opt-in: triaje, documentation, release_manager, knowledge_curator; solo -Stage assist, nunca automaticos
     DiffMatchesClaims = $true # el builder declara `FICHEROS:` y el motor lo compara con el diff real; si no coincide, vuelve al builder
+    # Huecos ASDD (apagados por defecto; recomendado en proyectos nuevos: SpecLint 'bloquear', BaselineCheck $true, EaCoverage 'bloquear')
+    SpecLint        = 'no'    # 'no' | 'avisar' | 'bloquear': lint determinista de la spec que escribe la factory (FR/EA, plantilla sin rellenar, [NECESITA ACLARACIÓN])
+    SpecLintRetries = 1       # con 'bloquear': veces que la spec vuelve al spec_writer con los hallazgos antes de bloquear la tarea (0-3)
+    BaselineCheck   = $false  # $true: antes del primer builder ejecuta TestCmd sobre la rama base; en rojo, la tarea queda en pausa (deuda-previa) sin gastar cuota
+    EaCoverage      = 'no'    # 'no' | 'avisar' | 'bloquear': cada EA del alcance de la tarea debe aparecer en un test (diff o árbol) antes del reviewer
     # 0 = sin limite. Contadores persistentes por proyecto/tarea; cada reintento o respaldo cuenta.
     # Los limites USD paran ANTES de nuevas llamadas: una llamada puede superar el saldo.
     # Un coste no medido (incluidos proveedores sin USD) impide nuevas llamadas si hay limite USD.

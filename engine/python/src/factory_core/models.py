@@ -94,6 +94,11 @@ class Configuration(CoreModel):
     GateTimeoutSec: Annotated[int, Field(strict=True, ge=1, le=3600)] = 300
     VerifyFindings: bool = False
     DiffMatchesClaims: bool = True
+    # Huecos ASDD (por defecto apagados: los proyectos existentes no cambian de comportamiento)
+    SpecLint: Literal["no", "avisar", "bloquear"] = "no"
+    SpecLintRetries: Annotated[int, Field(strict=True, ge=0, le=3)] = 1
+    BaselineCheck: bool = False
+    EaCoverage: Literal["no", "avisar", "bloquear"] = "no"
     MaxContextChars: Annotated[int, Field(strict=True, ge=1000, le=200000)] = 12000
     MaxDiffChars: Annotated[int, Field(strict=True, ge=1000, le=1000000)] = 40000
     ContextExclude: list[str] = Field(default_factory=lambda: ["DEC-01-Backlog-en-GitHub"])

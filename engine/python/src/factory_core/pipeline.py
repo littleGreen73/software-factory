@@ -27,6 +27,18 @@ from .selection import SPECS, TASKS
 from .storage import append_text, atomic_write, confined, read_json, write_json
 from .tools import MAX_FILE, SENSITIVE, WorkspaceTools
 from .context import context_pack
+from .spec_lint import feedback as lint_feedback, lint_spec, load_rules as load_lint_rules, summary as lint_summary
+from .ea_coverage import ea_coverage, feedback as ea_feedback
+
+DOUBTS = re.compile(r"(?m)^\s*DUDAS:[ \t]*(\S[^\r\n]*?)\s*$")
+
+
+def parse_doubts(text: str) -> str:
+    """Ultima linea DUDAS: del agente (opcional). 'ninguna' equivale a no tener dudas."""
+    found = DOUBTS.findall(text or "")
+    if not found or re.fullmatch(r"\(?ninguna\)?\.?", found[-1].strip(), re.I):
+        return ""
+    return found[-1].strip()[:500]
 
 SECRET = re.compile(
     r"AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY-----|ghp_[A-Za-z0-9]{36}|"
@@ -175,17 +187,55 @@ class Pipeline(Core):
                   f"\n=== CONTEXTO ===\n{self._context()}"
                   f"\nEn este motor solo puedes crear o editar ficheros .md en {SPECS}: no toques log.md, "
                   "no crees DEC ni hagas commit, aunque las instrucciones anteriores lo pidan.")
+        mode = self.config.SpecLint
+        attempts = 1 + (self.config.SpecLintRetries if mode == "bloquear" else 0)
+        rules = load_lint_rules(self.engine) if mode != "no" else None
+        lint = None
+        for attempt in range(attempts):
+            extra = ""
+            if attempt:
+                # Reintento: el spec_writer corrige SU spec con los hallazgos del lint (no crea otra).
+                extra = (f"\n=== FALLOS DE LA SPEC (lint del motor) ===\nCorrige ESTA spec en el sitio, "
+                         f"no crees otra: {state.spec}\n{lint_feedback(lint, state.spec)}")
+            outcome = self._spec_attempt(state, prompt + extra)
+            if outcome is not None:
+                return outcome
+            if rules is None:
+                break
+            lint = lint_spec(confined(self.vault, state.spec).read_text(encoding="utf-8-sig"), rules)
+            if lint["ok"]:
+                break
+        if lint is not None:
+            state.specLint = lint_summary(lint, attempt)
+            write_json(self._log(state, "-spec-lint.json"), dict(spec=state.spec, ronda=attempt, **lint))
+            if mode == "bloquear" and not lint["ok"]:
+                state.blockReason = (f"La spec generada no supera el lint del motor ({lint['blockers']} blocker(s): "
+                                     + ", ".join(state.specLint["reglas"]) + "); ver .factory/logs/"
+                                     + f"{state.id}-spec-lint.json")
+                self._transition(state, "block")
+                return {"blocked": True, "specLint": "bloqueada"}
+        self._transition(state, "build")
+        result = {"blocked": False, "spec": state.spec}
+        if lint is not None:
+            result["specLint"] = "ok" if lint["ok"] else "avisos"
+        return result
+
+    def _spec_attempt(self, state: State, prompt: str) -> dict | None:
+        """Una llamada al spec_writer. None si dejo una spec valida en state.spec; si no, la salida de bloqueo."""
         directory = confined(self.vault, SPECS)
         def allowed(file: Path) -> bool:
             return file.is_relative_to(directory) and file.suffix.lower() == ".md"
         try:
             with Snapshot([self.vault], allow_file=allowed):
-                result, _ = self._invoke("spec_writer", self.vault, prompt, state)
+                result, text = self._invoke("spec_writer", self.vault, prompt, state)
         except IntegrityViolation:
             state.guardRisk = "alto"
             state.blockReason = "Spec writer modifico archivos fuera de specs; restaurado"
             self._transition(state, "block")
             return {"blocked": True}
+        doubts = parse_doubts(text)
+        if doubts:
+            state.dudas = {**(getattr(state, "dudas", None) or {}), "spec_writer": doubts}
         if result.blocked:
             state.blockReason = "La spec no se pudo redactar"
             self._transition(state, "block")
@@ -198,8 +248,8 @@ class Pipeline(Core):
             self._transition(state, "block")
             return {"blocked": True}
         state.spec = result.path
-        self._transition(state, "build")
-        return {"blocked": False, "spec": state.spec}
+        self._save_state(state)
+        return None
 
     def _worktree(self, state: State) -> Path:
         path = confined(self.work, state.id)
@@ -217,6 +267,9 @@ class Pipeline(Core):
             raise StageError("La base ha cambiado; requiere reconciliar el trabajo")
         state.worktree, state.baseCommit = str(path), base
         self._save_state(state)
+        debt = self._baseline(state, path, base)
+        if debt is not None:
+            return debt
         prompt = (f"Comando tests: {self.config.TestCmd}\n"
                   "En este motor el commit lo hace el motor: no ejecutes git add ni git commit, aunque las "
                   "instrucciones anteriores lo pidan. En `FICHEROS:` declara todos los ficheros que has creado, "
@@ -238,7 +291,7 @@ class Pipeline(Core):
                     or file in index_paths)
         try:
             with Snapshot([self.repo.path, git_dir, path], allow_file=allowed):
-                result, _ = self._invoke("builder", path, prompt, state)
+                result, text = self._invoke("builder", path, prompt, state)
                 if (self.repo.git("ls-files", "--stage", "-z", cwd=path) != index
                         or self.repo.git("ls-files", "--stage", "-z") != target_index):
                     raise IntegrityViolation("Builder cambio el indice; solo el motor confirma cambios")
@@ -265,11 +318,74 @@ class Pipeline(Core):
                                     sinConfirmar=dirty, ronda=state.round)
                 if not ready:
                     atomic_write(feedback_file, self._claims_feedback(state.claims).encode("utf-8"))
+        doubts = parse_doubts(text)
+        if doubts:
+            state.dudas = {**(getattr(state, "dudas", None) or {}), "builder": doubts}
+        coverage = None
+        if ready and self.config.EaCoverage != "no":
+            coverage = self._ea_coverage(state, path, base)
+            state.eaCoverage = dict(coverage, ronda=state.round)
+            if coverage["estado"] == "incompleta" and self.config.EaCoverage == "bloquear":
+                ready = False
+                atomic_write(feedback_file, ea_feedback(coverage).encode("utf-8"))
         exhausted = not ready and state.round >= self.config.MaxRounds
         if exhausted:
-            state.blockReason = "Builder/claims no valido tras las vueltas permitidas"
+            state.blockReason = ("Faltan tests para escenarios EA tras las vueltas permitidas"
+                                 if coverage and coverage["estado"] == "incompleta"
+                                 else "Builder/claims no valido tras las vueltas permitidas")
         self._transition(state, "review" if ready else "block" if exhausted else "build")
-        return dict(ready=ready, round=state.round, exhausted=exhausted, claims=status)
+        result = dict(ready=ready, round=state.round, exhausted=exhausted, claims=status)
+        if coverage is not None:
+            result["ea"] = coverage["estado"]
+        return result
+
+    def _ea_coverage(self, state: State, path: Path, base: str) -> dict:
+        """Hueco 3: los EA del alcance de la tarea deben aparecer en el diff o en el arbol de HEAD."""
+        spec = confined(self.vault, state.spec).read_text(encoding="utf-8-sig")
+        task = Path(state.task).read_text(encoding="utf-8-sig")
+        added = "\n".join(line for line in self.repo.diff(path, base).splitlines()
+                          if line.startswith("+") and not line.startswith("+++"))
+        try:
+            tree = self.repo.git("grep", "-I", "-h", "-o", "-E", "EA-[0-9]+", "HEAD", cwd=path)
+        except RepositoryError:
+            tree = ""  # git grep sale con 1 si no hay coincidencias
+        own = getattr(state, "specSource", None) is None
+        return ea_coverage(spec, task, own, added, tree)
+
+    def _baseline(self, state: State, path: Path, base: str) -> dict | None:
+        """Hueco 2: tests de la rama base antes del primer builder. En rojo, pausa sin gastar cuota."""
+        if not self.config.BaselineCheck or state.round or getattr(state, "baseline", {}).get("ok"):
+            return None
+        if self.repo.head(path) != base or self.repo.git(
+                "status", "--porcelain=v1", "--untracked-files=all", cwd=path).strip():
+            state.baseline = dict(ok=True, commit=base, omitida="el worktree ya tiene trabajo")
+            self._save_state(state)
+            return None
+        cache_file = confined(self.project, ".factory/baseline.json")
+        cache = read_json(cache_file) if cache_file.exists() else {}
+        if isinstance(cache, dict) and cache.get("commit") == base and cache.get("ok") is True:
+            state.baseline = dict(ok=True, commit=base, cache=True)
+            self._save_state(state)
+            return None
+        passed, timed_out = True, False
+        if self.config.BootstrapCommand.strip():
+            passed, timed_out, _ = self._command(state, self.config.BootstrapCommand, "-baseline-bootstrap.log")
+        if passed:
+            passed, timed_out, _ = self._command(state, self.config.TestCmd, "-baseline.log")
+        # El worktree vuelve a la base exacta: los tests no dejan restos al builder ni al diff_matches_claims.
+        self.repo.git("reset", "-q", "--hard", base, cwd=path)
+        self.repo.git("clean", "-fdq", cwd=path)
+        date = datetime.now().isoformat(timespec="seconds")
+        write_json(cache_file, dict(commit=base, ok=passed, fecha=date, timeout=timed_out))
+        state.baseline = dict(ok=passed, commit=base, fecha=date)
+        if passed:
+            self._save_state(state)
+            return None
+        detail = (f"Tests de {self.config.BaseBranch} ({base[:8]}) en rojo antes de empezar"
+                  + (" (tiempo agotado)" if timed_out else "")
+                  + f"; arregla la rama base y relanza. Log: .factory/logs/{state.id}-baseline.log")
+        self._pause(state, "deuda-previa", detail)
+        return dict(paused=True, reason="deuda-previa", detail=detail, stage=state.nextStage, status=state.status)
 
     def _review_call(self, state: State, role: str, prompt: str):
         path = self._worktree(state)

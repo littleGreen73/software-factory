@@ -1,0 +1,90 @@
+{
+  "comentario": "Reglas del lint determinista de specs (hueco 1). engine/python/src/factory_core/spec_lint.py la lee tal cual. Si cambias algo aquí, actualiza engine/python/contracts/spec-lint-cases.json y pasa test_spec_lint.py.",
+  "version": 1,
+  "reglas": {
+    "SL01": {
+      "severidad": "blocker",
+      "mensaje": "Falta el título «# SPEC-NNN · Nombre»",
+      "arreglo": "Pon como primera cabecera «# SPEC-NNN · Nombre» con el número real."
+    },
+    "SL02": {
+      "severidad": "blocker",
+      "mensaje": "La spec no tiene ningún requisito FR",
+      "arreglo": "Añade al menos un «- **FR-001**: Título corto — La app DEBE …»."
+    },
+    "SL03": {
+      "severidad": "blocker",
+      "mensaje": "Requisito FR duplicado",
+      "arreglo": "Renumera el FR repetido o fusiona los dos."
+    },
+    "SL04": {
+      "severidad": "should-fix",
+      "mensaje": "FR sin título corto",
+      "arreglo": "Usa el formato «- **FR-001**: Título corto — La app DEBE …»."
+    },
+    "SL05": {
+      "severidad": "blocker",
+      "mensaje": "FR sin DEBE / NO DEBE",
+      "arreglo": "Redacta el requisito como obligacion comprobable con DEBE o NO DEBE."
+    },
+    "SL06": {
+      "severidad": "blocker",
+      "mensaje": "La spec no tiene escenarios EA",
+      "arreglo": "Añade escenarios «**EA-001** (FR-001): **Dado** … **Cuando** … **Entonces** …»."
+    },
+    "SL07": {
+      "severidad": "blocker",
+      "mensaje": "Escenario EA duplicado",
+      "arreglo": "Cada escenario necesita un EA-NNN único en la spec."
+    },
+    "SL08": {
+      "severidad": "blocker",
+      "mensaje": "Escenario sin Dado/Cuando/Entonces",
+      "arreglo": "Completa el escenario con estado inicial (Dado), acción (Cuando) y resultado verificable (Entonces)."
+    },
+    "SL09": {
+      "severidad": "blocker",
+      "mensaje": "El escenario cita un FR que no existe",
+      "arreglo": "Corrige la referencia o añade el FR citado."
+    },
+    "SL10": {
+      "severidad": "blocker",
+      "mensaje": "FR sin ningún escenario EA que lo cubra",
+      "arreglo": "Añade al menos un escenario EA que cite este FR entre paréntesis."
+    },
+    "SL11": {
+      "severidad": "blocker",
+      "mensaje": "Queda un [NECESITA ACLARACIÓN]",
+      "arreglo": "Resuelve la duda o, si no puedes, termina con RESULTADO: BLOQUEADA y escribe la pregunta en revisar/."
+    },
+    "SL12": {
+      "severidad": "blocker",
+      "mensaje": "Queda texto de la plantilla sin rellenar",
+      "arreglo": "Sustituye el marcador de la plantilla por contenido real o borra la línea."
+    }
+  },
+  "marcadores": [
+    "SPEC-NNN",
+    "DD/MM/AAAA",
+    "[Nombre de la función]",
+    "[Título corto]",
+    "[Título breve]",
+    "[estado inicial",
+    "[acción]",
+    "[resultado esperado",
+    "[resultado observable",
+    "[capacidad concreta]",
+    "[interacción clave]",
+    "[dato que guarda",
+    "[comportamiento]",
+    "[métrica",
+    "[Principio ",
+    "[Término]",
+    "[Entidad]",
+    "[Situación]",
+    "[Supuesto",
+    "[pregunta]",
+    "[decisión tomada]",
+    "[La historia"
+  ]
+}
